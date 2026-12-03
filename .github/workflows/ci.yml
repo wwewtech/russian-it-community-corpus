@@ -35,7 +35,7 @@ env:
   UV_VERSION: "0.13.9"
   # These MUST match the pins in pyproject.toml [project.optional-dependencies].dev
   # and the pre-commit hook revs. tests/test_requirements_lock.py asserts this.
-  RUFF_VERSION: "0.17.5"
+  RUFF_VERSION: "0.17.6"
   MYPY_VERSION: "2.4.1"
 
 jobs:
