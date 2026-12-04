@@ -115,29 +115,30 @@ class ReleaseWorkflowTest(unittest.TestCase):
     def test_dependabot_refresh_uses_trusted_resolver_and_pr_manifests(self):
         workflow = yaml.safe_load((ROOT / ".github/workflows/dependabot-lock.yml").read_text(encoding="utf-8"))
         job = workflow["jobs"]["refresh-lock"]
-        pregreen = workflow["jobs"]["pregreen-lock"]
-        self.assertIn("pull_request_target", workflow[True])
-        self.assertIn("workflow_run", workflow[True])
-        self.assertIn("pull_request.head.ref, 'dependabot/pip/'", pregreen["if"])
-        self.assertIn("pull_request.head.repo.full_name == github.repository", pregreen["if"])
-        pregreen_commands = "\n".join(step.get("run", "") for step in pregreen["steps"])
-        pregreen_update = next(
-            step
-            for step in pregreen["steps"]
-            if step.get("path") is None
-            and step.get("uses", "").startswith("actions/checkout")
-            and step["with"].get("ref") == "${{ github.event.pull_request.head.sha }}"
+        self.assertNotIn("pull_request_target", workflow[True])
+        self.assertEqual(
+            workflow[True]["workflow_run"]["workflows"],
+            ["Data Platform CI & Validation", "Dependabot lock trigger"],
         )
-        self.assertEqual(pregreen_update["with"]["fetch-depth"], 0)
-        self.assertIn("github.event.pull_request.head.sha", yaml.safe_dump(pregreen))
-        self.assertNotIn('.user.login == "dependabot[bot]"', pregreen_commands)
-        self.assertIn("python scripts/lock_requirements.py --refresh", pregreen_commands)
+        self.assertEqual(workflow["permissions"], {"contents": "read", "pull-requests": "read"})
+        trigger = yaml.safe_load((ROOT / ".github/workflows/dependabot-lock-trigger.yml").read_text(encoding="utf-8"))
+        trigger_job = trigger["jobs"]["trigger"]
+        self.assertEqual(trigger[True], {"pull_request": {"types": ["opened", "synchronize", "reopened"]}})
+        self.assertEqual(trigger["permissions"], {})
+        self.assertIn("github.event.pull_request.user.login == 'dependabot[bot]'", trigger_job["if"])
+        self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", trigger_job["if"])
+        self.assertIn("startsWith(github.event.pull_request.head.ref, 'dependabot/pip/')", trigger_job["if"])
+        trigger_commands = "\n".join(step.get("run", "") for step in trigger_job["steps"])
+        self.assertIn("Triggering trusted lock refresh", trigger_commands)
+        self.assertNotIn("secrets.", yaml.safe_dump(trigger))
         self.assertIn("workflow_run.event == 'pull_request'", job["if"])
-        self.assertIn("workflow_run.actor.login == 'dependabot[bot]'", job["if"])
         self.assertIn("workflow_run.conclusion == 'success'", job["if"])
+        self.assertIn("startsWith(github.event.workflow_run.head_branch, 'dependabot/pip/')", job["if"])
         self.assertEqual(job["permissions"], {"contents": "write", "pull-requests": "write", "actions": "write"})
         commands = "\n".join(step.get("run", "") for step in job["steps"])
+        self.assertIn("python scripts/lock_requirements.py --refresh", commands)
         self.assertIn("python scripts/lock_requirements.py --check", commands)
+        self.assertIn('author.login == "app/dependabot"', commands)
         self.assertIn("cp ../trusted/scripts/lock_requirements.py", commands)
         self.assertIn("isCrossRepository", commands)
         self.assertIn("github.event.workflow_run.head_sha", yaml.safe_dump(job))
@@ -157,12 +158,6 @@ class ReleaseWorkflowTest(unittest.TestCase):
             step for step in job["steps"] if step.get("name") == "Recheck the exact refreshed commit with trusted CI"
         )
         self.assertEqual(recheck["working-directory"], "update")
-        pregreen_recheck = next(
-            step
-            for step in pregreen["steps"]
-            if step.get("name") == "Recheck the exact refreshed commit with trusted CI"
-        )
-        self.assertEqual(pregreen_recheck["working-directory"], "update")
         ci_dispatch = self.workflow[True]["workflow_dispatch"]["inputs"]
         self.assertIn("dependency_recheck", ci_dispatch)
         real_gate = self.workflow["jobs"]["slo-gate-real"]["if"]
