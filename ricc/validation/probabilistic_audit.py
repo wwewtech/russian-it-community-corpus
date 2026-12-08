@@ -71,6 +71,9 @@ _PUBLIC_IP_RE = re.compile(
     r"\b(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\b"
 )
 _REDACTED_TOKEN_RE = re.compile(r"\[(?:[A-Z_]+)_REDACTED\]|@user_anon|@user_\d+|\[PERSON_REDACTED\]")
+# The pseudonym the scrubber assigns to an author: a forward header that
+# carries it is already redacted.
+_ANON_PSEUDONYM_RE = re.compile(r"Developer_\d+")
 
 # --- Categories the deterministic scrubber handles but this audit missed -----
 # The scrubber (ricc/pii/regex_scrubber.py) cleans strictly more categories
@@ -99,8 +102,11 @@ _FORWARD_HEADER_RE = re.compile(
     re.IGNORECASE,
 )
 # Raw @username mentions. Already-anonymised handles (@user_1, @user_anon)
-# are NOT leaks and are excluded by the negative lookahead.
-_USER_MENTION_RE = re.compile(r"(?<![\w@])@(?!user_\d+\b|user_anon\b)[A-Za-z][A-Za-z0-9_]{3,31}\b")
+# are NOT leaks and are excluded by the negative lookahead. A handle glued to
+# a preceding word character ("/cmd@bot") is a handle as well, so no
+# lookbehind is used here - otherwise the auditor would miss exactly the
+# mentions the scrubber used to let through.
+_USER_MENTION_RE = re.compile(r"@(?!user_\d+\b|user_anon\b)[A-Za-z][A-Za-z0-9_]{3,31}\b")
 
 # Loopback / well-known IPs and semantic versions are NOT leaks.
 _BENIGN_IPS = {"127.0.0.1", "0.0.0.0", "1.1.1.1", "8.8.8.8", "8.8.4.4"}  # nosec B104
@@ -148,9 +154,10 @@ def find_leaks_in_text(text: str) -> dict[str, list[str]]:
                 continue
             if category == "forward_headers":
                 who = m.group("who").strip()
-                if not who or _REDACTED_TOKEN_RE.search(who):
+                if not who or _REDACTED_TOKEN_RE.search(who) or _ANON_PSEUDONYM_RE.search(who):
                     continue
-                # A forward header whose author was anonymised is not a leak.
+                # A forward header whose author was anonymised is not a leak:
+                # the pseudonym IS the redaction, not the name it replaced.
                 token = who
             matches.append(token)
         if matches:

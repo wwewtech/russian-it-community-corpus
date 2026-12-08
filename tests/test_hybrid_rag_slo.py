@@ -69,6 +69,31 @@ def _make_artifacts_and_manifest(root: Path) -> None:
     create_manifest(root, Path("reports/dataset_manifest.json"))
 
 
+def _write_ner_attestation(
+    reports: Path,
+    *,
+    ner_status: str = "active",
+    quarantined: int = 0,
+) -> None:
+    """Write the privacy attestation the release gate requires.
+
+    The gate is fail-closed on this: without proof that the NER layer ran
+    over the corpus, the data is only regex-filtered and must not be
+    released.
+    """
+    (reports / "pii_attestation.json").write_text(
+        json.dumps(
+            {
+                "ner_status": ner_status,
+                "ner_failure_reason": None if ner_status == "active" else "engine unavailable",
+                "ner_required": True,
+                "ner_quarantined_messages": quarantined,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+
 class TestHybridRag(unittest.TestCase):
     def test_hybrid_beats_lexical_on_paraphrase(self) -> None:
         with tempfile.TemporaryDirectory() as d:
@@ -111,9 +136,55 @@ class TestSloGate(unittest.TestCase):
             (reports / "validation_results.json").write_text(json.dumps({"overall_passed": True}), encoding="utf-8")
             (reports / "probabilistic_pii_audit.json").write_text(json.dumps({"verdict": "PASS"}), encoding="utf-8")
             (reports / "drift_report.json").write_text(json.dumps({"overall_verdict": "stable"}), encoding="utf-8")
+            _write_ner_attestation(reports)
             _make_artifacts_and_manifest(root)
             verdict = evaluate(reports)
             self.assertEqual(verdict.verdict, "SHIP")
+
+    def test_hold_when_ner_attestation_missing(self) -> None:
+        """Fail-closed: no NER attestation, no SHIP."""
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            reports = root / "reports"
+            reports.mkdir()
+            (reports / "validation_results.json").write_text(json.dumps({"overall_passed": True}), encoding="utf-8")
+            (reports / "probabilistic_pii_audit.json").write_text(json.dumps({"verdict": "PASS"}), encoding="utf-8")
+            (reports / "drift_report.json").write_text(json.dumps({"overall_verdict": "stable"}), encoding="utf-8")
+            _make_artifacts_and_manifest(root)
+            verdict = evaluate(reports)
+            self.assertEqual(verdict.verdict, "HOLD")
+            self.assertTrue(any(c.name == "ner-attestation" and not c.passed for c in verdict.checks))
+
+    def test_hold_when_ner_was_disabled_or_degraded(self) -> None:
+        """A --skip-ner or degraded run must never be released."""
+        for ner_status in ("disabled", "unavailable"):
+            with self.subTest(ner_status=ner_status), tempfile.TemporaryDirectory() as d:
+                root = Path(d)
+                reports = root / "reports"
+                reports.mkdir()
+                (reports / "validation_results.json").write_text(json.dumps({"overall_passed": True}), encoding="utf-8")
+                (reports / "probabilistic_pii_audit.json").write_text(json.dumps({"verdict": "PASS"}), encoding="utf-8")
+                (reports / "drift_report.json").write_text(json.dumps({"overall_verdict": "stable"}), encoding="utf-8")
+                _write_ner_attestation(reports, ner_status=ner_status)
+                _make_artifacts_and_manifest(root)
+                verdict = evaluate(reports)
+                self.assertEqual(verdict.verdict, "HOLD")
+                self.assertTrue(any(c.name == "ner-attestation" and not c.passed for c in verdict.checks))
+
+    def test_hold_when_ner_quarantined_messages(self) -> None:
+        """Messages that NER could not scrub must block the release."""
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            reports = root / "reports"
+            reports.mkdir()
+            (reports / "validation_results.json").write_text(json.dumps({"overall_passed": True}), encoding="utf-8")
+            (reports / "probabilistic_pii_audit.json").write_text(json.dumps({"verdict": "PASS"}), encoding="utf-8")
+            (reports / "drift_report.json").write_text(json.dumps({"overall_verdict": "stable"}), encoding="utf-8")
+            _write_ner_attestation(reports, quarantined=3)
+            _make_artifacts_and_manifest(root)
+            verdict = evaluate(reports)
+            self.assertEqual(verdict.verdict, "HOLD")
+            self.assertTrue(any(c.name == "ner-attestation" and not c.passed for c in verdict.checks))
 
     def test_hold_when_artifact_manifest_missing_or_stale(self) -> None:
         with tempfile.TemporaryDirectory() as d:
@@ -164,6 +235,9 @@ class TestSloGate(unittest.TestCase):
                 json.dumps({"_source": {"synthetic": True, "generator": "scripts/build_synthetic_parquet.py"}}),
                 encoding="utf-8",
             )
+            # Everything else is green, so the synthetic guard is the only
+            # reason this run must be held back.
+            _write_ner_attestation(reports)
             _make_artifacts_and_manifest(root)
             verdict = evaluate(reports)
             self.assertEqual(verdict.verdict, "HOLD")

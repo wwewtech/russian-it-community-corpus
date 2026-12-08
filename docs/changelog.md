@@ -4,6 +4,22 @@ All notable changes to RICC are documented here.
 
 > Full history: [`CHANGELOG.md`](https://github.com/wwewtech/russian-it-community-corpus/blob/main/CHANGELOG.md) in the repository root. This page mirrors the most recent releases; the root changelog is the source of truth.
 
+## [Unreleased]
+
+### Added
+- **Fail-closed PII layer.** The Natasha NER engine is now required: an unusable engine aborts the PII stage instead of silently degrading, a failure on a single message quarantines that message, and the run writes `reports/pii_attestation.json` with the NER status. The SLO gate and the publisher read that attestation fail-closed - no attestation, no SHIP, no publication.
+- **Lexical personal-name detection** (`ricc/pii/lexical_name_scrubber.py`, `ricc/pii/name_lexicon.py`). Natasha only recognises capitalised names, so lower-case names and names in sentences it cannot parse stayed in the corpus. The lexical pass masks them with a name lexicon plus contextual signals, and the morphology decides whether a form is a name at all - "тому" keeps its ordinary reading.
+- **Dataset release script** (`scripts/publish_dataset_release.py`): verifies the artifacts against the manifest, refuses to publish while the Zero-PII certificate is not `PASSED`, uploads the corpus and both attestations in one commit and re-pins the revision.
+
+### Fixed
+- **Secret assignments in the hyphenated form** (`api-key:`) and **handles glued to a word** (`/cmd@bot`): the auditor could flag what the scrubber never cleaned.
+- **Telegram-forward adversarial vector** now accepts the stable `Developer_XXXXX` pseudonym when the real name is gone - the suite is 14/14.
+- **Memory peak of the PII stage** (one corpus in memory) and **name masking performance** (token pass instead of 1124 regexes per message).
+
+### Changed
+- **Corpus rebuilt and published** as Hub revision `50fb01ce3a85a7d57b72111ae21c5f17bebd05e9`: 2,462,753 clean messages, 171,326 SFT dialogues, 331,789 RAG chunks, 56,156 DPO pairs. Reconciliation reports `EXACT_MATCH` (verified online) and the SLO gate reports `SHIP`; the Zero-PII certificate is `PASSED`.
+- **Documented figures come from the manifest** via `scripts/metrics_source.py` and `scripts/sync_dataset_docs.py`.
+
 ## [12.3.0] - 2026-11-22
 
 ### Fixed

@@ -78,11 +78,18 @@ def stage_ingest() -> None:
 
 def stage_pii_anonymize() -> None:
     from ricc.pii.deep_anonymizer import DeepPIIAnonymizer
+    from ricc.settings import settings
+    from ricc.validation.pii_attestation import write_attestation
 
     _chats, raw_messages = _load(INTERMEDIATE / "raw_messages.pkl.gz")
+    # Fail closed: an unusable NER engine aborts the stage instead of
+    # exporting regex-only text.
     anonymizer = DeepPIIAnonymizer(enable_ner=True)
     anonymizer.register_authors([(m.author_id_raw, m.author_raw) for m in raw_messages])
-    cleaned = [anonymizer.anonymize_message(m) for m in raw_messages]
+    cleaned = [c for c in (anonymizer.anonymize_message(m) for m in raw_messages) if c is not None]
+    # Privacy attestation: the release gate and the publisher must be able to
+    # tell an NER-scrubbed corpus from a regex-only one.
+    write_attestation(anonymizer, settings.REPORTS_DIR)
     _save(cleaned, INTERMEDIATE / "cleaned_messages.pkl.gz")
     print(f"Anonymized {len(cleaned)} messages | PII stats: {anonymizer.stats}")
 

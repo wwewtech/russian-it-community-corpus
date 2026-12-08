@@ -273,6 +273,11 @@ class TestPreviouslyUnauditedCategories(unittest.TestCase):
         found = find_leaks_in_text("пиши @ivan_petrov")
         self.assertIn("user_mentions", found)
 
+    def test_detects_user_mention_glued_to_a_word(self):
+        # "/cmd@bot" carries the same identifier as a standalone handle.
+        found = find_leaks_in_text("/voteobnova@pasha")
+        self.assertIn("user_mentions", found)
+
     def test_anonymised_handles_are_not_leaks(self):
         self.assertNotIn("user_mentions", find_leaks_in_text("пиши @user_12"))
         self.assertNotIn("user_mentions", find_leaks_in_text("пиши @user_anon"))

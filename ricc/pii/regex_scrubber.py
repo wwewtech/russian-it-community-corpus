@@ -47,9 +47,18 @@ class RegexPIIScrubber:
         # AWS Access Key ID
         self.aws_key_pattern = re.compile(r"\b(?:AKIA|ABIA|ACCA|ASIA)[0-9A-Z]{16}\b")
         # Generic Secret / API token assignments: api_key = "...", secret = "..."
+        # The value may be quoted or a bare URL query parameter
+        # ("?pwd=...", "&token=..."). The probabilistic audit detects the
+        # bare form, so the scrubber has to cover it as well.
+        # The key name is spelled with an underscore, a hyphen or nothing
+        # at all ("api_key", "api-key", "apikey"), because the audit
+        # detector accepts all three. A scrubber that covers less than the
+        # auditor leaves a category the audit can flag but nothing cleans -
+        # "X-N8N-API-KEY: <value>" reached the corpus that way.
         self.secret_assignment_pattern = re.compile(
-            r"(?i)(?:api_key|apikey|secret_key|private_key|auth_token|client_secret|password|access_token)"
-            r'\s*[:=]\s*["\']([a-zA-Z0-9_\-\.]{12,})["\']'
+            r"(?i)(?:api[_-]?key|secret[_-]?key|private[_-]?key|access[_-]?token|refresh[_-]?token"
+            r"|auth[_-]?token|client[_-]?secret|password|passwd|pwd|token)"
+            r'\s*[:=]\s*["\']?([a-zA-Z0-9_\-\.\/\+]{8,})["\']?'
         )
         # JWT Token pattern
         self.jwt_pattern = re.compile(r"\beyJ[a-zA-Z0-9_-]{10,}\.eyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}\b")
@@ -65,7 +74,18 @@ class RegexPIIScrubber:
         self.tg_invite_pattern = re.compile(r"t\.me/(?:\+|joinchat/)[a-zA-Z0-9_\-]+", re.IGNORECASE)
 
         # 7. User Mentions (@username)
-        self.mention_pattern = re.compile(r"(?<!\w)@([a-zA-Z0-9_]{4,32})\b")
+        # A handle is a handle wherever it stands: "@ivan", "/cmd@bot" and
+        # "слово@handle" all carry the same identifier, and the corpus
+        # pseudonymises all of them. The lookbehind that once excluded a
+        # handle glued to a preceding word character therefore let real
+        # handles through ("/voteobnova@pasha" survived the corpus and the
+        # red-team suite reported it as a leak).
+        # E-mail addresses are masked in an earlier pass, so the "@" of an
+        # address is gone by now; a leftover Cyrillic local part
+        # ("имя@mail.ru") is not a valid address for the address pattern
+        # either, and its domain tail is masked here on purpose - the name
+        # pass runs later, so a surviving "@mail" would reach the corpus.
+        self.mention_pattern = re.compile(r"@([a-zA-Z0-9_]{4,32})\b")
 
         # 8. Source Community Names Redaction Pattern.
         # The previous regex only matched the original 9 hand-picked channel

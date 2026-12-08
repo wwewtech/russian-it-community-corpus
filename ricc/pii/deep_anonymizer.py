@@ -8,6 +8,7 @@ import logging
 import re
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
+from typing import Any
 
 try:
     import pymorphy3 as pymorphy
@@ -27,135 +28,24 @@ except Exception:
 import contextlib
 
 from ricc.ingestion.schema import CleanedMessage, NormalizedMessage
-from ricc.pii.ner_scrubber import TECH_WHITELIST, NERPIIScrubber
+from ricc.pii.lexical_name_scrubber import LexicalNameScrubber
+from ricc.pii.ner_scrubber import (
+    TECH_WHITELIST,
+    NERPIIScrubber,
+    NERScrubError,
+)
 from ricc.pii.regex_scrubber import RegexPIIScrubber
 
 logger = logging.getLogger(__name__)
 
+# A word token: the unit the harvested name forms are matched on.
+_WORD_TOKEN_RE = re.compile(r"\w+")
+
 # Common Russian first names for dictionary matching
-COMMON_RU_FIRST_NAMES: set[str] = {
-    "александр",
-    "алексей",
-    "анатолий",
-    "андрей",
-    "антон",
-    "артем",
-    "артём",
-    "артур",
-    "богдан",
-    "борис",
-    "вадим",
-    "валентин",
-    "валерий",
-    "василий",
-    "виктор",
-    "виталий",
-    "владимир",
-    "владислав",
-    "вячеслав",
-    "георгий",
-    "глеб",
-    "григорий",
-    "даниил",
-    "данил",
-    "данила",
-    "денис",
-    "дмитрий",
-    "евгений",
-    "егор",
-    "иван",
-    "игорь",
-    "илья",
-    "кирилл",
-    "константин",
-    "лев",
-    "леонид",
-    "максим",
-    "марк",
-    "матвей",
-    "михаил",
-    "никита",
-    "николай",
-    "олег",
-    "павел",
-    "петр",
-    "пётр",
-    "роман",
-    "ростислав",
-    "руслан",
-    "сергей",
-    "станислав",
-    "степан",
-    "тимофей",
-    "тимур",
-    "федор",
-    "фёдор",
-    "филипп",
-    "эдуард",
-    "юрий",
-    "ярослав",
-    "алена",
-    "алёна",
-    "алина",
-    "алиса",
-    "алла",
-    "анастасия",
-    "анна",
-    "антонина",
-    "валентина",
-    "валерия",
-    "василиса",
-    "вера",
-    "вероника",
-    "виктория",
-    "галина",
-    "дарья",
-    "диана",
-    "евгения",
-    "екатерина",
-    "елена",
-    "елизавета",
-    "жана",
-    "жанна",
-    "зинаида",
-    "зоя",
-    "инна",
-    "ирина",
-    "карина",
-    "кира",
-    "клавдия",
-    "кристина",
-    "ксения",
-    "лариса",
-    "лидия",
-    "лилия",
-    "любовь",
-    "людмила",
-    "маргарита",
-    "марина",
-    "мария",
-    "марья",
-    "надежда",
-    "наталья",
-    "наталия",
-    "нина",
-    "оксана",
-    "олеся",
-    "ольга",
-    "полина",
-    "райса",
-    "раиса",
-    "светлана",
-    "снежана",
-    "софия",
-    "софья",
-    "таисия",
-    "тамара",
-    "татьяна",
-    "ульяна",
-    "юлия",
-    "яна",
-}
+# The name lexicon lives in ricc.pii.name_lexicon so that the NER and the
+# lexical scrubber share one list. Re-exported here for backwards
+# compatibility with existing imports.
+from ricc.pii.name_lexicon import COMMON_RU_FIRST_NAMES  # noqa: E402
 
 
 class DeepPIIAnonymizer:
@@ -164,9 +54,26 @@ class DeepPIIAnonymizer:
     Russian case inflections, deterministic regex rules, and Natasha NER.
     """
 
-    def __init__(self, enable_ner: bool = True) -> None:
+    def __init__(self, enable_ner: bool = True, *, require_ner: bool = True) -> None:
         self.regex_scrubber = RegexPIIScrubber()
-        self.ner_scrubber = NERPIIScrubber() if enable_ner else None
+        # Lexical pass for the names the NER model cannot see: Natasha only
+        # recognises capitalised names, so a name typed in lower case
+        # ("друг владимир") would otherwise reach the corpus.
+        self.lexical_scrubber = LexicalNameScrubber()
+        # ``require_ner`` is the fail-closed switch. With it on (the default,
+        # and what the production pipeline uses) an unusable NER engine aborts
+        # the run instead of silently exporting regex-only text. With it off
+        # the run continues, but ``ner_status`` records the degradation so
+        # the release gate can refuse to publish the artifacts.
+        self.require_ner = require_ner
+        self.ner_status = "disabled" if not enable_ner else "unavailable"
+        self.ner_failure_reason: str | None = None
+        self._ner_degraded_logged = False
+        self.ner_scrubber: NERPIIScrubber | None = None
+        if enable_ner:
+            self.ner_scrubber = NERPIIScrubber(strict=require_ner)
+            self.ner_status = self.ner_scrubber.status
+            self.ner_failure_reason = self.ner_scrubber.failure_reason
 
         # User ID and pseudonym mappings
         self.user_id_to_anon: dict[str, str] = {}
@@ -180,6 +87,11 @@ class DeepPIIAnonymizer:
         # Set of all inflected name forms to redact in text
         self.name_forms_to_mask: set[str] = set()
         self.name_regex_patterns: list[re.Pattern[str]] = []
+        # Cache of the inflected forms of a display-name word. The same
+        # name occurs in thousands of messages and one pymorphy3 parse
+        # costs milliseconds, so without this cache the harvest of the
+        # whole corpus takes hours instead of minutes.
+        self._name_forms_cache: dict[str, tuple[str, ...]] = {}
 
         # Database connection strings pattern (e.g. postgresql://user:pass@host:5432/db)  # pragma: allowlist secret
         self.db_url_pattern = re.compile(
@@ -191,6 +103,31 @@ class DeepPIIAnonymizer:
 
         # Statistics
         self.stats: dict[str, int] = defaultdict(int)
+
+    def disable_ner(self, reason: str = "disabled by request") -> None:
+        """Turn the NER layer off explicitly.
+
+        The run is marked as NER-less on purpose: regex-only validation is
+        not equivalent to a Zero-PII attestation, so the release gate must
+        be able to see this and refuse to publish the artifacts.
+        """
+        self.ner_scrubber = None
+        self.ner_status = "disabled"
+        self.ner_failure_reason = reason
+        logger.warning("NER layer disabled (%s); this run is NOT publishable", reason)
+
+    def get_stats_summary(self) -> dict[str, Any]:
+        """Summary of the anonymization counters plus the NER attestation.
+
+        Carries the NER attestation keys as well: a release gate must be
+        able to tell a genuinely NER-scrubbed corpus from a regex-only one.
+        """
+        summary: dict[str, Any] = dict(self.stats)
+        summary["ner_status"] = self.ner_status
+        summary["ner_failure_reason"] = self.ner_failure_reason
+        summary["ner_quarantined_messages"] = int(self.stats.get("ner_quarantined_messages", 0))
+        summary["ner_required"] = self.require_ner
+        return summary
 
     def register_authors(self, authors: list[tuple[str, str]]) -> None:
         """
@@ -243,7 +180,11 @@ class DeepPIIAnonymizer:
         return anon_id, anon_name
 
     def _harvest_name_inflections(self, raw_name: str) -> None:
-        """Extract first/last names from display name and generate all 6 Russian grammatical cases."""
+        """Extract first/last names from display name and generate all 6 Russian grammatical cases.
+
+        The forms of a word are cached, so a name that occurs in thousands
+        of messages is parsed only once.
+        """
         if not raw_name:
             return
 
@@ -252,28 +193,82 @@ class DeepPIIAnonymizer:
         words = clean_name.split()
 
         for w in words:
-            w_lower = w.lower()
-            if len(w_lower) < 3 or w_lower in TECH_WHITELIST or w_lower in ("chat", "channel", "admin", "bot"):
-                continue
+            forms = self._name_forms_of(w)
+            if forms:
+                self.name_forms_to_mask.update(forms)
 
-            # If it's a known first name or capitalized word
-            if w_lower in COMMON_RU_FIRST_NAMES or (
-                len(w) >= 3 and w[0].isupper() and any("\u0400" <= c <= "\u04ff" for c in w)
-            ):
-                self.name_forms_to_mask.add(w_lower)
+    def _name_forms_of(self, word: str) -> tuple[str, ...]:
+        """The maskable forms of one display-name word, computed once."""
+        cached = self._name_forms_cache.get(word)
+        if cached is not None:
+            return cached
 
-                if HAS_MORPH and MORPH is not None:
-                    try:
-                        parsed = MORPH.parse(w_lower)
-                        if parsed:
-                            p = parsed[0]
-                            # Generate all case forms: nomn, gent, datv, accs, ablt, loct
-                            for case in ("nomn", "gent", "datv", "accs", "ablt", "loct"):
-                                inflected = p.inflect({case})
-                                if inflected and inflected.word not in TECH_WHITELIST and len(inflected.word) >= 3:
-                                    self.name_forms_to_mask.add(inflected.word.lower())
-                    except (AttributeError, TypeError, ValueError) as exc:
-                        logger.debug("pymorphy inflection probe skipped for %r: %s", w_lower, exc)
+        forms: list[str] = []
+        w_lower = word.lower()
+        # A known first name or a capitalised word
+        is_name = w_lower in COMMON_RU_FIRST_NAMES or (
+            len(word) >= 3 and word[0].isupper() and any("\u0400" <= c <= "\u04ff" for c in word)
+        )
+        if (
+            len(w_lower) >= 3
+            and w_lower not in TECH_WHITELIST
+            and w_lower not in ("chat", "channel", "admin", "bot")
+            and is_name
+        ):
+            forms.append(w_lower)
+
+            if HAS_MORPH and MORPH is not None:
+                try:
+                    parsed = MORPH.parse(w_lower)
+                    if parsed:
+                        p = parsed[0]
+                        # Generate all case forms: nomn, gent, datv, accs, ablt, loct
+                        for case in ("nomn", "gent", "datv", "accs", "ablt", "loct"):
+                            inflected = p.inflect({case})
+                            if inflected and inflected.word not in TECH_WHITELIST and len(inflected.word) >= 3:
+                                forms.append(inflected.word.lower())
+                except (AttributeError, TypeError, ValueError) as exc:
+                    logger.debug("pymorphy inflection probe skipped for %r: %s", w_lower, exc)
+
+        result = tuple(forms)
+        self._name_forms_cache[word] = result
+        return result
+
+    def _mask_name_forms(self, text: str) -> str:
+        """Mask every harvested name form that occurs in the text as a whole word.
+
+        The harvested forms are single words, so they are matched on the word
+        tokens of the message: one pass with a set lookup instead of one scan
+        per compiled pattern. The corpus harvests 112k forms, which compile to
+        1124 patterns; scanning them over every message cost 28 ms per message
+        - more than 22 hours for the whole corpus - while the token pass costs
+        microseconds and masks exactly the same words.
+        """
+        if not self.name_forms_to_mask or not text:
+            return text
+
+        def _sub_name(m: re.Match[str]) -> str:
+            token = m.group(0)
+            if "_" in token:
+                # A handle or a hashtag carries the name in one of its parts
+                # ("#александр_опрышко"). The parts that are a known name
+                # are masked, the rest of the handle survives.
+                parts = []
+                for part in token.split("_"):
+                    lowered = part.lower()
+                    if part and lowered not in TECH_WHITELIST and lowered in self.name_forms_to_mask:
+                        self.stats["morph_names"] += 1
+                        parts.append("[PERSON_REDACTED]")
+                    else:
+                        parts.append(part)
+                return "_".join(parts)
+            lowered = token.lower()
+            if lowered in TECH_WHITELIST or lowered not in self.name_forms_to_mask:
+                return token
+            self.stats["morph_names"] += 1
+            return "[PERSON_REDACTED]"
+
+        return _WORD_TOKEN_RE.sub(_sub_name, text)
 
     def _recompile_name_patterns(self) -> None:
         """Compile regex patterns from harvested inflected names."""
@@ -328,22 +323,29 @@ class DeepPIIAnonymizer:
             self.stats[k] += v
 
         # Pass 4: Morphological Name Scrubber (all inflected case forms of known participants)
-        for pat in self.name_regex_patterns:
-
-            def _sub_name(m: re.Match[str]) -> str:
-                matched = m.group(1).lower()
-                if matched in TECH_WHITELIST:
-                    return m.group(0)
-                self.stats["morph_names"] += 1
-                return "[PERSON_REDACTED]"
-
-            text = pat.sub(_sub_name, text)
+        text = self._mask_name_forms(text)
 
         # Pass 5: Natasha Neural NER (PER & LOC)
-        if self.ner_scrubber and self.ner_scrubber.enabled:
-            text, ner_stats = self.ner_scrubber.scrub(text)
-            self.stats["ner_per"] += ner_stats.get("ner_per", 0)
-            self.stats["ner_loc"] += ner_stats.get("ner_loc", 0)
+        if self.ner_scrubber is not None:
+            if self.ner_scrubber.status == "active":
+                # A per-message NER failure raises NERScrubError: the text
+                # still holds the entities this pass must mask, so it must
+                # not be exported as if it had been scrubbed.
+                text, ner_stats = self.ner_scrubber.scrub(text)
+                self.stats["ner_per"] += ner_stats.get("ner_per", 0)
+                self.stats["ner_loc"] += ner_stats.get("ner_loc", 0)
+            elif not self._ner_degraded_logged:
+                self._ner_degraded_logged = True
+                logger.error(
+                    "NER layer is %s (%s); this run is NOT publishable",
+                    self.ner_status,
+                    self.ner_failure_reason or "no reason recorded",
+                )
+
+        # Pass 5b: Lexical personal names. The NER model only recognises
+        # capitalised names, so lower-case names are invisible to it.
+        text, lex_stats = self.lexical_scrubber.scrub(text)
+        self.stats["lex_names"] += lex_stats.get("lex_names", 0)
 
         # Pass 6: Collapse repetitive redact tokens & clean formatting
         text = re.sub(r"(\[PERSON_REDACTED\]\s*){2,}", "[PERSON_REDACTED] ", text)
@@ -353,10 +355,22 @@ class DeepPIIAnonymizer:
 
         return text.strip()
 
-    def anonymize_message(self, msg: NormalizedMessage) -> CleanedMessage:
-        """Process a single NormalizedMessage into CleanedMessage."""
+    def anonymize_message(self, msg: NormalizedMessage) -> CleanedMessage | None:
+        """Process a single NormalizedMessage into CleanedMessage.
+
+        Returns ``None`` when the message had to be quarantined because NER
+        failed on it. In fail-closed mode the error propagates instead and
+        the whole export is blocked.
+        """
         anon_id, anon_name = self._get_or_create_pseudonym(msg.author_id_raw, msg.author_raw)
-        clean_text = self.scrub_text(msg.text_raw)
+        try:
+            clean_text = self.scrub_text(msg.text_raw)
+        except NERScrubError:
+            if self.require_ner:
+                raise
+            self.stats["ner_quarantined_messages"] += 1
+            logger.error("NER failed on a message; quarantined instead of exported unscreened")
+            return None
 
         self.stats["messages_processed"] += 1
         is_q = "?" in clean_text
@@ -416,6 +430,10 @@ class DeepPIIAnonymizer:
         author_pairs = ((m.author_id_raw, m.author_raw) for m in author_source)
         self.register_authors(list(author_pairs))
 
-        # Step 2: scrub, yielding as we go.
+        # Step 2: scrub, yielding as we go. Quarantined messages (NER
+        # failure in quarantine mode) are skipped, never yielded unscreened.
         for message in messages:
-            yield self.anonymize_message(message)
+            cleaned = self.anonymize_message(message)
+            if cleaned is None:
+                continue
+            yield cleaned

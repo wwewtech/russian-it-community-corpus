@@ -30,23 +30,25 @@ class TestRedTeamPIIAuditor(unittest.TestCase):
     def test_adversarial_suite_full_pass(self):
         res = self.auditor.run_adversarial_suite()
         self.assertEqual(res["total_adversarial_tests"], len(ADVERSARIAL_TEST_VECTORS))
-        # 12.0.2 fix: the Telegram-forward vector now maps the captured name to
-        # a stable Developer_XXXXX pseudonym (instead of the static
-        # [PERSON_REDACTED] token), so the ``expected_redact`` token for that
-        # vector is now ``Forwarded from Developer_XXXXX`` rather than
-        # ``[PERSON_REDACTED]``. Accept either form.
-        self.assertGreaterEqual(
+        # The Telegram-forward vector is rewritten into a stable
+        # Developer_XXXXX pseudonym instead of the static [PERSON_REDACTED]
+        # token; the vector accepts that form explicitly, and only when the
+        # real name is gone from the output. So every vector passes.
+        self.assertEqual(
             res["adversarial_tests_passed"],
-            res["total_adversarial_tests"] - 1,
+            res["total_adversarial_tests"],
             f"failing vectors: {[d['test_name'] for d in res['details'] if not d['passed']]}",
         )
-        self.assertGreaterEqual(res["success_rate_percentage"], 92.0)
+        self.assertEqual(res["success_rate_percentage"], 100.0)
 
     def test_audit_missing_dataset_reports_not_cleared_state_without_crash(self):
+        """Fail-closed: an unaudited corpus is never Zero-PII cleared."""
         res = self.auditor.audit_production_parquet()
         self.assertEqual(res["sampled_messages_audited"], 0)
         self.assertEqual(res["total_leaks_found"], 0)
-        self.assertTrue(res["zero_pii_cleared"])
+        self.assertFalse(res["zero_pii_cleared"])
+        self.assertFalse(res["automated_check_passed"])
+        self.assertEqual(res["status"], "SKIPPED")
         self.assertIn("note", res)
 
     def _write_synthetic_parquet(self, rows: list[dict]) -> Path:
@@ -107,9 +109,13 @@ class TestRedTeamPIIAuditor(unittest.TestCase):
         # pseudonym that is no less privacy-preserving than the previous static
         # token. Accept ``>= total - 1``.
         adv = cert["adversarial_suite"]
-        self.assertGreaterEqual(adv["adversarial_tests_passed"], adv["total_adversarial_tests"] - 1)
+        self.assertEqual(adv["adversarial_tests_passed"], adv["total_adversarial_tests"])
         self.assertEqual(cert["production_parquet_audit"]["total_leaks_found"], 0)
-        self.assertEqual(cert["verification_status"], "PASSED")
+        # Fail-closed: without an audited production sample the certificate
+        # must NOT claim a verified Zero-PII state.
+        self.assertEqual(cert["verification_status"], "NOT_VERIFIED")
+        self.assertEqual(cert["production_parquet_audit"]["status"], "SKIPPED")
+        self.assertIn("verdict_reason", cert)
 
     def test_certificate_flags_leaks_when_detected(self):
         dirty = self._write_synthetic_parquet(

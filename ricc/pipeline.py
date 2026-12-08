@@ -41,6 +41,7 @@ from ricc.pii.anonymizer import UnifiedPIIAnonymizer
 from ricc.settings import settings
 from ricc.taxonomy.tagger import TechnicalTagger
 from ricc.validation.benchmark import BenchmarkRunner
+from ricc.validation.pii_attestation import write_attestation
 from ricc.validation.validator import DatasetValidator
 
 # Stage name -> typed error raised when the stage body fails. Documented
@@ -81,9 +82,12 @@ class MasterDataPipeline:
     Complete end-to-end data curation pipeline.
     """
 
-    def __init__(self, raw_export_dirs: list[Path] | None = None):
+    def __init__(self, raw_export_dirs: list[Path] | None = None, *, require_ner: bool = True):
         self.raw_export_dirs = raw_export_dirs or settings.RAW_EXPORT_DIRS
-        self.anonymizer = UnifiedPIIAnonymizer(enable_ner=True)
+        # ``require_ner`` is fail-closed by default: an unusable NER engine
+        # aborts the pipeline instead of exporting regex-only text. It is
+        # turned off only for explicitly non-publishable runs.
+        self.anonymizer = UnifiedPIIAnonymizer(enable_ner=True, require_ner=require_ner)
         self.exact_dedup = ExactDeduplicator()
         self.minhash_lsh = MinHashLSH()
         self.tagger = TechnicalTagger()
@@ -138,8 +142,24 @@ class MasterDataPipeline:
             pipeline_logger.stage_start("pii_anonymization")
             # The streaming variant scrubs the corpus without holding the
             # input list and the output list at the same time; at 2.8M
-            # messages that difference is several gigabytes.
-            self.cleaned_messages = list(self.anonymizer.process_stream(iter(self.raw_messages), self.raw_messages))
+            # messages that difference is several gigabytes. The raw list is
+            # drained while it is scrubbed, so the peak is one corpus, not
+            # two: the author pass reads the whole list first (it has to see
+            # every author before any text is scrubbed), then the scrubbing
+            # pass consumes the list from the front and the consumed prefix
+            # is released in blocks.
+            raw_messages = self.raw_messages
+
+            def _drain() -> Iterator[NormalizedMessage]:
+                index = 0
+                while index < len(raw_messages):
+                    yield raw_messages[index]
+                    index += 1
+                    if index % 50_000 == 0:
+                        del raw_messages[:index]
+                        index = 0
+
+            self.cleaned_messages = list(self.anonymizer.process_stream(_drain(), raw_messages))
             pii_stats = self.anonymizer.get_stats_summary()
             record_stage_messages("pii_anonymization", len(self.cleaned_messages))
             pipeline_logger.stage_end(
@@ -154,6 +174,11 @@ class MasterDataPipeline:
             # reference frees ~1.4 GB before the deduplication stage
             # builds its own index.
             self.raw_messages = []
+
+            # Privacy attestation: the release gate and the publisher must be
+            # able to tell an NER-scrubbed corpus from a regex-only one, so
+            # the NER status is recorded next to the artefacts it describes.
+            write_attestation(self.anonymizer, settings.REPORTS_DIR)
 
         # Stage 3: Exact & MinHash LSH Deduplication
         with _stage_guard("deduplication"), time_stage("deduplication"):

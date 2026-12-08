@@ -6,7 +6,8 @@ reports/LORA_MODEL_ZOO.md, reports/DATASET_AND_ANALYTICS.md,
 lora_adapters/SUMMARY.md) are strictly consistent with the machine-readable
 sources of truth:
   - reports/lora_zoo_index.json (58 adapters hosted on Hugging Face Hub)
-  - reports/pipeline_execution_stats.json (2,816,434 messages, 171,520 SFT dialogues, etc.)
+  - reports/pipeline_execution_stats.json (the local corpus: clean messages, SFT dialogues, etc.)
+  - reports/pinned_hub_manifest.json (the published snapshot the README Hub column quotes)
   - lora_adapters/registry.json (56 local adapters cloned on disk)
   - reports/heuristic_benchmark_eval.json (50-scenario domain heuristic evaluation matrix)
 
@@ -27,6 +28,28 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+PINNED_MANIFEST = REPO_ROOT / "reports" / "pinned_hub_manifest.json"
+
+
+def load_pinned_hub_counts() -> dict[str, int]:
+    """Published row counts of the pinned Hub snapshot.
+
+    The README carries two columns: the local working copy (rebuilt by the
+    pipeline) and the Hub snapshot (pinned by revision). The Hub column must
+    quote the pinned manifest, not the local pipeline stats - the two differ
+    on purpose until the rebuilt corpus is published.
+    """
+    pinned = json.loads(PINNED_MANIFEST.read_text(encoding="utf-8"))
+    artifacts = pinned["artifacts"]
+    return {
+        "dataset_output/parquet/full_clean_messages.parquet": int(
+            artifacts["data/full_clean_messages.parquet"]["published_rows"]
+        ),
+        "dataset_output/parquet/sft_dialogues.parquet": int(artifacts["data/sft_dialogues.parquet"]["published_rows"]),
+        "dataset_output/parquet/rag_knowledge_base.parquet": int(
+            artifacts["data/rag_knowledge_base.parquet"]["published_rows"]
+        ),
+    }
 
 
 def _has_real_artifacts() -> bool:
@@ -260,9 +283,14 @@ def verify_dataset_and_analytics(analytics_text: str, stats: dict, zoo_index: di
 
 
 def verify_readme_metrics(
-    readme_text: str, stats: dict, local_registry: dict, zoo_index: dict, validation: dict
+    readme_text: str,
+    stats: dict,
+    local_registry: dict,
+    zoo_index: dict,
+    validation: dict,
+    pinned: dict[str, int],
 ) -> None:
-    """Verify README.md numbers against pipeline execution stats, local registry, Hub zoo index, and the JSONL line-validator report."""
+    """Verify README.md numbers against pipeline execution stats, local registry, Hub zoo index, the JSONL line-validator report and the pinned Hub manifest."""
     clean_cnt = stats["cleaned_messages_count"]
     sft_cnt = stats["sft_dialogues_count"]
     rag_cnt = stats["rag_chunks_count"]
@@ -273,29 +301,44 @@ def verify_readme_metrics(
     # 1. Local Datasets and Formats table
     rows = parse_markdown_table_rows(readme_text, min_cols=3)
     file_to_volume: dict[str, str] = {}
+    hub_to_volume: dict[str, str] = {}
     for r in rows:
         file_path = r[0].strip("` ")
         if file_path.startswith("dataset_output/"):
             if file_path.endswith(".parquet"):
                 assert len(r) == 6, "Parquet table must distinguish local and published snapshots"
-                file_to_volume[file_path] = r[3]
+                file_to_volume[file_path] = r[2]
+                hub_to_volume[file_path] = r[3]
             else:
                 file_to_volume[file_path] = r[2]
 
-    # Verify full_clean_messages.parquet volume
+    # Verify full_clean_messages.parquet volume: the local column against the
+    # pipeline stats, the Hub column against the pinned snapshot.
     v_clean = file_to_volume.get("dataset_output/parquet/full_clean_messages.parquet", "")
     assert parse_int_clean(v_clean) == clean_cnt, (
         f"README.md table full_clean_messages.parquet has {v_clean!r}, expected {clean_cnt}"
+    )
+    v_clean_hub = hub_to_volume.get("dataset_output/parquet/full_clean_messages.parquet", "")
+    assert parse_int_clean(v_clean_hub) == pinned["dataset_output/parquet/full_clean_messages.parquet"], (
+        f"README.md Hub column full_clean_messages.parquet has {v_clean_hub!r}, expected the pinned snapshot rows"
     )
 
     # Verify sft_dialogues.parquet volume
     v_sft = file_to_volume.get("dataset_output/parquet/sft_dialogues.parquet", "")
     assert parse_int_clean(v_sft) == sft_cnt, f"README.md table sft_dialogues.parquet has {v_sft!r}, expected {sft_cnt}"
+    v_sft_hub = hub_to_volume.get("dataset_output/parquet/sft_dialogues.parquet", "")
+    assert parse_int_clean(v_sft_hub) == pinned["dataset_output/parquet/sft_dialogues.parquet"], (
+        f"README.md Hub column sft_dialogues.parquet has {v_sft_hub!r}, expected the pinned snapshot rows"
+    )
 
     # Verify rag_knowledge_base.parquet volume
     v_rag = file_to_volume.get("dataset_output/parquet/rag_knowledge_base.parquet", "")
     assert parse_int_clean(v_rag) == rag_cnt, (
         f"README.md table rag_knowledge_base.parquet has {v_rag!r}, expected {rag_cnt}"
+    )
+    v_rag_hub = hub_to_volume.get("dataset_output/parquet/rag_knowledge_base.parquet", "")
+    assert parse_int_clean(v_rag_hub) == pinned["dataset_output/parquet/rag_knowledge_base.parquet"], (
+        f"README.md Hub column rag_knowledge_base.parquet has {v_rag_hub!r}, expected the pinned snapshot rows"
     )
 
     # Verify JSONL exports against the line-validator report (valid_lines),
@@ -563,7 +606,9 @@ class TestReportConsistency(unittest.TestCase):
 
     def test_readme_metrics_consistency(self):
         """README.md dataset numbers and LoRA counts match execution stats, registry, and zoo index."""
-        verify_readme_metrics(self.readme_text, self.stats, self.registry, self.zoo_index, self.validation)
+        verify_readme_metrics(
+            self.readme_text, self.stats, self.registry, self.zoo_index, self.validation, load_pinned_hub_counts()
+        )
 
     def test_benchmark_metrics_and_withdrawal_consistency(self):
         """Check heuristic benchmark table matches heuristic_benchmark_eval.json, with withdrawal notices."""
@@ -645,24 +690,35 @@ class TestReportConsistency(unittest.TestCase):
 
     def test_negative_tampered_readme_number_fails(self):
         """Demonstrates that altering any single number in README.md tables fails."""
-        # Mutate cleaned messages count 2,816,434 -> 2,816,435
-        tampered = self.readme_text.replace("2,816,434 rows", "2,816,435 rows")
+        # Mutate the documented cleaned-messages count by one. The number is
+        # taken from the execution stats, not hardcoded: the corpus changes
+        # with every rebuild, and the tamper has to hit the live figure.
+        clean = int(self.stats["cleaned_messages_count"])
+        original = f"{clean:,} rows"
+        self.assertIn(original, self.readme_text)
+        tampered = self.readme_text.replace(original, f"{clean + 1:,} rows")
         with self.assertRaises(AssertionError) as ctx:
-            verify_readme_metrics(tampered, self.stats, self.registry, self.zoo_index, self.validation)
-        self.assertIn("expected 2816434", str(ctx.exception))
+            verify_readme_metrics(
+                tampered, self.stats, self.registry, self.zoo_index, self.validation, load_pinned_hub_counts()
+            )
+        self.assertIn(f"expected {clean}", str(ctx.exception))
 
     def test_negative_tampered_readme_hub_adapter_count_fails(self):
         """Demonstrates that altering Hub adapter count in README.md (58 -> 59) fails."""
         tampered = self.readme_text.replace("61 audited weight paths", "62 audited weight paths")
         with self.assertRaises(AssertionError) as ctx:
-            verify_readme_metrics(tampered, self.stats, self.registry, self.zoo_index, self.validation)
+            verify_readme_metrics(
+                tampered, self.stats, self.registry, self.zoo_index, self.validation, load_pinned_hub_counts()
+            )
         self.assertIn("61 audited weight paths", str(ctx.exception))
 
     def test_negative_tampered_readme_local_adapter_count_fails(self):
         """Demonstrates that altering local adapter count in README.md (56 -> 57) fails."""
         tampered = self.readme_text.replace("56 Local Adapters", "57 Local Adapters")
         with self.assertRaises(AssertionError) as ctx:
-            verify_readme_metrics(tampered, self.stats, self.registry, self.zoo_index, self.validation)
+            verify_readme_metrics(
+                tampered, self.stats, self.registry, self.zoo_index, self.validation, load_pinned_hub_counts()
+            )
         self.assertIn("56 Local Adapters", str(ctx.exception))
 
     def test_negative_tampered_heuristic_score_fails(self):

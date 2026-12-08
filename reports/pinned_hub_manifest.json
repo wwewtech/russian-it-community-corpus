@@ -1,23 +1,23 @@
 {
   "schema_version": 1,
   "repo_id": "wwewtech/russian-it-community-corpus",
-  "previous_revision": "81a3495de997b0690f67d175c4ebd9cfdef35b76",
+  "previous_revision": "edae4a069b34ca3429d6eef0b5727fc93f42e9bb",
   "artifacts": {
     "data/full_clean_messages.parquet": {
-      "bytes": 212676824,
-      "lfs_sha256": "92e2e23053e94cbb2efd56a3c8a095ca3a223a4dc924ebbba95b96f5f367a5a7",
-      "published_rows": 2816434
+      "bytes": 178215449,
+      "lfs_sha256": "a1602ad0624646511f8d510df10e175683c9e297ed843420f4c3ac67c9823f17",
+      "published_rows": 2462753
     },
     "data/sft_dialogues.parquet": {
-      "bytes": 138828892,
-      "lfs_sha256": "0772196bcd9b8ea2c53a45df4a36fafadba95976384bcce56a5c635fdd628afc",
-      "published_rows": 171520
+      "bytes": 92936073,
+      "lfs_sha256": "1795b342a8bfbc2654dda71f1d3a5db77ec07ef1222c4cbcea72f02ba28fce58",
+      "published_rows": 171326
     },
     "data/rag_knowledge_base.parquet": {
-      "bytes": 167780660,
-      "lfs_sha256": "a224a8cc95adc37733c60cb1d5cf9a99087a6165f3bd86db5008008b8fe1997a",
-      "published_rows": 325690
+      "bytes": 136866274,
+      "lfs_sha256": "558f154b9d24de3405ea493249e3d1e41df8b22c47b3fe38dd2bdf3925711496",
+      "published_rows": 331789
     }
   },
-  "pinned_revision": "63fb17666b9d7fd9cd34a7fea9b0d119b49cef07"
+  "pinned_revision": "50fb01ce3a85a7d57b72111ae21c5f17bebd05e9"
 }

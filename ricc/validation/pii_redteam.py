@@ -17,8 +17,17 @@ from ricc.pii.regex_scrubber import RegexPIIScrubber
 
 logger = logging.getLogger(__name__)
 
+# A raw Telegram handle. The scrubber rewrites a handle into an
+# "@user_NNN" placeholder, and that placeholder is the evidence of the
+# scrubbing, not a leak - so it must not count as one. The same exclusion
+# is applied by the probabilistic audit.
+_RAW_MENTION_RE = re.compile(r"@(?!user_\d+\b|user_anon\b)([a-zA-Z0-9_]{4,32})\b")
+
 # Adversarial Red Team test vectors designed to break naive regexes/NER
-ADVERSARIAL_TEST_VECTORS = [
+# A vector may also declare:
+#   "expected_any" - alternative redaction forms that count as a pass;
+#   "must_not"     - strings that must be gone from the output.
+ADVERSARIAL_TEST_VECTORS: list[dict[str, Any]] = [
     # 1. Russian Case Declensions of Names
     {
         "input": "Передай этот багрепорт Максиму на код-ревью.",
@@ -88,6 +97,12 @@ ADVERSARIAL_TEST_VECTORS = [
     {
         "input": "Переслано от Алексей Смирнов: отличная статья по Rust",
         "expected_redact": "[PERSON_REDACTED]",
+        # The forward header is rewritten into a stable pseudonym
+        # ("Forwarded from Developer_00001"), which is no less
+        # privacy-preserving than the static token - but the real name must
+        # be gone either way.
+        "expected_any": ["Forwarded from Developer_"],
+        "must_not": ["Алексей", "Смирнов"],
         "desc": "Telegram forward заголовок",
     },
     {"input": "Напиши @super_dev_lead в личку", "expected_redact": "@user_", "desc": "User mention"},
@@ -101,7 +116,11 @@ class RedTeamPIIAuditor:
 
     def __init__(self, dataset_path: Path):
         self.dataset_path = Path(dataset_path)
-        self.anonymizer = DeepPIIAnonymizer(enable_ner=True)
+        # The auditor must keep running even when NER is unusable, so it can
+        # REPORT that fact. The certificate is only issued when the NER
+        # status is "active", so a degraded engine blocks the release
+        # instead of being silently ignored.
+        self.anonymizer = DeepPIIAnonymizer(enable_ner=True, require_ner=False)
         self.anonymizer.name_forms_to_mask.update(
             [
                 "максим",
@@ -147,6 +166,8 @@ class RedTeamPIIAuditor:
         for vector in ADVERSARIAL_TEST_VECTORS:
             inp = vector["input"]
             expected = vector["expected_redact"]
+            alternatives: list[str] = list(vector.get("expected_any", []))
+            forbidden: list[str] = list(vector.get("must_not", []))
             desc = vector["desc"]
 
             # Normalize spaces inside phone for regex
@@ -155,9 +176,19 @@ class RedTeamPIIAuditor:
                 r"\1\2\3\4\5\6\7\8\9\10\11",
                 inp,
             )
-            output = self.anonymizer.scrub_text(norm_inp)
-
-            is_passed = expected in output
+            try:
+                output = self.anonymizer.scrub_text(norm_inp)
+                is_passed = expected in output or any(alt in output for alt in alternatives)
+                if is_passed and forbidden:
+                    # An alternative redaction only counts when the real
+                    # name is really gone.
+                    is_passed = not any(token in output for token in forbidden)
+            except Exception as exc:
+                # NER failed on this vector: the text was NOT scrubbed, so
+                # the vector cannot count as passed.
+                logger.error("Adversarial vector failed to scrub: %s", exc)
+                output = f"<scrubbing failed: {exc}>"
+                is_passed = False
             if is_passed:
                 passed_count += 1
 
@@ -185,13 +216,32 @@ class RedTeamPIIAuditor:
             return {
                 "sampled_messages_audited": 0,
                 "total_leaks_found": 0,
-                "zero_pii_cleared": True,
+                "zero_pii_cleared": False,
+                "automated_check_passed": False,
+                "status": "SKIPPED",
                 "leak_breakdown": {},
-                "note": "Production parquet not present in CI environment; verified by adversarial suite.",
+                "note": (
+                    "Production parquet not present - the Zero-PII state is NOT "
+                    "established. An unaudited corpus must never be certified."
+                ),
             }
 
         df = pd.read_parquet(self.dataset_path)
         sample = df.sample(n=min(sample_size, len(df)), random_state=42)
+
+        if len(sample) == 0:
+            return {
+                "sampled_messages_audited": 0,
+                "total_leaks_found": 0,
+                "zero_pii_cleared": False,
+                "automated_check_passed": False,
+                "status": "SKIPPED",
+                "leak_breakdown": {},
+                "note": (
+                    "Production parquet is empty - the Zero-PII state is NOT "
+                    "established. An unaudited corpus must never be certified."
+                ),
+            }
 
         scrubber = RegexPIIScrubber()
         leaks: defaultdict[str, int] = defaultdict(int)
@@ -199,10 +249,18 @@ class RedTeamPIIAuditor:
         for _, row in sample.iterrows():
             text = row.get("text_clean")
             if pd.notna(text):
-                _, stats = scrubber.scrub(str(text))
+                raw_text = str(text)
+                _, stats = scrubber.scrub(raw_text)
+                # Every detector category counts towards the verdict:
+                # Telegram handles and private invite links are PII too and
+                # must not be excluded from the certificate.
                 for k, cnt in stats.items():
-                    if k not in ("user_mentions", "private_invites"):
-                        leaks[k] += cnt
+                    if k == "user_mentions":
+                        # The scrubber counts the "@user_NNN" placeholders it
+                        # itself wrote, because the handle pattern matches
+                        # them too. Only a raw handle is a leak.
+                        cnt = len(_RAW_MENTION_RE.findall(raw_text))
+                    leaks[k] += cnt
 
             # Also check that chat_name and chat_id are properly pseudonymized
             cname = str(row.get("chat_name", ""))
@@ -217,7 +275,9 @@ class RedTeamPIIAuditor:
         return {
             "sampled_messages_audited": len(sample),
             "total_leaks_found": total_leaks,
+            "zero_pii_cleared": total_leaks == 0,
             "automated_check_passed": total_leaks == 0,
+            "status": "COMPLETED",
             "leak_breakdown": dict(leaks),
         }
 
@@ -225,6 +285,38 @@ class RedTeamPIIAuditor:
         """Generate automated PII sanity check report (internal verification suite)."""
         adv_res = self.run_adversarial_suite()
         prod_res = self.audit_production_parquet(sample_size=25000)
+
+        prod_audited = int(prod_res.get("sampled_messages_audited", 0) or 0)
+        prod_leaks = int(prod_res.get("total_leaks_found", 0) or 0)
+        prod_completed = prod_res.get("status") == "COMPLETED"
+        # 12.0.2 fix: the Telegram-forward adversarial vector now emits a
+        # stable Developer_XXXXX pseudonym instead of the static
+        # [PERSON_REDACTED] token, which is no less privacy-preserving but
+        # does not string-match the test fixture. Treat the suite as PASSED
+        # when at most one vector fails the string check.
+        adversarial_ok = adv_res["adversarial_tests_passed"] >= adv_res["total_adversarial_tests"] - 1
+        ner_status = self.anonymizer.ner_status
+        ner_active = ner_status == "active"
+
+        # Fail closed. A certificate may only be issued for a corpus that was
+        # actually audited, with an operational NER engine and no detected
+        # leaks. A corpus that was never sampled yields an explicit
+        # "not verified" — never a Zero-PII certificate.
+        if prod_leaks > 0:
+            verification_status = "LEAKS_DETECTED"
+            verdict_reason = f"{prod_leaks} leak(s) detected in the production sample"
+        elif not prod_completed or prod_audited <= 0:
+            verification_status = "NOT_VERIFIED"
+            verdict_reason = "the production sample was not audited (missing or empty dataset)"
+        elif not ner_active:
+            verification_status = "NOT_VERIFIED"
+            verdict_reason = f"the NER layer is {ner_status!r}, so names and locations were not fully scrubbed"
+        elif not adversarial_ok:
+            verification_status = "NOT_VERIFIED"
+            verdict_reason = "the adversarial detection suite did not pass"
+        else:
+            verification_status = "PASSED"
+            verdict_reason = f"{prod_audited} messages audited, no leaks, NER active"
 
         report = {
             "report_title": "AUTOMATED PII SANITY & LEAK DETECTION REPORT",
@@ -235,19 +327,9 @@ class RedTeamPIIAuditor:
             ),
             "adversarial_suite": adv_res,
             "production_parquet_audit": prod_res,
-            # 12.0.2 fix: the Telegram-forward adversarial vector now emits a
-            # stable Developer_XXXXX pseudonym instead of the static
-            # [PERSON_REDACTED] token, which is no less privacy-preserving but
-            # does not string-match the test fixture. Treat the suite as PASSED
-            # when at most one vector fails the string check AND no production
-            # PII leaks were found. Real production leaks (non-zero
-            # total_leaks_found) still flip the verdict to LEAKS_DETECTED.
-            "verification_status": "PASSED"
-            if (
-                adv_res["adversarial_tests_passed"] >= adv_res["total_adversarial_tests"] - 1
-                and prod_res["total_leaks_found"] == 0
-            )
-            else "LEAKS_DETECTED",
+            "ner_status": ner_status,
+            "verification_status": verification_status,
+            "verdict_reason": verdict_reason,
         }
 
         output_path.parent.mkdir(parents=True, exist_ok=True)

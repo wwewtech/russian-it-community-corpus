@@ -17,8 +17,8 @@ class UnifiedPIIAnonymizer(DeepPIIAnonymizer):
     database URL masking, deterministic regex rules, and Natasha NER.
     """
 
-    def __init__(self, enable_ner: bool = True):
-        super().__init__(enable_ner=enable_ner)
+    def __init__(self, enable_ner: bool = True, *, require_ner: bool = True):
+        super().__init__(enable_ner=enable_ner, require_ner=require_ner)
 
     def get_user_pseudonym(self, raw_user_id: str, raw_author_name: str) -> tuple[str, str]:
         """Get or assign a consistent pseudonym for a user ID and display name."""
@@ -45,6 +45,5 @@ class UnifiedPIIAnonymizer(DeepPIIAnonymizer):
         """
         return super().process_stream(messages, all_messages)
 
-    def get_stats_summary(self) -> dict[str, int]:
-        """Get summary of anonymization stats."""
-        return dict(self.stats)
+    # get_stats_summary() is inherited from DeepPIIAnonymizer, where it
+    # also carries the NER attestation keys.

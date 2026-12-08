@@ -31,6 +31,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 MANIFEST_PATH = REPO_ROOT / "reports" / "dataset_manifest.json"
 STATS_PATH = REPO_ROOT / "reports" / "pipeline_execution_stats.json"
 VALIDATION_PATH = REPO_ROOT / "reports" / "validation_results.json"
+# The pinned Hub snapshot: what the published revision actually contains.
+PINNED_PATH = REPO_ROOT / "reports" / "pinned_hub_manifest.json"
+# The PII attestation: how many messages entered the pipeline (raw volume).
+ATTESTATION_PATH = REPO_ROOT / "reports" / "pii_attestation.json"
 
 # Canonical artifact basenames inside the manifest.
 _MESSAGES = "full_clean_messages.parquet"
@@ -71,6 +75,23 @@ class JsonlCounts:
 
 
 @dataclass(frozen=True)
+class PinnedHubCounts:
+    """Row counts of the pinned Hugging Face Hub snapshot.
+
+    The local working copy and the published snapshot are two different
+    artefacts: the local corpus is rebuilt by the pipeline, the Hub snapshot
+    is pinned by revision and stays as it was published. Documentation must
+    quote each one in its own column, so the pinned counts are read from the
+    pinned manifest instead of being typed in by hand.
+    """
+
+    revision: str
+    messages: int
+    sft_dialogues: int
+    rag_chunks: int
+
+
+@dataclass(frozen=True)
 class Metrics:
     total_messages: int
     total_messages_label: str
@@ -88,6 +109,10 @@ class Metrics:
     dpo_pairs_fmt: str
     threads_count: int
     threads_count_fmt: str
+    raw_messages: int
+    raw_messages_fmt: str
+    raw_messages_label: str
+    pinned: PinnedHubCounts
     jsonl: JsonlCounts
 
 
@@ -103,6 +128,7 @@ def get_metrics() -> Metrics:
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     stats = json.loads(STATS_PATH.read_text(encoding="utf-8"))
     validation = json.loads(VALIDATION_PATH.read_text(encoding="utf-8"))
+    pinned = json.loads(PINNED_PATH.read_text(encoding="utf-8"))
 
     by_name = {Path(a["path"]).name: a for a in manifest["artifacts"]}
     for required in (_MESSAGES, _SFT, _RAG):
@@ -125,6 +151,26 @@ def get_metrics() -> Metrics:
             raise ValueError(f"validation report missing jsonl entry: {name}")
         if entry.get("status") != "VALID":
             raise ValueError(f"jsonl export {name} is not VALID (status={entry.get('status')!r})")
+
+    pinned_artifacts = pinned["artifacts"]
+    pinned_counts = PinnedHubCounts(
+        revision=str(pinned["pinned_revision"]),
+        messages=int(pinned_artifacts["data/full_clean_messages.parquet"]["published_rows"]),
+        sft_dialogues=int(pinned_artifacts["data/sft_dialogues.parquet"]["published_rows"]),
+        rag_chunks=int(pinned_artifacts["data/rag_knowledge_base.parquet"]["published_rows"]),
+    )
+
+    # The raw volume is the number of messages that entered the PII stage.
+    # The attestation is the authoritative record of it; the regenerated
+    # execution stats only keep an approximation of it.
+    raw_messages = int(stats.get("raw_messages_count", 0))
+    if ATTESTATION_PATH.exists():
+        attestation = json.loads(ATTESTATION_PATH.read_text(encoding="utf-8"))
+        processed = int(attestation.get("detectors", {}).get("messages_processed", 0))
+        if processed > 0:
+            raw_messages = processed
+    if raw_messages <= 0:
+        raise ValueError("raw message count must be a positive integer")
 
     jsonl = JsonlCounts(
         openai_messages=int(details[_JSONL_OPENAI]["valid_lines"]),
@@ -153,6 +199,10 @@ def get_metrics() -> Metrics:
         dpo_pairs_fmt=_fmt(dpo),
         threads_count=threads,
         threads_count_fmt=_fmt(threads),
+        raw_messages=raw_messages,
+        raw_messages_fmt=_fmt(raw_messages),
+        raw_messages_label=_label(raw_messages),
+        pinned=pinned_counts,
         jsonl=jsonl,
     )
 
@@ -164,6 +214,14 @@ if __name__ == "__main__":
     print(f"rag_chunks     : {m.rag_chunks_fmt} ({m.rag_chunks_label}, {m.rag_chunks_mb} MB)")
     print(f"dpo_pairs      : {m.dpo_pairs_fmt}")
     print(f"threads_count  : {m.threads_count_fmt}")
+    print(f"raw_messages  : {m.raw_messages_fmt} ({m.raw_messages_label})")
+    print(
+        "pinned_hub     : "
+        f"rev={m.pinned.revision[:8]} "
+        f"messages={_fmt(m.pinned.messages)} "
+        f"sft={_fmt(m.pinned.sft_dialogues)} "
+        f"rag={_fmt(m.pinned.rag_chunks)}"
+    )
     print(
         "jsonl          : "
         f"openai={_fmt(m.jsonl.openai_messages)} "

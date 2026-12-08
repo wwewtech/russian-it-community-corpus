@@ -178,6 +178,20 @@ def upload_dataset(
             "Re-create the manifest for the artefacts that are about to be published."
         ) from exc
 
+    # 0b. NER attestation gate: the published corpus must have been
+    # scrubbed by an operational NER layer. A --skip-ner run, a degraded
+    # engine, or a corpus with quarantined messages is regex-only and
+    # therefore not a Zero-PII attestation - it must not reach the Hub.
+    from ricc.validation.pii_attestation import verify_attestation
+
+    ner_ok, ner_detail = verify_attestation(repo_root / "reports")
+    if not ner_ok:
+        raise RuntimeError(
+            f"Refusing to publish: the corpus is not a Zero-PII attestation ({ner_detail}). "
+            "A regex-only or NER-degraded run must not reach the Hub."
+        )
+    logger.info("NER attestation verified: %s", ner_detail)
+
     # 1. Dataset Card (README.md)
     dataset_card_path = repo_root / "reports" / "DATASET_AND_ANALYTICS.md"
     if dataset_card_path.exists():

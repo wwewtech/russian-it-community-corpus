@@ -248,6 +248,19 @@ class TestUploadDataset(unittest.TestCase):
             (root / "dataset_output/parquet/sft_dialogues.parquet").touch()
             (root / "dataset_output/parquet/rag_knowledge_base.parquet").touch()
             (root / "reports/domain_benchmark_100.json").write_text("{}", encoding="utf-8")
+            # The privacy attestation: the publisher refuses to upload a
+            # corpus that was not scrubbed by an operational NER layer.
+            (root / "reports/pii_attestation.json").write_text(
+                json.dumps(
+                    {
+                        "ner_status": "active",
+                        "ner_failure_reason": None,
+                        "ner_required": True,
+                        "ner_quarantined_messages": 0,
+                    }
+                ),
+                encoding="utf-8",
+            )
             # LORA_MODEL_ZOO.md intentionally absent
 
             with unittest.mock.patch("ricc.validation.artifact_manifest.verify_manifest") as verify:
@@ -283,6 +296,45 @@ class TestUploadDataset(unittest.TestCase):
                     side_effect=ValueError("missing canonical parquet"),
                 ),
                 self.assertRaisesRegex(RuntimeError, "Refusing to publish"),
+            ):
+                upload_dataset(api, repo_root=root)
+        api.upload_file.assert_not_called()
+
+    def test_refuses_to_publish_without_a_ner_attestation(self):
+        """A corpus that was never audited is not a Zero-PII attestation."""
+        api = MagicMock()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            (root / "reports").mkdir()
+            (root / "reports/dataset_manifest.json").write_text("{}", encoding="utf-8")
+            with (
+                unittest.mock.patch("ricc.validation.artifact_manifest.verify_manifest"),
+                self.assertRaisesRegex(RuntimeError, "Zero-PII attestation"),
+            ):
+                upload_dataset(api, repo_root=root)
+        api.upload_file.assert_not_called()
+
+    def test_refuses_to_publish_when_ner_was_disabled(self):
+        """A --skip-ner run must never reach the Hub."""
+        api = MagicMock()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            (root / "reports").mkdir()
+            (root / "reports/dataset_manifest.json").write_text("{}", encoding="utf-8")
+            (root / "reports/pii_attestation.json").write_text(
+                json.dumps(
+                    {
+                        "ner_status": "disabled",
+                        "ner_failure_reason": "disabled via --skip-ner",
+                        "ner_required": True,
+                        "ner_quarantined_messages": 0,
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with (
+                unittest.mock.patch("ricc.validation.artifact_manifest.verify_manifest"),
+                self.assertRaisesRegex(RuntimeError, "Zero-PII attestation"),
             ):
                 upload_dataset(api, repo_root=root)
         api.upload_file.assert_not_called()

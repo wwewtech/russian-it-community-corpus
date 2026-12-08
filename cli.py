@@ -124,12 +124,25 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def _cmd_run(args: argparse.Namespace) -> None:
     from ricc.errors import PipelineError
+    from ricc.pii.ner_scrubber import NERUnavailableError
     from ricc.pipeline import MasterDataPipeline
 
     print("Starting full data curation pipeline...")
-    pipeline = MasterDataPipeline()
-    if getattr(args, "skip_ner", False):
-        pipeline.anonymizer.ner_scrubber = None
+    skip_ner = bool(getattr(args, "skip_ner", False))
+    try:
+        # With --skip-ner the NER layer is not required to start: the run may
+        # proceed, but it is marked as NER-less and therefore not publishable.
+        pipeline = MasterDataPipeline(require_ner=not skip_ner)
+    except NERUnavailableError as exc:
+        print(f"NER unavailable - refusing to export: {exc}", file=sys.stderr)
+        sys.exit(1)
+    if skip_ner:
+        pipeline.anonymizer.disable_ner("disabled via --skip-ner")
+        print(
+            "WARNING: --skip-ner disables the NER layer. The resulting artifacts are NOT "
+            "publishable: the release gate will HOLD and the publisher refuses to upload them.",
+            file=sys.stderr,
+        )
     try:
         summary = pipeline.run_all()
     except PipelineError as exc:

@@ -6,10 +6,16 @@ through scripts.metrics_source. Historical figures inside CHANGELOG.md are
 allowed (they document past releases) and are explicitly excluded.
 
 This test directly catches the class of bugs where docs drift from data:
-* README local column showing 2,418,695 rows while the Hub column shows
-  2,816,434 (the actual value).
+* README local column showing a row count that the manifest does not have,
+  or a Hub column that does not match the pinned Hub snapshot.
 * Dataset card / model card quoting the stale "2.91M messages" label.
 * Sentinel threads_count = -1 leaking into published stats.
+
+The README quotes two different artefacts in one table: the local working copy
+(rebuilt by the pipeline, counted in the manifest) and the published Hub
+snapshot (pinned by revision, counted in reports/pinned_hub_manifest.json).
+They differ on purpose until the rebuilt corpus is published, so each column
+is checked against its own source.
 """
 
 from __future__ import annotations
@@ -50,19 +56,37 @@ class TestMetricsConsistency(unittest.TestCase):
     # --- README ---------------------------------------------------------- #
 
     def test_readme_messages_row_matches_manifest(self) -> None:
-        # Local and Hub columns must both show the manifest value.
+        # The local column must show the manifest value; the Hub column must
+        # show the pinned snapshot, which is a different artefact.
         expected = self.m.total_messages_fmt
+        pinned = f"{self.m.pinned.messages:,}"
         pattern = re.compile(
             r"\|\s*`dataset_output/parquet/full_clean_messages\.parquet`\s*\|[^|]*\|"
             r"\s*" + re.escape(expected) + r"\s*rows[^|]*\|"
-            r"\s*" + re.escape(expected) + r"\s*rows[^|]*\|"
+            r"\s*" + re.escape(pinned) + r"\s*rows[^|]*\|"
         )
         self.assertRegex(
             self.readme,
             pattern,
-            f"README full_clean_messages row must show {expected} rows in BOTH "
-            "local and Hub columns (got stale or divergent value)",
+            f"README full_clean_messages row must show {expected} rows locally and "
+            f"{pinned} rows in the Hub snapshot column (got stale or divergent value)",
         )
+
+    def test_readme_hub_columns_match_pinned_snapshot(self) -> None:
+        rows = [
+            ("sft_dialogues.parquet", self.m.pinned.sft_dialogues, "dialogues"),
+            ("rag_knowledge_base.parquet", self.m.pinned.rag_chunks, "chunks"),
+        ]
+        for fname, count, unit in rows:
+            pattern = re.compile(
+                r"\|\s*`dataset_output/parquet/" + re.escape(fname) + r"`\s*\|[^|]*\|[^|]*\|"
+                r"\s*" + re.escape(f"{count:,}") + r"\s*" + unit + r"[^|]*\|"
+            )
+            self.assertRegex(
+                self.readme,
+                pattern,
+                f"README {fname} Hub column must show the pinned {count:,} {unit}",
+            )
 
     def test_readme_sft_row_matches_manifest(self) -> None:
         expected = self.m.sft_dialogues_fmt

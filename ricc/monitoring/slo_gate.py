@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ricc.settings import settings
+from ricc.validation.pii_attestation import verify_attestation
 
 
 @dataclass
@@ -115,6 +116,13 @@ def evaluate(reports_dir: Path | None = None) -> SloVerdict:
         verdict = str(audit.get("verdict", audit.get("status", ""))).upper()
         ok = verdict in ("PASS", "PASSED", "SHIP", "OK")
         checks.append(Check("pii-audit", ok, f"verdict={verdict or 'unknown'}"))
+
+    # NER attestation: fail-closed. Without proof that the NER layer ran
+    # over the corpus - and quarantined nothing - the data is only
+    # regex-filtered. Regex-only validation is not a Zero-PII attestation,
+    # so it must never be enough to release.
+    ner_ok, ner_detail = verify_attestation(reports_dir)
+    checks.append(Check("ner-attestation", ner_ok, ner_detail))
 
     drift = _load_json(reports_dir / "drift_report.json")
     if drift is None:

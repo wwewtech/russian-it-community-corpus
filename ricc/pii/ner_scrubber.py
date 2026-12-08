@@ -3,6 +3,9 @@ NLP / NER PII Scrubber using Natasha for Russian Named Entity Recognition (PER, 
 """
 
 import logging
+from typing import Any
+
+from ricc.pii.name_lexicon import NAME_LEXICON
 
 logger = logging.getLogger(__name__)
 
@@ -294,13 +297,52 @@ TECH_WHITELIST: set[str] = {
 }
 
 
+class NERUnavailableError(RuntimeError):
+    """The NER engine could not be initialized.
+
+    Raised in strict mode: without NER the corpus is exported with personal
+    names and locations only partially scrubbed, so the export must be
+    refused instead of silently degraded to regex-only.
+    """
+
+
+class NERScrubError(RuntimeError):
+    """NER failed while scrubbing a single message.
+
+    The message still contains the entities this pass must mask, so it may
+    not be exported as if it had been scrubbed: it is either quarantined or
+    the whole export is blocked.
+    """
+
+
 class NERPIIScrubber:
     """
     Scrubber powered by Natasha NER for identifying Person and Location entities.
+
+    Fail-closed by default:
+
+    * if the engine cannot be initialized the constructor raises instead of
+      degrading to a regex-only "success";
+    * if scrubbing a single message fails, the call raises instead of
+      returning the original text as if it had been scrubbed.
+
+    ``status`` records the outcome ("active" / "unavailable") and
+    ``failure_reason`` the cause, so a release gate can tell a scrubbed
+    corpus from a merely regex-filtered one.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, strict: bool = True) -> None:
         self.enabled = False
+        self.status = "unavailable"
+        self.failure_reason: str | None = None
+        # Morphology is optional for PER/LOC tagging, and Natasha builds it
+        # on pymorphy2, whose dictionary lookup hard-depends on setuptools'
+        # ``pkg_resources`` — a module modern Python distributions no
+        # longer ship. Degrading morphology must never degrade NER itself.
+        self.morph_vocab: Any | None = None
+        self.morph_tagger: Any | None = None
+        self._morph: Any | None = None
+        self._morph_failed = False
         try:
             from natasha import (
                 Doc,
@@ -312,15 +354,66 @@ class NERPIIScrubber:
             )
 
             self.segmenter = Segmenter()
-            self.morph_vocab = MorphVocab()
             self.emb = NewsEmbedding()
             self.ner_tagger = NewsNERTagger(self.emb)
-            self.morph_tagger = NewsMorphTagger(self.emb)
             self.Doc = Doc
+            try:
+                self.morph_vocab = MorphVocab()
+                self.morph_tagger = NewsMorphTagger(self.emb)
+            except Exception as exc:
+                logger.warning(
+                    "Natasha morphology unavailable (%s); PER/LOC NER is unaffected",
+                    exc,
+                )
             self.enabled = True
+            self.status = "active"
             logger.info("Natasha NER engine initialized successfully.")
-        except Exception as e:
-            logger.warning(f"Natasha NER could not be initialized: {e}. Falling back to regex.")
+        except Exception as exc:
+            self.enabled = False
+            self.status = "unavailable"
+            self.failure_reason = f"{type(exc).__name__}: {exc}"
+            logger.error("Natasha NER could not be initialized: %s", self.failure_reason)
+            if strict:
+                raise NERUnavailableError(
+                    f"NER unavailable, refusing to export unscreened text: {self.failure_reason}"
+                ) from exc
+
+    def _is_personal_name(self, span_text: str) -> bool:
+        """True when the entity span contains a known personal name.
+
+        The span holds an inflected form ("Иваном"), so the word is
+        reduced to its lemma before it is looked up.
+        """
+        for word in span_text.strip().lower().split():
+            if word in NAME_LEXICON:
+                return True
+            lemma = self._lemma(word)
+            if lemma and lemma in NAME_LEXICON:
+                return True
+            if any(word.startswith(name) for name in NAME_LEXICON if len(name) >= 4):
+                return True
+        return False
+
+    def _lemma(self, word: str) -> str | None:
+        """Normal form of a word, or None when no morphology is available."""
+        morph = getattr(self, "_morph", None)
+        if morph is None:
+            if getattr(self, "_morph_failed", False):
+                return None
+            try:
+                import pymorphy3
+
+                morph = pymorphy3.MorphAnalyzer()
+                self._morph = morph
+            except Exception as exc:  # pragma: no cover - environment dependent
+                self._morph_failed = True
+                logger.warning("pymorphy3 unavailable, name matching falls back to prefixes: %s", exc)
+                return None
+        try:
+            parsed = morph.parse(word)
+        except Exception:  # pragma: no cover - defensive
+            return None
+        return parsed[0].normal_form if parsed else None
 
     def scrub(self, text: str) -> tuple[str, dict[str, int]]:
         """
@@ -353,7 +446,13 @@ class NERPIIScrubber:
                     continue
 
                 if span.type == "PER":
-                    spans_to_replace.append((span.start, span.stop, "[PERSON_REDACTED]", "ner_per"))
+                    # The Natasha PER tagger fires on product names in a
+                    # technical corpus ("телеграм", "гугл", "линукс").
+                    # A span is only treated as a person when it contains a
+                    # known personal name; otherwise enabling NER would
+                    # erase the very vocabulary the corpus is about.
+                    if self._is_personal_name(span.text):
+                        spans_to_replace.append((span.start, span.stop, "[PERSON_REDACTED]", "ner_per"))
                 elif span.type == "LOC" and span_text not in {
                     "рф",
                     "россия",
@@ -378,6 +477,9 @@ class NERPIIScrubber:
 
             return clean_text, stats
 
-        except Exception as e:
-            logger.debug(f"NER scrubbing error on text snippet: {e}")
-            return text, stats
+        except Exception as exc:
+            # Fail closed: the original text still holds the personal names
+            # and locations this pass exists to mask. Returning it as a
+            # successful scrub is a silent PII leak into the corpus.
+            logger.error("NER scrubbing failed on a message: %s", exc)
+            raise NERScrubError(f"NER failed on message, refusing to export unscreened text: {exc}") from exc

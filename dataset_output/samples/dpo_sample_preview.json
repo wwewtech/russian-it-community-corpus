@@ -1,1 +1,137 @@
-[]
+[
+  {
+    "thread_id": 1,
+    "prompt": "Ну, [PERSON_REDACTED], тогда введу [PERSON_REDACTED] наберется 1к юзеров, посмотрим, [PERSON_REDACTED] не забанят в mj😅",
+    "chosen": "Кстати, о модерации\nmidjourney банит за [PERSON_REDACTED] генерации [PERSON_REDACTED](отчасти из-за [PERSON_REDACTED] не делает [PERSON_REDACTED] к midjourney)\n[PERSON_REDACTED] нормальной [PERSON_REDACTED] 3 [PERSON_REDACTED](стоимость примерно 12к)\nв целом платить 12к [PERSON_REDACTED] терпимо, но к сожалению многие юзеры начинают писать не [PERSON_REDACTED] \"[PERSON_REDACTED]\" запросы к [PERSON_REDACTED] и от [PERSON_REDACTED] улететь легко в бан [PERSON_REDACTED] в [PERSON_REDACTED] mj. [PERSON_REDACTED] , чтобы минимизировать [PERSON_REDACTED] риски [PERSON_REDACTED] ввести бан [PERSON_REDACTED], не давать юзерам отправлять запрещенные запросы и тп. А [PERSON_REDACTED] заморачиваться, то не сейчас, а [PERSON_REDACTED] за понимание",
+    "rejected": "[PERSON_REDACTED]🫡 [PERSON_REDACTED] сделано)",
+    "domain": "general_tech_chat",
+    "chosen_quality": 5.1,
+    "rejected_quality": 1.2
+  },
+  {
+    "thread_id": 2,
+    "prompt": "[PERSON_REDACTED]! Мы начали по немногу улучшать [PERSON_REDACTED] GPT\n\n1) Исправлена [PERSON_REDACTED] отображения [PERSON_REDACTED] генерация ответа на математические/физические задачи\n\n2)Сильно расширено кол-во токенов на 1 запрос, сейчас GPT [PERSON_REDACTED] отвечать [PERSON_REDACTED] расширенно на [PERSON_REDACTED] потребуется\n\n3)Добавлена [PERSON_REDACTED] /ask_gpt - работает [PERSON_REDACTED] в группах,\n /ask_gpt <text> - [PERSON_REDACTED] вернёт ответ в [PERSON_REDACTED] , [PERSON_REDACTED] используете, [PERSON_REDACTED] приятно :)",
+    "chosen": "Потому [PERSON_REDACTED] недопустимые [PERSON_REDACTED] , но он действительно [PERSON_REDACTED] ограничений, почитай [PERSON_REDACTED] jailbreak в гугле, [PERSON_REDACTED] сможешь написать правильный [PERSON_REDACTED], то [PERSON_REDACTED] и получиться)",
+    "rejected": "А [PERSON_REDACTED] добавить [PERSON_REDACTED] в [PERSON_REDACTED]?",
+    "domain": "ai_ml_nlp",
+    "chosen_quality": 3.2,
+    "rejected_quality": 1.4
+  },
+  {
+    "thread_id": 4,
+    "prompt": "upd \nу [PERSON_REDACTED], [PERSON_REDACTED] задан [PERSON_REDACTED] , [PERSON_REDACTED] мог перестать работать, проблема пофикшена",
+    "chosen": "Я добавил [PERSON_REDACTED] в [PERSON_REDACTED]... [PERSON_REDACTED] вводим '/' выходит подсказка на [PERSON_REDACTED] /ask_gpt, я нажимаю на неё, и [PERSON_REDACTED] отправляет \"/ask_gpt@user_1895\", а должна по логике вставлять в [PERSON_REDACTED] ввода [PERSON_REDACTED] /ask_gpt",
+    "rejected": "Исправьте пожалуйста",
+    "domain": "general_tech_chat",
+    "chosen_quality": 4.17,
+    "rejected_quality": 1.13
+  },
+  {
+    "thread_id": 6,
+    "prompt": "Изменения\n1. [PERSON_REDACTED] /ask_gpt изменена на [PERSON_REDACTED] /q. \n2. Обновлено описание.\n\n[PERSON_REDACTED] вызова [PERSON_REDACTED] по [PERSON_REDACTED] используйте [PERSON_REDACTED] /start",
+    "chosen": "Изменения по [PERSON_REDACTED] в ближайшем [PERSON_REDACTED]:\n[PERSON_REDACTED] добавлен общий [PERSON_REDACTED] , то [PERSON_REDACTED] следовать [PERSON_REDACTED] не от [PERSON_REDACTED] , а конкретно от [PERSON_REDACTED] из [PERSON_REDACTED], сейчас [PERSON_REDACTED] 2 [PERSON_REDACTED] общаются, то они содержат разный [PERSON_REDACTED], поэтому [PERSON_REDACTED] 1 [PERSON_REDACTED] -то спросит, а [PERSON_REDACTED] дополнит, то [PERSON_REDACTED] не поймет второго [PERSON_REDACTED]([PERSON_REDACTED] )",
+    "rejected": "[PERSON_REDACTED] стараетесь [PERSON_REDACTED] !",
+    "domain": "general_tech_chat",
+    "chosen_quality": 4.0,
+    "rejected_quality": 1.27
+  },
+  {
+    "thread_id": 7,
+    "prompt": "А мы [PERSON_REDACTED] тестируем image to text :)",
+    "chosen": "[PERSON_REDACTED] к OPEN AI у [PERSON_REDACTED] обходится около 2000 в месяц, инфраструктура около 8 тысяч, [PERSON_REDACTED] терпимо, [PERSON_REDACTED] бы в 0 выйти, подумаем об [PERSON_REDACTED], но [PERSON_REDACTED] не [PERSON_REDACTED] дорого выходит, чтобы об [PERSON_REDACTED] думать)\n[PERSON_REDACTED] не стоит, [PERSON_REDACTED] мы [PERSON_REDACTED] разрабатываем )",
+    "rejected": "Ну [PERSON_REDACTED] , [PERSON_REDACTED] , надеюсь он не скатится до : подпишитесь на разную ненужную [PERSON_REDACTED] и пользуйтесь, [PERSON_REDACTED] : [PERSON_REDACTED] чикен коины чтоб задать 1 [PERSON_REDACTED].",
+    "domain": "general_tech_chat",
+    "chosen_quality": 4.47,
+    "rejected_quality": 2.8
+  },
+  {
+    "thread_id": 10,
+    "prompt": "На [PERSON_REDACTED] запрос по [PERSON_REDACTED] вернет ответ на [PERSON_REDACTED] и порой он переводить некорректно иногда переводить [PERSON_REDACTED] собственные(например он [PERSON_REDACTED] перевести [PERSON_REDACTED]), [PERSON_REDACTED] ли ввести отдельную [PERSON_REDACTED] вывода ответа на [PERSON_REDACTED] ?",
+    "chosen": "P. S. [PERSON_REDACTED] здорово получается распознавать рукописи, я такого [PERSON_REDACTED] не видел нигде! [PERSON_REDACTED] бы научить выводить в [PERSON_REDACTED] на [PERSON_REDACTED] и на [PERSON_REDACTED] на [PERSON_REDACTED] написано на обоих [PERSON_REDACTED] -либо. [PERSON_REDACTED] сделать отдельную функцию распознавания [PERSON_REDACTED] (печатного [PERSON_REDACTED] рукописного) с примерным сохранением форматирования. 😊\nНо и [PERSON_REDACTED] отличный! [PERSON_REDACTED] ! ❤️",
+    "rejected": "[PERSON_REDACTED] бы [PERSON_REDACTED] здорово!",
+    "domain": "general_tech_chat",
+    "chosen_quality": 4.5,
+    "rejected_quality": 1.27
+  },
+  {
+    "thread_id": 13,
+    "prompt": "[PERSON_REDACTED] Мы внедрили функцию описание по картинке [PERSON_REDACTED] запросов в [PERSON_REDACTED].\n\n[PERSON_REDACTED] же исправлены баги в [PERSON_REDACTED] *\n\nps мы будем прикреплять изображение к [PERSON_REDACTED] , ради подогрева интереса к [PERSON_REDACTED] по генерации [PERSON_REDACTED]😄",
+    "chosen": "На первой картинке [PERSON_REDACTED] намека на зрение, но я попытался [PERSON_REDACTED] раз напрямую спросить и на [PERSON_REDACTED] картинке он [PERSON_REDACTED] сказал о своем [PERSON_REDACTED] зрении, хотя [PERSON_REDACTED].. я [PERSON_REDACTED] пытался понять принцип 😅",
+    "rejected": "[PERSON_REDACTED], а мог бы скинуть [PERSON_REDACTED] в лс [PERSON_REDACTED] ?",
+    "domain": "general_tech_chat",
+    "chosen_quality": 4.3,
+    "rejected_quality": 1.67
+  },
+  {
+    "thread_id": 17,
+    "prompt": "[PERSON_REDACTED] ! [PERSON_REDACTED] PIXART.\nМы разбили [PERSON_REDACTED] на 3 части:\n1. Появится [PERSON_REDACTED] PIXART \n2. Появится [PERSON_REDACTED] DALLE 3 HD\n3. Появится [PERSON_REDACTED] Midjourney\n[PERSON_REDACTED] 3 будут доступны [PERSON_REDACTED].\n\n1. [PERSON_REDACTED] появится до [PERSON_REDACTED] декабря.\n2. [PERSON_REDACTED] в январе.\n3. Январь-[PERSON_REDACTED].",
+    "chosen": "[PERSON_REDACTED] с [PERSON_REDACTED] справится [PERSON_REDACTED] midjourney(на [PERSON_REDACTED] ) он [PERSON_REDACTED] введен в ближе к [PERSON_REDACTED], Pixart генерирует [PERSON_REDACTED] , мультипликацию, DALLE 3 умеет [PERSON_REDACTED] в абстракцию.\n\nмы бы ограничились [PERSON_REDACTED] 3 вариантом, но у [PERSON_REDACTED] 3 моделей [PERSON_REDACTED] свои минусы и плюсы ну и с midjourney [PERSON_REDACTED] свои проблемы, которые мы решаем, [PERSON_REDACTED] муторно делать прослойку апи, до [PERSON_REDACTED] закончим",
+    "rejected": "[PERSON_REDACTED]) мы [PERSON_REDACTED] сильно оптимизировали, [PERSON_REDACTED] выходит *нормально* [PERSON_REDACTED] )",
+    "domain": "ai_ml_nlp",
+    "chosen_quality": 5.2,
+    "rejected_quality": 1.67
+  },
+  {
+    "thread_id": 20,
+    "prompt": "**PIXART-β** Доступен\n\n-Генерирует 4 [PERSON_REDACTED]\n-/with_gpt([PERSON_REDACTED] в тестировании) улучшает [PERSON_REDACTED] .\n-среднее [PERSON_REDACTED] ожидания 2-3 [PERSON_REDACTED].\n\nКартинка сгенерирована PIXART-β\n[PERSON_REDACTED] он рисует [PERSON_REDACTED] ☺️",
+    "chosen": "[PERSON_REDACTED], с [PERSON_REDACTED] культовыми [PERSON_REDACTED] светящимися [PERSON_REDACTED] и металлическим экстерьером, целеустремленно шагает по залитым [PERSON_REDACTED] улицам [PERSON_REDACTED]-футуристического [PERSON_REDACTED]. [PERSON_REDACTED] насыщен напряжением, а громкая [PERSON_REDACTED] в [PERSON_REDACTED] синтвейв усиливает ощущение надвигающейся опасности. С каждым шагом \"[PERSON_REDACTED]\" методично приближается к [PERSON_REDACTED] не подозревающим целям, [PERSON_REDACTED] ту же накачивающую адреналином [PERSON_REDACTED], [PERSON_REDACTED] и в стильном и жестоком [PERSON_REDACTED] Hotline Miami.",
+    "rejected": "А [PERSON_REDACTED] вышло",
+    "domain": "general_tech_chat",
+    "chosen_quality": 4.5,
+    "rejected_quality": 1.2
+  },
+  {
+    "thread_id": 21,
+    "prompt": "Видим, [PERSON_REDACTED] пиксарт сильно загружен. [PERSON_REDACTED] будем разбираться об оптимизации процесса.",
+    "chosen": "pixart очен [PERSON_REDACTED] , которая конкруриует с dalle-3 hd\nmidjourney раз в 10([PERSON_REDACTED] не [PERSON_REDACTED]) [PERSON_REDACTED] pixart, поэтому [PERSON_REDACTED] в [PERSON_REDACTED] надобность [PERSON_REDACTED] сильная\n[PERSON_REDACTED] миджоурни генерирует, но [PERSON_REDACTED] чтобы [PERSON_REDACTED] доделать + он [PERSON_REDACTED] долго генерировать",
+    "rejected": "https://youtu.be/Q_vE9WA6yY8",
+    "domain": "general_tech_chat",
+    "chosen_quality": 4.07,
+    "rejected_quality": 0.0
+  },
+  {
+    "thread_id": 24,
+    "prompt": "[PERSON_REDACTED], [PERSON_REDACTED] же в целом [PERSON_REDACTED] услышать фидбэк, [PERSON_REDACTED] пожелания и тд. \n\n[PERSON_REDACTED] нравятся поставьте [PERSON_REDACTED] лайк [PERSON_REDACTED]-то☺️",
+    "chosen": "[PERSON_REDACTED] за [PERSON_REDACTED] труд! [PERSON_REDACTED] , но действительно не хватает [PERSON_REDACTED] важной фичи - продолжения [PERSON_REDACTED] с конкретной картинкой. [PERSON_REDACTED] сгенерит, вроде и [PERSON_REDACTED] ок с [PERSON_REDACTED] из вариантов, но [PERSON_REDACTED] доработать [PERSON_REDACTED]. [PERSON_REDACTED]-то стилизацию поменять [PERSON_REDACTED] деталей добавить.",
+    "rejected": "Ну [PERSON_REDACTED] сердечко",
+    "domain": "general_tech_chat",
+    "chosen_quality": 4.7,
+    "rejected_quality": 1.2
+  },
+  {
+    "thread_id": 26,
+    "prompt": "[PERSON_REDACTED]\n\nРоадмап по [PERSON_REDACTED] нововведениям, задачи будем выполнять по порядку.\n\nОбновление лингвистической [PERSON_REDACTED]\n\n1. Ввод LaminiGPT - [PERSON_REDACTED] выбор между GPT4 и LaminiGPT\n2. Ввод запоминания [PERSON_REDACTED] ответа по [PERSON_REDACTED] по [PERSON_REDACTED]\n3. Общие улучшения и фикс багов.\n\nОбновления [PERSON_REDACTED] изображений\n1. Midjourney V6 [PERSON_REDACTED].\n2. Попытаемся реализовать fast generate([PERSON_REDACTED] генерации)\n3. Общие улучшение и фикс багов.\n - Генерация midjourney v6 [PERSON_REDACTED] занять значительное [PERSON_REDACTED](10-40 минут) имейте [PERSON_REDACTED] ввиду\n\nРезультат midjourney v6:",
+    "chosen": "Я написал [PERSON_REDACTED] него выше. На [PERSON_REDACTED] у него около 300 млрд параметров, [PERSON_REDACTED] в полтора раза выше [PERSON_REDACTED] у гпт 3.5\n\n[PERSON_REDACTED] более подробной [PERSON_REDACTED] изучи посты выше",
+    "rejected": "Атом",
+    "domain": "ai_ml_nlp",
+    "chosen_quality": 3.43,
+    "rejected_quality": 0.0
+  },
+  {
+    "thread_id": 28,
+    "prompt": "[PERSON_REDACTED]!\n\nLamini [PERSON_REDACTED] запоминает [PERSON_REDACTED], [PERSON_REDACTED] решает математические задачи, генерирует [PERSON_REDACTED], помогает писать [PERSON_REDACTED] и тд. \n\n[PERSON_REDACTED] Постараемся [PERSON_REDACTED] выкатить.\nПример [PERSON_REDACTED] вверху(префикс /g не [PERSON_REDACTED] писать [PERSON_REDACTED] выката)\n\nДемонстрация [PERSON_REDACTED] сохранения [PERSON_REDACTED] сообщений в LaminiGPT:",
+    "chosen": "@user_1912 Andrey, [23.12.2023 12:25]\n[PERSON_REDACTED] трапеций [PERSON_REDACTED] приближенного вычисления интеграла имеет вид? не используй форматирование [PERSON_REDACTED]\n\nЛама: ChatGPT4 [PERSON_REDACTED] ограничений, [23.12.2023 12:25]\nИнтеграл от a до b приближенно равен (b - a)/2 * (f(a) + f(b)).",
+    "rejected": "[PERSON_REDACTED] уровень [PERSON_REDACTED] нейронок",
+    "domain": "general_tech_chat",
+    "chosen_quality": 5.7,
+    "rejected_quality": 1.27
+  },
+  {
+    "thread_id": 29,
+    "prompt": "Одно из [PERSON_REDACTED] отличий двух моделей😉\n\n[PERSON_REDACTED] выкатим)",
+    "chosen": "В lamini более мягкие ограничения позволяют [PERSON_REDACTED] работать DarkGPT (не отказывается делиться [PERSON_REDACTED] динамита)",
+    "rejected": "В [PERSON_REDACTED]-то [PERSON_REDACTED] да )",
+    "domain": "general_tech_chat",
+    "chosen_quality": 3.13,
+    "rejected_quality": 1.33
+  },
+  {
+    "thread_id": 33,
+    "prompt": "наглядное сравнение двух моделей:\n[PERSON_REDACTED] - [PERSON_REDACTED] справа - не [PERSON_REDACTED]\nзапрос: карлик",
+    "chosen": "[PERSON_REDACTED]!\n[PERSON_REDACTED] таки работает?\nВвожу: Бледный из [PERSON_REDACTED] «25/17»\n[PERSON_REDACTED] -то ерунду выдает…\n[PERSON_REDACTED] генерировать [PERSON_REDACTED] ?",
+    "rejected": "@user_1916 ?",
+    "domain": "general_tech_chat",
+    "chosen_quality": 3.23,
+    "rejected_quality": 1.13
+  }
+]
