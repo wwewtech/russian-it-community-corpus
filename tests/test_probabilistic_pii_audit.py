@@ -85,7 +85,7 @@ class TestProbabilisticPIIAuditor(unittest.TestCase):
         self.assertEqual(report["verdict"], "PASSED")
         self.assertEqual(report["results"]["messages_with_leaks"], 0)
         self.assertIn("statistical_guarantee", report)
-        self.assertLessEqual(report["results"]["message_leak_rate_upper_bound_99"], 0.03)
+        self.assertLessEqual(report["results"]["message_leak_rate_upper_bound"], 0.03)
 
     def test_leaky_corpus_detected(self):
         rows = [{"text_clean": _clean_text(i), "chat_name": "community_node_01"} for i in range(100)]
@@ -160,7 +160,7 @@ class TestProbabilisticPIIAuditor(unittest.TestCase):
         cats = report["results"]["categories"]["emails"]
         self.assertLessEqual(cats["ci_lower"], cats["observed_rate"])
         self.assertLessEqual(cats["observed_rate"], cats["ci_upper"])
-        self.assertLessEqual(cats["observed_rate"], cats["upper_bound_99"])
+        self.assertLessEqual(cats["observed_rate"], cats["upper_bound"])
 
 
 class TestAuditFailsClosed(unittest.TestCase):

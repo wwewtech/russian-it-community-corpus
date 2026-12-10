@@ -75,7 +75,9 @@ def _build_parser() -> argparse.ArgumentParser:
     parser_drift.add_argument(
         "--reference",
         type=Path,
-        default=settings.PARQUET_OUTPUT_DIR / "full_clean_messages.parquet",
+        # Frozen snapshot, never the current file: comparing the corpus
+        # against itself can only ever report "stable".
+        default=settings.PARQUET_OUTPUT_DIR / "full_clean_messages_reference.parquet",
         help="Reference snapshot parquet",
     )
     parser_drift.add_argument(
@@ -262,8 +264,14 @@ def _cmd_audit_prob(args: argparse.Namespace) -> None:
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(audit_report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"Verdict: {audit_report.get('verdict', audit_report.get('status'))}")
+    verdict = audit_report.get("verdict", audit_report.get("status"))
+    print(f"Verdict: {verdict}")
     print(f"Report saved to {out}")
+    if verdict != "PASSED":
+        # Scripts gating on the exit code must not read a failed audit as
+        # success just because the report file was written.
+        print("PII audit did not pass (fail-closed).", file=sys.stderr)
+        sys.exit(1)
 
 
 def _cmd_drift(args: argparse.Namespace) -> None:
@@ -300,6 +308,10 @@ def _cmd_orchestrate(args: argparse.Namespace) -> None:
     print("Executing Prefect orchestration flow...")
     results = run_flow(run_pipeline=not args.skip_pipeline, audit_sample_size=args.sample_size)
     print(json.dumps(results, indent=2, ensure_ascii=False, default=str))
+    failed = [name for name, res in results.items() if isinstance(res, dict) and res.get("status") == "failed"]
+    if failed:
+        print(f"Orchestration gates failed: {failed}", file=sys.stderr)
+        sys.exit(1)
 
 
 def _cmd_chat(args: argparse.Namespace) -> None:

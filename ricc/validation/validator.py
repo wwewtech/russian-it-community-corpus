@@ -194,6 +194,10 @@ class DatasetValidator:
 
     def audit_pii_leakage(self, sample_lines: int = 10000) -> dict[str, Any]:
         """Sample exported datasets and audit for unmasked PII."""
+        if sample_lines <= 0:
+            # Zero/negative sample would "pass" without inspecting a single
+            # line and poison the overall result.
+            return {"passed": False, "error": "sample_lines must be positive", "sample_lines_checked": 0}
         jsonl_path = self.dataset_dir / "jsonl" / "sft_openai_messages.jsonl"
         if not jsonl_path.exists():
             return {"passed": False, "error": "sft_openai_messages.jsonl not found"}

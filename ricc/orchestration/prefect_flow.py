@@ -124,10 +124,14 @@ def task_validate_dataset(output_dir: str | Path | None = None) -> dict[str, Any
 
         validator = DatasetValidator(Path(output_dir) if output_dir else settings.OUTPUT_DIR)
         result = validator.validate_all()
+        overall_passed = result.get("overall_passed", False)
+        # The task status must reflect the gate verdict, not merely that
+        # the function returned: callers gating on status alone would
+        # otherwise treat a failed validation as success.
         return {
             "task": "validate-dataset",
-            "status": "completed",
-            "overall_passed": result.get("overall_passed", False),
+            "status": "completed" if overall_passed else "failed",
+            "overall_passed": overall_passed,
             "result": result,
         }
     except Exception as exc:
@@ -159,10 +163,13 @@ def task_probabilistic_pii_audit(
         import json
 
         out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        verdict = report.get("verdict")
+        # Only a PASSED verdict is a completed gate; SKIPPED_*/FAILED and
+        # LEAKS_DETECTED are failures even when the report was written.
         return {
             "task": "probabilistic-pii-audit",
-            "status": "completed",
-            "verdict": report.get("verdict"),
+            "status": "completed" if verdict == "PASSED" else "failed",
+            "verdict": verdict,
             "report_path": str(out),
         }
     except Exception as exc:

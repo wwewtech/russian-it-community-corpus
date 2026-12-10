@@ -51,7 +51,7 @@ _PHONE_RE = re.compile(
     r"[\s\-\(]*\d[\s]*\d[\s]*\d[\s\-\)]*\d[\s]*\d[\s]*\d[\s\-]*\d[\s]*\d[\s\-]*\d[\s]*\d\b"
     r"|(?<![\w=])(?:\+\d{1,3}[\s\-]?)?\(?\d{3,4}\)?[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}\b"
 )
-_EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,7}\b")
+_EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}\b")
 _CRYPTO_RE = re.compile(
     r"\b(?:1[a-km-zA-HJ-NP-Z1-9]{25,34}|3[a-km-zA-HJ-NP-Z1-9]{25,34}|bc1[a-z0-9]{39,59})\b"
     r"|\b0x[a-fA-F0-9]{40}\b"
@@ -90,6 +90,9 @@ _SECRET_ASSIGNMENT_RE = re.compile(
 )
 # Private Telegram invite links: t.me/+hash, t.me/joinchat/hash.
 _PRIVATE_INVITE_RE = re.compile(r"t\.me/(?:\+|joinchat/)[A-Za-z0-9_\-]+", re.IGNORECASE)
+# Telegram profile/channel URLs: t.me/<username>. Invite/joinchat links are
+# covered by _PRIVATE_INVITE_RE and excluded here.
+_TG_PROFILE_RE = re.compile(r"t\.me/(?!\+|joinchat/)[A-Za-z][A-Za-z0-9_]{4,31}\b", re.IGNORECASE)
 # Database connection URLs with credentials: postgres://user:pass@host/db
 _DB_URL_RE = re.compile(
     r"\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|amqp|mssql|clickhouse)://"
@@ -123,6 +126,7 @@ DETECTORS: dict[str, re.Pattern[str]] = {
     # Categories previously scrubbed but never audited.
     "secret_assignments": _SECRET_ASSIGNMENT_RE,
     "private_invites": _PRIVATE_INVITE_RE,
+    "telegram_profiles": _TG_PROFILE_RE,
     "db_urls": _DB_URL_RE,
     "forward_headers": _FORWARD_HEADER_RE,
     "user_mentions": _USER_MENTION_RE,
@@ -193,27 +197,44 @@ class ProbabilisticPIIAuditor:
 
     # -- sampling ------------------------------------------------------------
 
-    def _stratified_sample(self, df: pd.DataFrame, sample_size: int) -> pd.DataFrame:
+    def _stratified_sample(self, df: pd.DataFrame, sample_size: int, strata_column: str | None = None) -> pd.DataFrame:
         """Proportional allocation across strata with independent draws per stratum.
 
         Each stratum is drawn with its OWN derived RNG, so the selection is
         a genuine probability sample rather than a systematic sample that
         repeats the same relative positions in every stratum (which would
         bias the estimate and invalidate the confidence interval).
+
+        Every stratum is sampled at least once: proportional allocation
+        alone can round a small stratum to zero, silently excluding it.
+        When there are more strata than the requested sample size, the
+        sample grows to one message per stratum.
         """
+        strata_col = strata_column or self.strata_column
         if len(df) <= sample_size:
             return df
-        strata = df.groupby(self.strata_column, dropna=False)
-        # Proportional allocation with largest-remainder rounding so the
-        # total exactly equals sample_size.
+        strata = df.groupby(strata_col, dropna=False)
         counts = strata.size()
-        raw = counts / counts.sum() * sample_size
+        # Grow (never shrink) the sample so each stratum can contribute.
+        effective_size = min(len(df), max(sample_size, len(counts)))
+        if effective_size >= len(df):
+            return df
+        # Proportional allocation with largest-remainder rounding so the
+        # total exactly equals effective_size.
+        raw = counts / counts.sum() * effective_size
         alloc = raw.astype(int)
-        remainder = sample_size - alloc.sum()
+        remainder = effective_size - alloc.sum()
         if remainder > 0:
             frac = (raw - alloc).sort_values(ascending=False)
             for stratum in frac.index[:remainder]:
                 alloc[stratum] += 1
+        # Minimum one message per stratum, taken from the largest donors.
+        for stratum in alloc.index[alloc == 0]:
+            donors = alloc[alloc > 1]
+            if donors.empty:
+                break
+            alloc[donors.idxmax()] -= 1
+            alloc[stratum] = 1
 
         parts = []
         for stratum, n in alloc.items():
@@ -291,9 +312,37 @@ class ProbabilisticPIIAuditor:
             }
 
         total_corpus = len(df)
-        sample = self._stratified_sample(df, sample_size)
-        sampled = len(sample)
         corpus_sha256 = hashlib.sha256(self.parquet_path.read_bytes()).hexdigest()
+
+        # Stratify by community AND year when timestamps are available, so
+        # the audit covers every year of the corpus (2017-2026), not only
+        # the pooled population. A timestamp that does not parse fails the
+        # audit closed: silently dropping such rows would exclude them
+        # from the very coverage this stratification exists to guarantee.
+        strata_column = self.strata_column
+        strata_definition = self.strata_column
+        if "timestamp" in df.columns:
+            try:
+                years = pd.to_datetime(df["timestamp"], utc=True, errors="raise").dt.year
+            except (ValueError, TypeError) as exc:
+                return {
+                    "status": "FAILED_TIMESTAMP_PARSE",
+                    "dataset_path": str(self.parquet_path),
+                    "dataset_sha256": corpus_sha256,
+                    "corpus_size": total_corpus,
+                    "verdict": "FAILED",
+                    "note": f"Cannot derive audit year strata from the timestamp column: {exc}",
+                }
+            df = df.assign(
+                audit_stratum=[
+                    f"{chat}:{int(year)}" for chat, year in zip(df[self.strata_column].astype(str), years, strict=False)
+                ]
+            )
+            strata_column = "audit_stratum"
+            strata_definition = f"{self.strata_column}:year"
+
+        sample = self._stratified_sample(df, sample_size, strata_column)
+        sampled = len(sample)
         if sampled == 0:
             # wilson_interval explicitly requires positive n; an empty
             # parquet is a FAILED/SKIPPED audit, not an unhandled ValueError.
@@ -325,7 +374,7 @@ class ProbabilisticPIIAuditor:
         for row in sample.reset_index(drop=True).itertuples(index=True):
             text = getattr(row, self.text_column, None)
             text = "" if text is None or not isinstance(text, str) else text
-            stratum = str(getattr(row, self.strata_column, "unknown"))
+            stratum = str(getattr(row, strata_column, "unknown"))
             stratum_stats = per_stratum.setdefault(stratum, {"messages": 0, "leaks": 0})
             stratum_stats["messages"] += 1
 
@@ -367,7 +416,10 @@ class ProbabilisticPIIAuditor:
                 "observed_rate": round(count / sampled, 8) if sampled else 0.0,
                 "ci_lower": round(low, 8),
                 "ci_upper": round(high, 8),
-                "upper_bound_99": round(upper, 8),
+                # Neutral name: the bound is computed at the configured
+                # confidence (see report["tolerance"]["confidence"]), which
+                # is not always 99% — the old *_99 key mislabelled it.
+                "upper_bound": round(upper, 8),
                 "examples": leak_examples[category][:5],
             }
 
@@ -385,6 +437,8 @@ class ProbabilisticPIIAuditor:
             "sampling": {
                 "method": "stratified_proportional",
                 "strata_column": self.strata_column,
+                "strata_definition": strata_definition,
+                "min_per_stratum": 1,
                 "seed": self.seed,
                 "strata_count": len(per_stratum),
             },
@@ -398,7 +452,7 @@ class ProbabilisticPIIAuditor:
                 "total_leak_instances": total_leak_instances,
                 "message_leak_rate_observed": round(messages_with_leaks / sampled, 8) if sampled else 0.0,
                 "message_leak_rate_ci": [round(total_low, 8), round(total_high, 8)],
-                "message_leak_rate_upper_bound_99": round(total_upper, 8),
+                "message_leak_rate_upper_bound": round(total_upper, 8),
                 "categories": category_stats,
             },
             "per_stratum": per_stratum,

@@ -20,8 +20,10 @@ class RegexPIIScrubber:
             re.IGNORECASE,
         )
 
-        # 2. Email Addresses
-        self.email_pattern = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,7}\b")
+        # 2. Email Addresses. The TLD part allows 2-63 letters: the previous
+        # {2,7} bound let addresses with long TLDs (alice@company.technology)
+        # survive, and the mention pass then masked only "@company".
+        self.email_pattern = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}\b")
 
         # 3. Cryptocurrency Wallets
         # Bitcoin (P2PKH, P2SH, Bech32)
@@ -72,6 +74,12 @@ class RegexPIIScrubber:
 
         # 6. Telegram Private Invite Links & Join Links
         self.tg_invite_pattern = re.compile(r"t\.me/(?:\+|joinchat/)[a-zA-Z0-9_\-]+", re.IGNORECASE)
+
+        # 6b. Telegram profile/channel URLs (t.me/<username>). A username is
+        # a handle - the same identifier the mention pass pseudonymises - so
+        # a profile URL carries it in plain sight. Invite/joinchat links are
+        # handled by the pattern above and excluded here.
+        self.tg_profile_pattern = re.compile(r"t\.me/(?!\+|joinchat/)[A-Za-z][A-Za-z0-9_]{4,31}\b", re.IGNORECASE)
 
         # 7. User Mentions (@username)
         # A handle is a handle wherever it stands: "@ivan", "/cmd@bot" and
@@ -126,6 +134,7 @@ class RegexPIIScrubber:
             "ssh_keys": 0,
             "ip_addresses": 0,
             "private_invites": 0,
+            "telegram_profiles": 0,
             "user_mentions": 0,
             "community_names": 0,
         }
@@ -237,6 +246,13 @@ class RegexPIIScrubber:
             return "t.me/[INVITE_LINK_REDACTED]"
 
         text = self.tg_invite_pattern.sub(_sub_inv, text)
+
+        # 7b. Telegram profile URLs: t.me/<username>
+        def _sub_profile(m: re.Match[str]) -> str:
+            stats["telegram_profiles"] += 1
+            return "t.me/[PROFILE_REDACTED]"
+
+        text = self.tg_profile_pattern.sub(_sub_profile, text)
 
         # 8. User Mentions
         if mention_map is not None:

@@ -278,8 +278,20 @@ class TestNERScrubberControlFlow(unittest.TestCase):
         self.assertEqual(out, "")
         self.assertEqual(stats, {"ner_per": 0, "ner_loc": 0})
 
-    def test_prefilter_no_cyrillic(self):
+    def test_prefilter_latin_without_capital_sequence(self):
+        # Latin-only text with no capitalised multiword sequence is still
+        # skipped by the prefilter (no NER call needed).
         scrubber = _make_ner_scrubber(enabled=True)
+        out, stats = scrubber.scrub("Hello world")
+        self.assertEqual(out, "Hello world")
+        self.assertEqual(stats, {"ner_per": 0, "ner_loc": 0})
+
+    def test_prefilter_latin_capital_sequence_reaches_ner(self):
+        # A capitalised Latin sequence ("Ivan Smith") must reach NER even
+        # without Cyrillic — skipping it left Latin names unscreened.
+        scrubber = _make_ner_scrubber(enabled=True)
+        scrubber.Doc = _make_fake_doc_cls([])
+        scrubber.segmenter = scrubber.ner_tagger = None
         out, stats = scrubber.scrub("Hello Ivan Smith")
         self.assertEqual(out, "Hello Ivan Smith")
         self.assertEqual(stats, {"ner_per": 0, "ner_loc": 0})

@@ -320,5 +320,103 @@ class TestAttestationBinding(unittest.TestCase):
         self.assertIn("missing", detail)
 
 
+class TestAuditDetectorCoverage(unittest.TestCase):
+    """Regression tests for detector gaps found by the deep audit (Phase 1)."""
+
+    def test_long_tld_email_is_scrubbed_and_audited(self) -> None:
+        from ricc.pii.regex_scrubber import RegexPIIScrubber
+        from ricc.validation.probabilistic_audit import find_leaks_in_text
+
+        text = "write to alice@company.technology please"
+        scrubbed, stats = RegexPIIScrubber().scrub(text)
+        self.assertEqual(stats["emails"], 1)
+        self.assertNotIn("alice@company.technology", scrubbed)
+        self.assertIn("emails", find_leaks_in_text(text))
+
+    def test_telegram_profile_url_is_scrubbed_and_audited(self) -> None:
+        from ricc.pii.regex_scrubber import RegexPIIScrubber
+        from ricc.validation.probabilistic_audit import find_leaks_in_text
+
+        text = "see https://t.me/ivan_petrov for details"
+        scrubbed, stats = RegexPIIScrubber().scrub(text)
+        self.assertEqual(stats["telegram_profiles"], 1)
+        self.assertNotIn("ivan_petrov", scrubbed)
+        self.assertIn("telegram_profiles", find_leaks_in_text(text))
+
+    def test_private_invite_url_is_not_double_counted_as_profile(self) -> None:
+        from ricc.pii.regex_scrubber import RegexPIIScrubber
+
+        scrubbed, stats = RegexPIIScrubber().scrub("join https://t.me/+AbCdEf123 now")
+        self.assertEqual(stats["private_invites"], 1)
+        self.assertEqual(stats["telegram_profiles"], 0)
+
+    def test_validator_rejects_non_positive_sample_lines(self) -> None:
+        from ricc.validation.validator import DatasetValidator
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "jsonl").mkdir()
+            validator = DatasetValidator(root)
+            for bad in (0, -5):
+                result = validator.audit_pii_leakage(sample_lines=bad)
+                self.assertFalse(result["passed"], f"sample_lines={bad} must fail closed")
+
+    def test_latin_author_names_are_harvested_and_masked(self) -> None:
+        anonymizer = DeepPIIAnonymizer(enable_ner=False)
+        anonymizer.register_authors([("42", "John Smith")])
+        self.assertIn("john", anonymizer.name_forms_to_mask)
+        self.assertIn("smith", anonymizer.name_forms_to_mask)
+        scrubbed = anonymizer.scrub_text("John Smith said hello")
+        self.assertNotIn("John", scrubbed)
+        self.assertNotIn("Smith", scrubbed)
+
+
+class TestAuditYearStratification(unittest.TestCase):
+    """The probabilistic audit must cover every corpus year, not only the
+    pooled chat population."""
+
+    def _write_corpus(self, rows: list[dict]) -> Path:
+        tmp = tempfile.mkdtemp()
+        path = Path(tmp) / "corpus.parquet"
+        pd.DataFrame(rows).to_parquet(path)
+        return path
+
+    def test_every_chat_year_stratum_is_sampled(self) -> None:
+        from ricc.validation.probabilistic_audit import ProbabilisticPIIAuditor
+
+        rows = []
+        for year in (2020, 2021, 2022):
+            for i in range(300):
+                rows.append(
+                    {
+                        "chat_name": "community_node_01",
+                        "text_clean": "чистый текст без персональных данных",
+                        "timestamp": f"{year}-0{(i % 9) + 1}-15T10:00:00",
+                    }
+                )
+        auditor = ProbabilisticPIIAuditor(self._write_corpus(rows))
+        sample = auditor._stratified_sample(
+            pd.read_parquet(auditor.parquet_path), sample_size=30, strata_column="chat_name"
+        )
+        self.assertEqual(len(sample), 30)
+        report = auditor.run_audit(sample_size=30)
+        self.assertEqual(report["sampling"]["strata_definition"], "chat_name:year")
+        for year in (2020, 2021, 2022):
+            key = f"community_node_01:{year}"
+            self.assertIn(key, report["per_stratum"])
+            self.assertGreaterEqual(report["per_stratum"][key]["messages"], 1)
+
+    def test_unparseable_timestamp_fails_closed(self) -> None:
+        from ricc.validation.probabilistic_audit import ProbabilisticPIIAuditor
+
+        rows = [
+            {"chat_name": "n1", "text_clean": "текст", "timestamp": "not-a-date"},
+            {"chat_name": "n1", "text_clean": "текст", "timestamp": "2024-01-01T00:00:00"},
+        ]
+        report = ProbabilisticPIIAuditor(self._write_corpus(rows)).run_audit(sample_size=2)
+        self.assertEqual(report["verdict"], "FAILED")
+        self.assertEqual(report["status"], "FAILED_TIMESTAMP_PARSE")
+
+
 if __name__ == "__main__":
     unittest.main()

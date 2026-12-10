@@ -10,6 +10,26 @@ from ricc.pii.ner_scrubber import NERUnavailableError
 from ricc.pipeline import MasterDataPipeline
 
 
+def run_release_audit() -> dict[str, object]:
+    """Run the stratified probabilistic PII audit over the exported corpus.
+
+    This is the same release precondition the DVC ``validate`` stage
+    enforces. The direct entrypoint must not declare success on schema
+    validation alone: a corpus can be schema-valid and still leak PII.
+    """
+    import json
+
+    from ricc.settings import settings
+    from ricc.validation.probabilistic_audit import ProbabilisticPIIAuditor
+
+    auditor = ProbabilisticPIIAuditor(settings.PARQUET_OUTPUT_DIR / "full_clean_messages.parquet")
+    report = auditor.run_audit()
+    out = settings.REPORTS_DIR / "probabilistic_pii_audit.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    return report
+
+
 def main() -> int:
     """Run the full pipeline; return a process exit code."""
     # Entry-point-only setup (UTF-8 stdio, logging): importing this module must
@@ -31,6 +51,15 @@ def main() -> int:
     if not summary.get("validation_passed", False):
         print(
             "Pipeline finished but dataset validation FAILED — see reports/validation_results.json",
+            file=sys.stderr,
+        )
+        return 1
+    audit_report = run_release_audit()
+    verdict = audit_report.get("verdict", audit_report.get("status"))
+    if verdict != "PASSED":
+        print(
+            f"Pipeline finished but probabilistic PII audit verdict is {verdict!r} "
+            "— see reports/probabilistic_pii_audit.json",
             file=sys.stderr,
         )
         return 1

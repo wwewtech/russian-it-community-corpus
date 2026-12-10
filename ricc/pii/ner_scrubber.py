@@ -3,11 +3,16 @@ NLP / NER PII Scrubber using Natasha for Russian Named Entity Recognition (PER, 
 """
 
 import logging
+import re
 from typing import Any
 
 from ricc.pii.name_lexicon import NAME_LEXICON
 
 logger = logging.getLogger(__name__)
+
+# Capitalised Latin multiword sequence ("John Smith"): enough to route
+# Latin-only text to NER instead of skipping it for lack of Cyrillic.
+_LATIN_CAPITAL_SEQUENCE_RE = re.compile(r"\b[A-Z][a-z]+\s+[A-Z][a-z]+\b")
 
 # High-priority whitelist of technical terms, libraries, tools, and tech companies
 TECH_WHITELIST: set[str] = {
@@ -423,9 +428,14 @@ class NERPIIScrubber:
         if not text or not self.enabled:
             return text, stats
 
-        # Fast pre-filtering: NER is only needed if text contains Cyrillic AND uppercase letters (proper names)
+        # Fast pre-filtering: NER is only needed with an uppercase letter.
+        # Cyrillic text always qualifies; Latin-only text qualifies when it
+        # contains a capitalised multiword sequence — skipping every
+        # non-Cyrillic message left Latin-script names entirely unscreened.
+        if not any(c.isupper() for c in text):
+            return text, stats
         has_cyrillic = any("\u0400" <= c <= "\u04ff" for c in text)
-        if not has_cyrillic or not any(c.isupper() for c in text):
+        if not has_cyrillic and not _LATIN_CAPITAL_SEQUENCE_RE.search(text):
             return text, stats
 
         try:

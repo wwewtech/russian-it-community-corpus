@@ -523,7 +523,9 @@ class TestPrefectBranches(unittest.TestCase):
             skipped = task_probabilistic_pii_audit(
                 parquet_path=Path(d, "nonexistent.parquet"), report_path=Path(d, "skip.json"), sample_size=10
             )
-            self.assertEqual(skipped["status"], "completed")
+            # A skipped audit inspected nothing: the gate did not pass, so
+            # the task must not report "completed".
+            self.assertEqual(skipped["status"], "failed")
             bad = Path(d, "bad.parquet")
             bad.write_bytes(b"not a parquet")
             failed = task_probabilistic_pii_audit(parquet_path=bad, report_path=Path(d, "r.json"), sample_size=10)

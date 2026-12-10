@@ -190,12 +190,18 @@ def generate_reconciliation_report(
     if online:
         try:
             remote_tree = fetch_remote_hub_tree(PINNED_HUB_REPO_ID, PINNED_HUB_REVISION)
-            # Cross-verify remote tree with pinned manifest
+            # Cross-verify remote tree with pinned manifest. Every pinned
+            # artifact must be present remotely: a partial tree (paths
+            # silently skipped) must not be reported as verified.
+            missing_remote = [p for p in hub_manifest.get("artifacts", {}) if p not in remote_tree]
+            if missing_remote:
+                raise ValueError(
+                    f"Remote HF Hub tree at revision {PINNED_HUB_REVISION} is missing pinned artifacts: {missing_remote}"
+                )
             for hub_path, expected in hub_manifest.get("artifacts", {}).items():
-                if hub_path in remote_tree:
-                    actual = remote_tree[hub_path]
-                    if actual["bytes"] != expected["bytes"] or actual["lfs_sha256"] != expected["lfs_sha256"]:
-                        raise ValueError(f"Remote HF Hub mismatch for {hub_path} at revision {PINNED_HUB_REVISION}")
+                actual = remote_tree[hub_path]
+                if actual["bytes"] != expected["bytes"] or actual["lfs_sha256"] != expected["lfs_sha256"]:
+                    raise ValueError(f"Remote HF Hub mismatch for {hub_path} at revision {PINNED_HUB_REVISION}")
             online_verified = True
             logger.info("Online verification against Hugging Face API succeeded.")
         except Exception as exc:

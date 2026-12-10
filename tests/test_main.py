@@ -16,10 +16,11 @@ from main import main
 
 
 class TestMainEntrypoint(unittest.TestCase):
-    def _run(self, summary=None, error=None):
+    def _run(self, summary=None, error=None, audit_verdict="PASSED"):
         out, err = io.StringIO(), io.StringIO()
         with (
             patch("main.MasterDataPipeline") as pipeline_cls,
+            patch("main.run_release_audit", return_value={"verdict": audit_verdict}),
             redirect_stdout(out),
             redirect_stderr(err),
         ):
@@ -39,6 +40,11 @@ class TestMainEntrypoint(unittest.TestCase):
         code, _, err = self._run(summary={"validation_passed": False})
         self.assertEqual(code, 1)
         self.assertIn("validation FAILED", err)
+
+    def test_returns_1_on_failed_pii_audit(self):
+        code, _, err = self._run(summary={"validation_passed": True}, audit_verdict="LEAKS_DETECTED")
+        self.assertEqual(code, 1)
+        self.assertIn("LEAKS_DETECTED", err)
 
     def test_returns_1_on_typed_pipeline_error(self):
         from ricc.errors import IngestionError

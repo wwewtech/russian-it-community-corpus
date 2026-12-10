@@ -205,9 +205,12 @@ class DeepPIIAnonymizer:
 
         forms: list[str] = []
         w_lower = word.lower()
-        # A known first name or a capitalised word
+        # A known first name or a capitalised word. Harvesting runs only on
+        # confirmed author display names, so a capitalised Latin token
+        # ("John Smith") is a name token too — restricting harvesting to
+        # Cyrillic left transliterated/Latin display names unmasked.
         is_name = w_lower in COMMON_RU_FIRST_NAMES or (
-            len(word) >= 3 and word[0].isupper() and any("\u0400" <= c <= "\u04ff" for c in word)
+            len(word) >= 3 and word[0].isupper() and (any("\u0400" <= c <= "\u04ff" for c in word) or word.isascii())
         )
         if (
             len(w_lower) >= 3
@@ -217,11 +220,12 @@ class DeepPIIAnonymizer:
         ):
             forms.append(w_lower)
 
-            if HAS_MORPH and MORPH is not None:
+            if HAS_MORPH and MORPH is not None and any("\u0400" <= c <= "\u04ff" for c in w_lower):
                 try:
-                    parsed = MORPH.parse(w_lower)
-                    if parsed:
-                        p = parsed[0]
+                    # Collect forms from every plausible parse, not only the
+                    # first: an ambiguous surname's other parses carry case
+                    # forms the first parse never generates.
+                    for p in MORPH.parse(w_lower)[:8]:
                         # Generate all case forms: nomn, gent, datv, accs, ablt, loct
                         for case in ("nomn", "gent", "datv", "accs", "ablt", "loct"):
                             inflected = p.inflect({case})
@@ -229,6 +233,11 @@ class DeepPIIAnonymizer:
                                 forms.append(inflected.word.lower())
                 except (AttributeError, TypeError, ValueError) as exc:
                     logger.debug("pymorphy inflection probe skipped for %r: %s", w_lower, exc)
+            elif any("\u0400" <= c <= "\u04ff" for c in w_lower):
+                # Without morphology only the base form is masked; inflected
+                # spellings of the same name can survive. Record it in the
+                # run stats so the degradation is visible, not silent.
+                self.stats["morphology_unavailable_name_words"] += 1
 
         result = tuple(forms)
         self._name_forms_cache[word] = result
