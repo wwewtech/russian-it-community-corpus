@@ -60,10 +60,13 @@ def _make_adapter(root: Path, name: str, weight_bytes: int = 1024) -> Path:
                 "holdout_tail_dialogues": 1000,
                 "eval_frac": 0.005,
                 "time_budget_hours": None,
+                "max_samples": 200000,
+                "dataset_sha256": "0" * 64,
             }
         ),
         encoding="utf-8",
     )
+    (d / "training_log.jsonl").write_text(json.dumps({"step": 21420, "loss": 1.0}) + "\n", encoding="utf-8")
     return d
 
 
@@ -84,10 +87,13 @@ def _make_noncompliant_adapter(root: Path, name: str) -> Path:
                 "holdout_tail_dialogues": 1000,
                 "eval_frac": 0.005,
                 "time_budget_hours": 5.8,
+                "max_samples": 200000,
+                "dataset_sha256": "0" * 64,
             }
         ),
         encoding="utf-8",
     )
+    (d / "training_log.jsonl").write_text(json.dumps({"step": 9662, "loss": 1.0}) + "\n", encoding="utf-8")
     return d
 
 

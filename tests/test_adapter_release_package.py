@@ -32,7 +32,7 @@ class TestAdapterReleasePackage(unittest.TestCase):
             "required_steps_for_full_epoch": 21209,
             "corpus_coverage_pct": 100.0,
             "holdout_tail_dialogues": 1000,
-            "dataset_sha256": "seed",
+            "dataset_sha256": "0" * 64,
             "train_dialogues": 169667,
             "dataset_total_dialogues": 171520,
             "max_samples": 200000,
@@ -41,6 +41,9 @@ class TestAdapterReleasePackage(unittest.TestCase):
         }
         meta.update(overrides)
         (self.adapter / "training_meta.json").write_text(json.dumps(meta), encoding="utf-8")
+        (self.adapter / "training_log.jsonl").write_text(
+            json.dumps({"step": meta["actual_steps"], "loss": 1.0}) + "\n", encoding="utf-8"
+        )
 
     def _write_reports(self, *, omit: set[str] | frozenset[str] = frozenset()) -> Path:
         for filename in REQUIRED_REPORTS:
@@ -62,8 +65,9 @@ class TestAdapterReleasePackage(unittest.TestCase):
 
         self.assertEqual(manifest["training_steps"], 21209)
         archive = Path(str(manifest["archive"]))
-        self.assertEqual(manifest["file_count"], 10)
-        self.assertEqual(manifest["source_file_count"], 9)
+        # 10 fixture files + training_log.jsonl (trainer-state provenance).
+        self.assertEqual(manifest["file_count"], 11)
+        self.assertEqual(manifest["source_file_count"], 10)
         self.assertGreater(int(manifest["bytes"]), 0)
         self.assertEqual(manifest["sha256"], sha256_file(archive))
 

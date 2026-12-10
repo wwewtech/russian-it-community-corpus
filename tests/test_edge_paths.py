@@ -486,6 +486,7 @@ class TestSloGateExtra(unittest.TestCase):
             reports.mkdir()
             (reports / "validation_results.json").write_text(json.dumps({"overall_passed": True}), encoding="utf-8")
             (reports / "probabilistic_pii_audit.json").write_text(json.dumps({"verdict": "PASS"}), encoding="utf-8")
+            (reports / "drift_report.json").write_text(json.dumps({"overall_verdict": "stable"}), encoding="utf-8")
             from tests.test_hybrid_rag_slo import _make_artifacts_and_manifest, _write_ner_attestation
 
             _make_artifacts_and_manifest(root)
