@@ -178,7 +178,16 @@ stages:
     deps:
       - ricc/monitoring/drift.py
       - ricc/settings.py
+      # The current snapshot is a real input: changing it must invalidate
+      # this stage. The frozen reference (dataset_output/parquet/
+      # full_clean_messages_reference.parquet or $RICC_DRIFT_REFERENCE) is
+      # intentionally not declared while no frozen snapshot exists; the
+      # stage fails closed (status=skipped) and the SLO gate must not
+      # treat that as stable.
+      - dataset_output/parquet/full_clean_messages.parquet
     params:
+      - drift.length_buckets
+      - drift.vocab_top_k
       - drift.psi_stable
       - drift.psi_moderate
       - drift.js_stable

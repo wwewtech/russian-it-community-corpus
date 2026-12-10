@@ -32,8 +32,8 @@ ChatExport_*/
 *.gif
 *.jpg
 *.png
-dataset_output/parquet/*.parquet
-dataset_output/jsonl/*.jsonl
+# Dataset artifacts are mounted/generated at runtime; never bake them into images.
+dataset_output/
 lora_adapters/**/*.safetensors
 lora_adapters/**/checkpoint-*/
 outputs/

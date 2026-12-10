@@ -363,18 +363,17 @@ class Settings(BaseSettings):
 
         Two candidates, in order:
 
-        1. ``<package_dir>/params.yaml`` — shipped as package data, so an
-           INSTALLED wheel finds it next to the code.
-        2. ``<repo_root>/params.yaml`` — the working copy, used when
-           running from a checkout.
-
-        The package copy is authoritative for an installed distribution;
-        the repository copy is used in development.
+        1. ``<repo_root>/params.yaml`` — the working copy. In a source
+           checkout this is authoritative, so editing the root file (the
+           one DVC tracks in ``params:``) takes effect immediately.
+        2. ``<package_dir>/params.yaml`` — shipped as package data, so an
+           INSTALLED wheel finds it next to the code when no repository
+           copy exists.
         """
-        packaged = Path(__file__).resolve().parent / "params.yaml"
-        if packaged.exists():
-            return packaged
-        return self.base_dir / "params.yaml"
+        repo_params = self.base_dir / "params.yaml"
+        if repo_params.exists():
+            return repo_params
+        return Path(__file__).resolve().parent / "params.yaml"
 
     def _load_domain_taxonomy(self) -> None:
         """Load domain taxonomy from params.yaml, fallback to hardcoded defaults."""

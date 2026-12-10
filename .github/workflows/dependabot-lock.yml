@@ -97,6 +97,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_URL: ${{ steps.pr.outputs.url }}
+          # The ref arrives through the environment, never interpolated
+          # into the shell script text.
+          PR_REF: ${{ steps.pr.outputs.ref }}
         run: |
           if git diff --quiet -- requirements.lock.txt scripts/lock_requirements.py; then
             echo "Lock is already current"
@@ -106,7 +109,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add requirements.lock.txt scripts/lock_requirements.py
           git commit -m "chore(deps): refresh hashed dependency lock"
-          git push origin "HEAD:${{ steps.pr.outputs.ref }}"
+          git push origin "HEAD:$PR_REF"
           REFRESH_SHA="$(git rev-parse HEAD)"
           echo "refresh_sha=$REFRESH_SHA" >> "$GITHUB_OUTPUT"
           gh pr comment "$PR_URL" --body "Regenerated the universal lock with the trusted base-branch resolver. The lock cutoff and all artifact SHA-256 hashes were refreshed; CI will now recheck the exact new commit without repository secrets."

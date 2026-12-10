@@ -96,11 +96,12 @@ services:
     profiles:
       - observability
     environment:
-      # Anonymous viewer by default — local demo stack, no secrets stored.
-      - GF_AUTH_ANONYMOUS_ENABLED=true
-      - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
-      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+      # No anonymous access and no default admin credentials: both must be
+      # supplied explicitly, so an observability stack started on a shared
+      # host cannot be reached with known/default credentials.
+      - GF_AUTH_ANONYMOUS_ENABLED=false
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:?Set GRAFANA_ADMIN_USER}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD}
       - GF_USERS_ALLOW_SIGN_UP=false
     volumes:
       - ./deploy/monitoring/grafana-datasources.yaml:/etc/grafana/provisioning/datasources/ricc.yaml:ro
@@ -108,7 +109,7 @@ services:
       - ./deploy/monitoring/ricc-overview.json:/var/lib/grafana/dashboards/ricc-overview.json:ro
       - grafana-data:/var/lib/grafana
     ports:
-      - "${GRAFANA_PORT:-3000}:3000"
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
     depends_on:
       - prometheus
     restart: unless-stopped

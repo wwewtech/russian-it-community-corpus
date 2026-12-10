@@ -99,7 +99,7 @@ class TestAuditUsesTheConfiguredDefaults(unittest.TestCase):
             self.assertEqual(report["results"]["total_leak_instances"], 0)
             # ... but the sample is too small to certify that.
             self.assertGreater(
-                report["results"]["message_leak_rate_upper_bound_99"], settings.pii_audit.max_leak_tolerance
+                report["results"]["message_leak_rate_upper_bound"], settings.pii_audit.max_leak_tolerance
             )
             self.assertEqual(report["verdict"], "LEAKS_DETECTED")
 
@@ -132,6 +132,27 @@ class TestPackagedParamsMatchTheRepositoryCopy(unittest.TestCase):
             PACKAGED_PARAMS_PATH.read_text(encoding="utf-8"),
             "the packaged params.yaml drifted from the repository copy",
         )
+
+
+class TestRepositoryParamsWinInCheckout(unittest.TestCase):
+    """In a source checkout the root params.yaml (the file DVC tracks in
+    ``params:``) must win over the packaged copy; the packaged copy is
+    only a fallback for an installed wheel without a repository copy."""
+
+    def test_root_params_in_base_dir_take_effect(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "params.yaml").write_text("drift:\n  psi_stable: 0.123\n", encoding="utf-8")
+            instance = Settings(base_dir=Path(tmp), discover_exports=False)
+            self.assertEqual(instance._params_path(), Path(tmp) / "params.yaml")
+            self.assertEqual(instance.drift.psi_stable, 0.123)
+
+    def test_packaged_params_are_the_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            instance = Settings(base_dir=Path(tmp), discover_exports=False)
+            self.assertEqual(
+                instance._params_path(),
+                Path(__file__).resolve().parents[1] / "ricc" / "params.yaml",
+            )
 
 
 class TestSettingsFallBackSafely(unittest.TestCase):
