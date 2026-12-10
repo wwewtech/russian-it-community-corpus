@@ -4,11 +4,15 @@ Performs dynamic name extraction, Russian grammatical declension (6 cases),
 regex redaction, and Natasha NER with comprehensive whitelisting.
 """
 
+import gzip
+import json
 import logging
 import multiprocessing as mp
 import re
+import tempfile
 from collections import defaultdict
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
+from pathlib import Path
 from typing import Any
 
 try:
@@ -520,35 +524,64 @@ class DeepPIIAnonymizer:
                     cleaned_seq.append(cleaned_one)
             return cleaned_seq
 
-        chunk_count = workers * 8
+        # Chunk exchange goes through temp files, never through pool pipes:
+        # at corpus scale the registration snapshot (hundreds of thousands
+        # of name forms) plus MB-sized chunk payloads deadlock a Windows
+        # spawn pool (every process at 0 CPU, observed 2026-12-11). Workers
+        # read the state file themselves in the initializer and return only
+        # (index, stats, count); results travel as .jsonl.gz files.
+        chunk_count = workers * 16
         base, extra = divmod(len(messages), chunk_count)
-        chunks: list[list[NormalizedMessage]] = []
-        start = 0
-        for i in range(chunk_count):
-            stop = start + base + (1 if i < extra else 0)
-            if stop > start:
-                chunks.append(messages[start:stop])
-            start = stop
-
         cleaned: list[CleanedMessage] = []
-        with mp.Pool(
-            processes=workers,
-            initializer=_init_scrub_worker,
-            initargs=(self._worker_state(),),
-        ) as pool:
-            for results, chunk_stats in pool.imap(_scrub_chunk, chunks):
-                for key, value in chunk_stats.items():
-                    self.stats[key] += value
-                cleaned.extend(result for result in results if result is not None)
+        with tempfile.TemporaryDirectory(prefix="pii_scrub_") as tmp:
+            root = Path(tmp)
+            state_path = root / "state.json"
+            state_path.write_text(json.dumps(self._worker_state()), encoding="utf-8")
+            jobs: list[tuple[int, str, str]] = []
+            start = 0
+            for i in range(chunk_count):
+                stop = start + base + (1 if i < extra else 0)
+                if stop > start:
+                    chunk_path = root / f"chunk_{i:04d}.jsonl.gz"
+                    _dump_jsonl_gz((m.model_dump(mode="json") for m in messages[start:stop]), chunk_path)
+                    jobs.append((i, str(chunk_path), str(root / f"result_{i:04d}.jsonl.gz")))
+                start = stop
+            with mp.Pool(
+                processes=workers,
+                initializer=_init_scrub_worker,
+                initargs=(str(state_path),),
+            ) as pool:
+                for _index, chunk_stats, _count in pool.imap_unordered(_scrub_chunk_file, jobs):
+                    for key, value in chunk_stats.items():
+                        self.stats[key] += value
+            for _i, _chunk_path, result_path in jobs:
+                cleaned.extend(CleanedMessage.model_validate(record) for record in _load_jsonl_gz(Path(result_path)))
         return cleaned
+
+
+def _dump_jsonl_gz(records: Iterable[Mapping[str, Any]], path: Path) -> None:
+    with gzip.open(path, "wt", encoding="utf-8") as handle:
+        for record in records:
+            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+
+def _load_jsonl_gz(path: Path) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    with gzip.open(path, "rt", encoding="utf-8") as handle:
+        for line in handle:
+            stripped = line.strip()
+            if stripped:
+                records.append(json.loads(stripped))
+    return records
 
 
 _WORKER_ANONYMIZER: DeepPIIAnonymizer | None = None
 
 
-def _init_scrub_worker(state: dict[str, Any]) -> None:
-    """Pool initializer: build a scrubber holding the registration snapshot."""
+def _init_scrub_worker(state_path: str) -> None:
+    """Pool initializer: build a scrubber from the registration snapshot file."""
     global _WORKER_ANONYMIZER
+    state = json.loads(Path(state_path).read_text(encoding="utf-8"))
     anonymizer = DeepPIIAnonymizer(enable_ner=bool(state["enable_ner"]), require_ner=bool(state["require_ner"]))
     anonymizer.user_id_to_anon = dict(state["user_id_to_anon"])
     anonymizer.user_id_to_anon_name = dict(state["user_id_to_anon_name"])
@@ -559,9 +592,22 @@ def _init_scrub_worker(state: dict[str, Any]) -> None:
     _WORKER_ANONYMIZER = anonymizer
 
 
-def _scrub_chunk(chunk: list[NormalizedMessage]) -> tuple[list[CleanedMessage | None], dict[str, int]]:
+def _scrub_chunk_file(job: tuple[int, str, str]) -> tuple[int, dict[str, int], int]:
+    """Scrub one chunk file into its result file; returns (index, stats, count)."""
+    index, chunk_path, result_path = job
     anonymizer = _WORKER_ANONYMIZER
     if anonymizer is None:
         raise RuntimeError("scrub worker used before _init_scrub_worker")
-    results = [anonymizer.anonymize_message(message) for message in chunk]
-    return results, {key: int(value) for key, value in anonymizer.stats.items()}
+    messages = [NormalizedMessage.model_validate(r) for r in _load_jsonl_gz(Path(chunk_path))]
+    # Return the per-chunk DELTA: a worker processes several chunks, so its
+    # stats are cumulative across chunks and summing raw snapshots would
+    # double-count earlier chunks.
+    before = dict(anonymizer.stats)
+    cleaned = [r for r in (anonymizer.anonymize_message(m) for m in messages) if r is not None]
+    _dump_jsonl_gz((r.model_dump(mode="json") for r in cleaned), Path(result_path))
+    delta = {
+        key: int(value) - int(before.get(key, 0))
+        for key, value in anonymizer.stats.items()
+        if int(value) != int(before.get(key, 0))
+    }
+    return index, delta, len(cleaned)

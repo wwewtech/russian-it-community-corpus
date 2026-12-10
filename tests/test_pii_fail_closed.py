@@ -94,7 +94,14 @@ class TestParallelScrubEquivalence(unittest.TestCase):
         return [(m.author_id_anon, m.author_anon, m.text_clean) for m in messages]
 
     def test_parallel_matches_sequential_exactly(self) -> None:
-        messages = self._corpus()
+        # >1000 messages so the parallel path (not the sequential fallback)
+        # is exercised, including per-chunk stats delta merging.
+        base = self._corpus()
+        messages = [
+            message.model_copy(update={"msg_id": copy_index * 100 + message.msg_id})
+            for copy_index in range(400)
+            for message in base
+        ]
         sequential = DeepPIIAnonymizer(enable_ner=False)
         expected = sequential.process_all(messages)
 
