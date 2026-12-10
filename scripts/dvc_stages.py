@@ -184,6 +184,7 @@ def stage_export() -> None:
     from ricc.exporter.jsonl_exporter import JSONLExporter
     from ricc.exporter.parquet_exporter import ParquetExporter
     from ricc.exporter.rag_exporter import RAGExporter
+    from ricc.validation.pii_attestation import bind_attestation
 
     sft, rag, dpo = _load(INTERMEDIATE / "extracted.pkl.gz")
     messages = _messages()
@@ -195,6 +196,10 @@ def stage_export() -> None:
     JSONLExporter(REPO_ROOT / "dataset_output" / "jsonl").export_openai_chatml(sft)
     RAGExporter(REPO_ROOT / "dataset_output" / "jsonl").export_rag_jsonl(rag)
     DPOExporter(REPO_ROOT / "dataset_output" / "jsonl").export_dpo_pairs(dpo)
+    # Bind the privacy attestation to the artefacts it describes: the release
+    # gate and the publisher must be able to prove that the attestation
+    # belongs to THIS corpus (sha256 per artefact) and not to some other build.
+    bind_attestation(REPORTS, REPO_ROOT)
     print("Exported parquet + jsonl artefacts")
 
 
