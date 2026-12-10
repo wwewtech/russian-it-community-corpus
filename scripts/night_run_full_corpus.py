@@ -14,6 +14,15 @@ benchmarks from ``run_lora_benchmark.py``:
 Existing adapters are retrained from scratch (``--force``); interrupted runs
 (``checkpoint-*`` without a final adapter) resume from the latest checkpoint.
 
+WARNING — SMOKE-ONLY under the binding training policy (``AGENTS.md``):
+this script is time-boxed by design (``--hours`` wall-clock budgets), so
+adapters it produces are PARTIAL experiments, never final releases.
+Final adapters require one complete epoch over the full corpus via
+``ricc.lora.batch_train_zoo`` with ``actual_steps`` reaching
+``required_steps_for_full_epoch`` and 100 % corpus coverage — see
+``ricc.lora.policy_gate.canonical_full_run``. Do not publish night-run
+adapters as final.
+
 Example — 10 hours, phi-3.5-mini (3.8B) + qwen2.5-1.5b, 60/40 budget split::
 
     python scripts/night_run_full_corpus.py --total-hours 10 \
@@ -201,6 +210,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--lm-eval-tasks", type=str, default=None, help='Optional lm-eval tasks, e.g. "humaneval"')
     parser.add_argument("--dry-run", action="store_true", help="Print the plan and commands without running")
     args = parser.parse_args(argv)
+
+    # Binding policy (AGENTS.md): time-boxed runs are smoke-only and must
+    # never be presented or published as final adapters.
+    print(
+        "WARNING: time-boxed night run — smoke-only under AGENTS.md training "
+        "policy. Produced adapters are PARTIAL, not final releases.",
+        file=sys.stderr,
+    )
 
     args.keep_checkpoints = not args.no_keep_checkpoints
 
