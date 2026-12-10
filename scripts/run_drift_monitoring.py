@@ -82,7 +82,10 @@ def main() -> None:
             ),
             encoding="utf-8",
         )
-        sys.exit(0)
+        # Fail closed: without a frozen reference there is no temporal
+        # drift signal, and a success exit code would let callers treat
+        # the skipped report as a passed check.
+        sys.exit(2)
 
     if args.reference.resolve() == args.current.resolve():
         print(

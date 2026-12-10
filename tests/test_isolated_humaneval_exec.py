@@ -179,18 +179,21 @@ class TestSandboxEscape(unittest.TestCase):
         right reason, not by accident. The task is reported as failed in
         that case, which the test also pins.
         """
-        result, marker = self._run_escape("container")
-        self.assertFalse(marker.exists(), "sandbox escape created a file on the host")
-
         if not _docker_available():
             # No container runtime: the code must not have been executed
-            # at all, and the task must be reported as FAILED.
-            self.assertFalse(result, "container mode without Docker must not report a pass")
-        else:
-            # With Docker the code ran inside the container; the task
-            # itself fails (the payload defines no passing behaviour),
-            # but the host is untouched either way.
-            self.assertIsInstance(result, bool)
+            # at all, and the caller must see an explicit NOT RUN signal
+            # (ContainerUnavailableError), never a silent pass/fail.
+            from ricc.evaluation.official_academic_benchmarks import ContainerUnavailableError
+
+            with self.assertRaises(ContainerUnavailableError):
+                self._run_escape("container")
+            return
+        result, marker = self._run_escape("container")
+        self.assertFalse(marker.exists(), "sandbox escape created a file on the host")
+        # With Docker the code ran inside the container; the task
+        # itself fails (the payload defines no passing behaviour),
+        # but the host is untouched either way.
+        self.assertIsInstance(result, bool)
 
     def test_escape_is_blocked_in_process_mode_by_containment_only(self) -> None:
         """Pin the KNOWN LIMITATION of the process mode.
@@ -337,8 +340,9 @@ class TestContainerIsolationContract(unittest.TestCase):
 
         Falling back to the process mode would run untrusted model code
         with the host user's full privileges — the very hole the
-        container default closes. So the container mode must return
-        False (task failed) and must NOT execute the code on the host.
+        container default closes. So the container mode must raise
+        ContainerUnavailableError (task NOT RUN, distinguishable from a
+        model failure) and must NOT execute the code on the host.
         """
         import ricc.evaluation.official_academic_benchmarks as bench
 
@@ -356,12 +360,12 @@ class TestContainerIsolationContract(unittest.TestCase):
             bench.subprocess.Popen = _boom  # type: ignore[assignment]
             bench.subprocess.run = _boom  # type: ignore[assignment]
             try:
-                result = execute_humaneval_code(payload, _task("candidate"), timeout_sec=10.0)
+                with self.assertRaises(bench.ContainerUnavailableError):
+                    execute_humaneval_code(payload, _task("candidate"), timeout_sec=10.0)
             finally:
                 bench.subprocess.Popen = original_popen  # type: ignore[assignment]
                 bench.subprocess.run = original_run  # type: ignore[assignment]
 
-            self.assertFalse(result, "container mode without Docker must report the task as FAILED")
             self.assertFalse(marker.exists(), "the code must not have been executed on the host at all")
         finally:
             with contextlib.suppress(OSError):

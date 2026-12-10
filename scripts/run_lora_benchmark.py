@@ -89,7 +89,18 @@ def _dialogue_text(tokenizer: Any, messages: list[dict[str, Any]]) -> str:
 
 
 def _prompt_text(tokenizer: Any, prompt: str) -> str:
-    return render_chat_prompt(tokenizer, [{"role": "user", "content": prompt}], add_generation_prompt=True)
+    # Same system prompt the SFT export prefixes every dialogue with, so
+    # evaluation runs in the prompt distribution the adapter was trained on.
+    from ricc.exporter.jsonl_exporter import SYSTEM_PROMPT_DEFAULT
+
+    return render_chat_prompt(
+        tokenizer,
+        [
+            {"role": "system", "content": SYSTEM_PROMPT_DEFAULT},
+            {"role": "user", "content": prompt},
+        ],
+        add_generation_prompt=True,
+    )
 
 
 def load_base(model_name: str) -> tuple[Any, Any]:
@@ -174,7 +185,11 @@ def run_lm_eval(tasks: str, base_model: str, adapter_dir: Path, out_dir: Path) -
         "cuda:0" if torch.cuda.is_available() else "cpu",
     ]
     logger.info(f"running lm-eval: {' '.join(cmd)}")
-    proc = subprocess.run(cmd, cwd=REPO_ROOT, check=False)
+    try:
+        proc = subprocess.run(cmd, cwd=REPO_ROOT, check=False, timeout=3600)
+    except subprocess.TimeoutExpired:
+        logger.warning("lm-eval exceeded the 3600s timeout; reporting as failed")
+        return {"status": "failed", "returncode": None, "reason": "timeout after 3600s", "tasks": tasks}
     return {
         "status": "ok" if proc.returncode == 0 else "failed",
         "returncode": proc.returncode,

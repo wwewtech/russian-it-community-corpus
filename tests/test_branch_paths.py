@@ -272,17 +272,18 @@ class TestOfficialBranches(unittest.TestCase):
             model_name="m", adapter_id="a", seed=42, isolation_mode="container", holdout_tail=1000
         )
 
-    def test_main_accepts_explicit_isolation_mode(self) -> None:
+    def test_main_rejects_unsafe_process_isolation_mode(self) -> None:
+        # The escapable process mode is no longer offered by the CLI at
+        # all: untrusted model code must only run in the container mode.
         import ricc.evaluation.official_academic_benchmarks as bench
 
         with (
             patch.object(sys, "argv", ["prog", "--model", "m", "--adapter", "a", "--isolation-mode", "process"]),
             patch("ricc.evaluation.official_academic_benchmarks.run_official_academic_benchmarks") as run,
+            self.assertRaises(SystemExit),
         ):
             bench.main()
-        run.assert_called_once_with(
-            model_name="m", adapter_id="a", seed=42, isolation_mode="process", holdout_tail=1000
-        )
+        run.assert_not_called()
 
     def test_main_accepts_explicit_holdout_tail(self) -> None:
         import ricc.evaluation.official_academic_benchmarks as bench

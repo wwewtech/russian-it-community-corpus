@@ -146,6 +146,46 @@ class TestSloGate(unittest.TestCase):
             verdict = evaluate(reports)
             self.assertEqual(verdict.verdict, "SHIP")
 
+    def _green_reports(self, root: Path) -> Path:
+        reports = root / "reports"
+        reports.mkdir(exist_ok=True)
+        (reports / "validation_results.json").write_text(json.dumps({"overall_passed": True}), encoding="utf-8")
+        (reports / "probabilistic_pii_audit.json").write_text(json.dumps({"verdict": "PASS"}), encoding="utf-8")
+        _make_artifacts_and_manifest(root)
+        _write_ner_attestation(reports, root)
+        return reports
+
+    def test_hold_when_drift_report_missing(self) -> None:
+        """Fail-closed: absent drift evidence must not ship as 'stable'."""
+        with tempfile.TemporaryDirectory() as d:
+            reports = self._green_reports(Path(d))
+            verdict = evaluate(reports)
+            self.assertEqual(verdict.verdict, "HOLD")
+            drift_checks = [c for c in verdict.checks if c.name == "drift"]
+            self.assertEqual(len(drift_checks), 1)
+            self.assertFalse(drift_checks[0].passed)
+
+    def test_hold_when_drift_skipped(self) -> None:
+        """A skipped drift report (no frozen reference) must HOLD, not SHIP."""
+        with tempfile.TemporaryDirectory() as d:
+            reports = self._green_reports(Path(d))
+            (reports / "drift_report.json").write_text(
+                json.dumps({"status": "skipped", "reason": "reference or current snapshot missing"}),
+                encoding="utf-8",
+            )
+            verdict = evaluate(reports)
+            self.assertEqual(verdict.verdict, "HOLD")
+
+    def test_strict_sft_quality_required(self) -> None:
+        """Strict release mode: missing sft_quality_report.json must HOLD."""
+        with tempfile.TemporaryDirectory() as d:
+            reports = self._green_reports(Path(d))
+            (reports / "drift_report.json").write_text(json.dumps({"overall_verdict": "stable"}), encoding="utf-8")
+            strict = evaluate(reports, require_sft_quality=True)
+            self.assertEqual(strict.verdict, "HOLD")
+            relaxed = evaluate(reports)
+            self.assertEqual(relaxed.verdict, "SHIP")
+
     def test_hold_when_ner_attestation_missing(self) -> None:
         """Fail-closed: no NER attestation, no SHIP."""
         with tempfile.TemporaryDirectory() as d:

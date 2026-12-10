@@ -836,8 +836,14 @@ jobs:
       - name: Reconcile against pinned Hub revision
         run: python -m ricc.validation.hub_reconciliation
 
+      - name: Run SFT quality check on the downloaded canonical artifact
+        # The strict gate below requires this report for THIS artifact set;
+        # a separate pipeline-artifact check does not prove the quality of
+        # the SFT parquet downloaded above.
+        run: python -m ricc.monitoring.sft_quality --input dataset_output/parquet/sft_dialogues.parquet
+
       - name: Run strict SLO gate on real corpus
-        run: python -m ricc.monitoring.slo_gate --json-out reports/slo_verdict.json
+        run: python -m ricc.monitoring.slo_gate --require-sft-quality --json-out reports/slo_verdict.json
 
       - name: Publish real-corpus SLO verdict
         run: |

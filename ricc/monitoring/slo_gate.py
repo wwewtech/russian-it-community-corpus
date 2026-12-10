@@ -10,8 +10,9 @@ Reads the JSON artifacts produced by the pipeline and monitoring scripts::
     reports/pii_attestation.json (NER status and the artifact binding)
 
 Exit code 0 = SHIP, 1 = HOLD. Missing files are reported as HOLD with an
-explicit reason (fail-closed for privacy signals, fail-open with warning
-for purely informational ones). Used by ``make slo`` and CI.
+explicit reason (fail-closed for privacy, drift, manifest and strict-mode
+quality signals; fail-open with warning only for purely informational
+ones). Used by ``make slo`` and CI.
 
 Synthetic-data guard: reports stamped ``_source.synthetic=true`` (or with
 tiny ``reference_rows``/``cleaned`` counts from the 100-row CI fixture) are
@@ -90,11 +91,14 @@ def _is_synthetic(reports_dir: Path) -> tuple[bool, str]:
     return False, ""
 
 
-def evaluate(reports_dir: Path | None = None) -> SloVerdict:
+def evaluate(reports_dir: Path | None = None, *, require_sft_quality: bool = False) -> SloVerdict:
     """Evaluate the SLO gate.
 
     ``reports_dir`` defaults to the live settings value, so a consumer
     that moves the reports directory moves the gate with it.
+    ``require_sft_quality`` is the strict release mode: the SFT quality
+    report for THIS artifact set must exist and pass, instead of being
+    optional when absent.
     """
     if reports_dir is None:
         reports_dir = settings.REPORTS_DIR
@@ -133,17 +137,38 @@ def evaluate(reports_dir: Path | None = None) -> SloVerdict:
 
     drift = _load_json(reports_dir / "drift_report.json")
     if drift is None:
-        checks.append(Check("drift", True, "no drift report — skip (warning)"))
+        # Fail-closed: an absent drift report is NOT evidence of stability.
+        # The previous pass-with-warning let a missing/skipped drift signal
+        # ship as "stable".
+        checks.append(Check("drift", False, "missing drift_report.json — fail-closed"))
     else:
-        verdict = str(drift.get("overall_verdict", drift.get("verdict", "stable"))).lower()
+        raw_verdict = drift.get("overall_verdict", drift.get("verdict"))
         ref_rows = _to_int(drift.get("reference_rows", 0) or 0)
         cur_rows = _to_int(drift.get("current_rows", 0) or 0)
+        if isinstance(raw_verdict, str) and raw_verdict.strip():
+            verdict = raw_verdict.strip().lower()
+        elif str(drift.get("status", "")).lower() == "skipped":
+            verdict = "skipped"
+        else:
+            # A report without a verdict (e.g. {"status": "skipped"}) must
+            # never default to "stable".
+            verdict = "unknown"
+        scope = str(drift.get("analysis_scope", "")).lower()
+        if scope == "same_snapshot_regression_only":
+            checks.append(Check("drift", False, "same-snapshot regression is not temporal drift evidence"))
+            verdict = "same_snapshot"
+        if verdict == "skipped":
+            checks.append(Check("drift", False, "drift monitoring skipped (no frozen reference) — fail-closed"))
+        elif verdict == "unknown":
+            checks.append(Check("drift", False, "drift report has no verdict — fail-closed"))
+        elif verdict == "same_snapshot":
+            pass  # already recorded above
         # A same-snapshot baseline on a random subsample can show moderate
         # vocabulary drift purely from sampling noise (two disjoint 50k samples
         # of the same corpus). That is informational, NOT a release blocker:
         # block only on significant_drift. True temporal drift is detected by
         # pointing the drift CLI at two frozen snapshots.
-        if verdict in ("stable", "no_drift", "pass", "ok"):
+        elif verdict in ("stable", "no_drift", "pass", "ok"):
             checks.append(Check("drift", True, f"verdict={verdict}"))
         elif verdict == "moderate_drift":
             detail = f"verdict={verdict} (ref={ref_rows}, cur={cur_rows}) — informational, not blocking"
@@ -152,6 +177,10 @@ def evaluate(reports_dir: Path | None = None) -> SloVerdict:
             checks.append(Check("drift", False, f"verdict={verdict}"))
 
     sft = _load_json(reports_dir / "sft_quality_report.json")
+    if sft is None and require_sft_quality:
+        checks.append(
+            Check("sft-quality", False, "sft_quality_report.json missing in strict release mode — fail-closed")
+        )
     if sft is not None:
         # sft_quality.py writes "overall_verdict": "pass"|"fail" (and legacy
         # variants may carry a boolean). Fail-CLOSED: an unrecognized report
@@ -227,9 +256,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="RICC SLO release gate (SHIP/HOLD)")
     parser.add_argument("--reports", type=Path, default=settings.REPORTS_DIR)
     parser.add_argument("--json-out", type=Path, default=None)
+    parser.add_argument(
+        "--require-sft-quality",
+        action="store_true",
+        help="Strict release mode: a passing sft_quality_report.json is mandatory",
+    )
     args = parser.parse_args()
 
-    verdict = evaluate(args.reports)
+    verdict = evaluate(args.reports, require_sft_quality=args.require_sft_quality)
     payload = json.dumps(verdict.to_dict(), ensure_ascii=False, indent=2)
     print(payload)
     if args.json_out is not None:

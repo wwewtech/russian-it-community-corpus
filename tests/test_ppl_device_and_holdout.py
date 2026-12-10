@@ -49,11 +49,13 @@ class TestPerplexityEvaluation(unittest.TestCase):
     def test_benchmark_loads_models_and_logs_provenance(self):
         from ricc.evaluation.official_academic_benchmarks import run_official_academic_benchmarks
 
+        rag_mock = MagicMock()
+        rag_mock.__len__.return_value = 40
         with (
             patch("ricc.evaluation.official_academic_benchmarks.set_deterministic_seed"),
             patch("ricc.evaluation.official_academic_benchmarks._docker_available", return_value=True),
             patch("ricc.evaluation.official_academic_benchmarks.evaluate.load"),
-            patch("ricc.evaluation.official_academic_benchmarks.LocalRAGPipeline"),
+            patch("ricc.evaluation.official_academic_benchmarks.LocalRAGPipeline", return_value=rag_mock),
             patch(
                 "ricc.evaluation.official_academic_benchmarks.load_evaluation_models",
                 side_effect=RuntimeError("missing adapter"),
@@ -64,7 +66,7 @@ class TestPerplexityEvaluation(unittest.TestCase):
 
     def test_perplexity_uses_sharded_model_device(self):
         tokenizer = MagicMock()
-        tokenizer.return_value = {"input_ids": torch.tensor([[1, 2]])}
+        tokenizer.return_value = {"input_ids": [1, 2]}
         model = MagicMock()
         model.hf_device_map = {"layers": "cuda:1"}
         model.return_value = SimpleLoss()
@@ -76,8 +78,30 @@ class TestPerplexityEvaluation(unittest.TestCase):
         self.assertIs(move.call_args.args[1], model)
 
 
+class TestPerplexityFailClosed(unittest.TestCase):
+    def test_empty_sample_raises_instead_of_fabricating_a_number(self):
+        # Regression: the old fallback published exp(2.5) = 12.18 as a
+        # measured PPL for an empty/unusable sample.
+        with self.assertRaisesRegex(ValueError, "empty sample"):
+            _compute_perplexity(MagicMock(), MagicMock(), [])
+
+    def test_non_finite_loss_raises(self):
+        tokenizer = MagicMock()
+        tokenizer.return_value = {"input_ids": [1, 2, 3]}
+        model = MagicMock()
+        model.return_value = SimpleLoss(loss=float("inf"))
+        with (
+            patch(
+                "ricc.evaluation.official_academic_benchmarks.move_inputs_to_model", wraps=lambda inputs, target: inputs
+            ),
+            self.assertRaisesRegex(ValueError, "non-finite"),
+        ):
+            _compute_perplexity(model, tokenizer, ["text"])
+
+
 class SimpleLoss:
-    loss = torch.tensor(0.0)
+    def __init__(self, loss: float = 0.0) -> None:
+        self.loss = torch.tensor(loss)
 
 
 if __name__ == "__main__":
