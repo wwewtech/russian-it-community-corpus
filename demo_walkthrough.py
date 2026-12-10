@@ -10,7 +10,9 @@ from pathlib import Path
 import pandas as pd
 
 if sys.platform == "win32":
-    sys.stdout.reconfigure(encoding="utf-8")
+    _reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if callable(_reconfigure):
+        _reconfigure(encoding="utf-8")
 
 from ricc.pii.deep_anonymizer import DeepPIIAnonymizer
 from ricc.validation.benchmark import BenchmarkRunner
@@ -36,11 +38,17 @@ DEMO_NAME_FORMS = [
 ]
 
 
+# Hard cap on rows materialised by the demo, even for --full: the old
+# 2-billion-row "batch" tried to materialise entire parquet files.
+DEMO_ROW_CAP = 200_000
+_BATCH_ROWS = 65_536
+
+
 def read_parquet_head(path: Path, n: int, columns: list[str] | None = None) -> tuple[pd.DataFrame, int]:
     """Return ``(head_df, total_rows)`` without loading the whole file.
 
-    Total row count comes from the Parquet footer metadata; only the
-    first ``n`` rows are materialised via an iterator batch.
+    Total row count comes from the Parquet footer metadata; rows are
+    collected in bounded batches (never one giant batch) up to ``n``.
     """
     import pyarrow.parquet as pq
 
@@ -48,27 +56,35 @@ def read_parquet_head(path: Path, n: int, columns: list[str] | None = None) -> t
     if total == 0:
         return pd.DataFrame(), 0
     pf = pq.ParquetFile(path)
-    for batch in pf.iter_batches(batch_size=n, columns=columns):
-        return batch.to_pandas(), total
-    return pd.DataFrame(), total
+    frames: list[pd.DataFrame] = []
+    collected = 0
+    for batch in pf.iter_batches(batch_size=min(_BATCH_ROWS, n), columns=columns):
+        frame = batch.to_pandas()
+        frames.append(frame)
+        collected += len(frame)
+        if collected >= n:
+            break
+    if not frames:
+        return pd.DataFrame(), total
+    return pd.concat(frames, ignore_index=True).head(n), total
 
 
-def print_section(title: str):
+def print_section(title: str) -> None:
     print("\n" + "=" * 80)
     print(f"{title}")
     print("=" * 80)
 
 
-def demo_sft_loading(limit: int):
-    print_section("1. ДЕМОНСТРАЦИЯ ЗАГРУЗКИ SFT ДИАЛОГОВ (171.5k ДИАЛОГОВ)")
+def demo_sft_loading(limit: int) -> bool:
+    print_section("1. ДЕМОНСТРАЦИЯ ЗАГРУЗКИ SFT ДИАЛОГОВ")
     sft_path = PARQUET_DIR / "sft_dialogues.parquet"
     if not sft_path.exists():
-        print(f"Файл {sft_path} не найден.")
-        return
+        print(f"Файл {sft_path} не найден — раздел пропущен.")
+        return False
     df, total = read_parquet_head(sft_path, max(limit, 5))
     if df.empty:
         print("Parquet пуст — нечего показать.")
-        return
+        return False
     print(f"SFT Parquet содержит {total:,} диалогов (показан 1 пример из первых {len(df):,}).")
     sample = df.iloc[0]
     print(f"\nПример диалога #{sample['thread_id']}:")
@@ -79,14 +95,15 @@ def demo_sft_loading(limit: int):
         author = msg.get("author", "Dev")
         text = msg.get("content", "")
         print(f"[{role.upper()} - {author}]:\n{text}\n")
+    return True
 
 
-def demo_rag_search(query: str, limit: int):
-    print_section("2. ДЕМОНСТРАЦИЯ ПОИСКА ПО БАЗЕ ЗНАНИЙ RAG (325.7k ЧАНКОВ)")
+def demo_rag_search(query: str, limit: int) -> bool:
+    print_section("2. ДЕМОНСТРАЦИЯ ПОИСКА ПО БАЗЕ ЗНАНИЙ RAG")
     rag_path = PARQUET_DIR / "rag_knowledge_base.parquet"
     if not rag_path.exists():
-        print(f"Файл {rag_path} не найден.")
-        return
+        print(f"Файл {rag_path} не найден — раздел пропущен.")
+        return False
     df, total = read_parquet_head(
         rag_path, limit, columns=["chunk_id", "title", "content", "date_range", "topic_domain"]
     )
@@ -96,9 +113,10 @@ def demo_rag_search(query: str, limit: int):
     for _idx, row in matches.iterrows():
         print(f"\n[Чанк {row['chunk_id']}] {row['title']} ({row['date_range']})")
         print(row["content"][:300] + "...\n")
+    return True
 
 
-def demo_deep_pii():
+def demo_deep_pii() -> None:
     print_section("3. ДЕМОНСТРАЦИЯ ГЛУБОКОЙ ZERO-PII ДЕИДЕНТИФИКАЦИИ")
     anonymizer = DeepPIIAnonymizer(enable_ner=True)
     anonymizer.name_forms_to_mask.update(DEMO_NAME_FORMS)
@@ -114,7 +132,7 @@ def demo_deep_pii():
     print(f"ОЧИЩЕННЫЙ ZERO-PII ТЕКСТ:\n{cleaned}\n")
 
 
-def demo_benchmark():
+def demo_benchmark() -> None:
     print_section("4. ДЕМОНСТРАЦИЯ ДОМЕННОГО БЕНЧМАРКА (100 ВОПРОСОВ)")
     bench = BenchmarkRunner()
     print(f"Бенчмарк содержит {len(bench.questions)} вопросов по 5 направлениям:")
@@ -123,7 +141,7 @@ def demo_benchmark():
         print(f"   Фокус оценки: {q['eval_focus']}\n")
 
 
-def main() -> None:
+def main() -> int:
     parser = argparse.ArgumentParser(description="RICC interactive data platform walkthrough")
     parser.add_argument("--query", default="FastAPI", help="RAG demo search query (literal substring)")
     parser.add_argument(
@@ -132,20 +150,35 @@ def main() -> None:
         default=20000,
         help="How many leading parquet rows to materialise for the SFT/RAG demos",
     )
-    parser.add_argument("--full", action="store_true", help="Load full parquet files (needs ~GBs of RAM)")
+    parser.add_argument(
+        "--full",
+        action="store_true",
+        help=f"Materialise up to the demo cap of {DEMO_ROW_CAP:,} leading rows (batched, bounded)",
+    )
     args = parser.parse_args()
-    limit = 2_000_000_000 if args.full else max(args.limit, 5)
+    limit = DEMO_ROW_CAP if args.full else max(args.limit, 5)
 
     print("\nЗАПУСК ИНТЕРАКТИВНОЙ ДЕМОНСТРАЦИИ DATA PLATFORM")
-    demo_sft_loading(limit)
-    demo_rag_search(args.query, limit)
+    skipped: list[str] = []
+    if not demo_sft_loading(limit):
+        skipped.append("SFT (dataset_output/parquet/sft_dialogues.parquet missing or empty)")
+    if not demo_rag_search(args.query, limit):
+        skipped.append("RAG (dataset_output/parquet/rag_knowledge_base.parquet missing)")
     demo_deep_pii()
     demo_benchmark()
     print("\n" + "=" * 80)
+    if skipped:
+        print("ДЕМОНСТРАЦИЯ ЗАВЕРШЕНА С ПРОПУСКАМИ:")
+        for name in skipped:
+            print(f"  - ПРОПУЩЕНО: {name}")
+        print("Запустите основной pipeline (python main.py), затем повторите демо.")
+        print("=" * 80 + "\n")
+        return 1
     print("ДЕМОНСТРАЦИЯ УСПЕШНО ЗАВЕРШЕНА!")
     print("Запустите Web Data Studio: streamlit run app.py")
     print("=" * 80 + "\n")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

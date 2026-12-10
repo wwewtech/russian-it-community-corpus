@@ -37,8 +37,10 @@ repos:
           - ricc
           - cli.py
           - main.py
+          - app.py
           - app_helpers.py
           - chat_ui.py
+          - demo_walkthrough.py
           - scripts
 
   # Check for merge conflicts

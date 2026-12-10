@@ -15,10 +15,42 @@ is heavy-import-guarded; this module never imports torch at module scope.
 from __future__ import annotations
 
 import json
+import threading
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 ADAPTERS_DIRNAME = "lora_adapters"
+
+# Single-entry runtime cache: a chat session talks to ONE model at a time,
+# and reloading weights+tokenizer on every message cost seconds and VRAM
+# churn per turn. Switching the selected adapter/model evicts the previous
+# entry (references dropped), so multiple resident models never pile up.
+_RUNTIME_CACHE: dict[str, tuple[Any, Any]] = {}
+_RUNTIME_CACHE_KEY: str | None = None
+_RUNTIME_CACHE_LOCK = threading.Lock()
+
+
+def _load_runtime_cached(cache_key: str, loader: Callable[[], tuple[Any, Any]]) -> tuple[Any, Any]:
+    """Return the cached (tokenizer, model) for ``cache_key``, loading once."""
+    global _RUNTIME_CACHE_KEY
+    with _RUNTIME_CACHE_LOCK:
+        if cache_key == _RUNTIME_CACHE_KEY and cache_key in _RUNTIME_CACHE:
+            return _RUNTIME_CACHE[cache_key]
+        _RUNTIME_CACHE.clear()
+        runtime = loader()
+        _RUNTIME_CACHE[cache_key] = runtime
+        _RUNTIME_CACHE_KEY = cache_key
+        return runtime
+
+
+def clear_runtime_cache() -> None:
+    """Drop the cached runtime (tests / explicit adapter switches)."""
+    global _RUNTIME_CACHE_KEY
+    with _RUNTIME_CACHE_LOCK:
+        _RUNTIME_CACHE.clear()
+        _RUNTIME_CACHE_KEY = None
+
 
 CHAT_SYSTEM_PROMPT = (
     "Ты — опытный инженер и архитектор программных систем, воспитанный "
@@ -130,11 +162,12 @@ def generate_reply(
     if adapter_id:
         try:
             spec = resolve_adapter(adapter_id, root=root_dir)
-            tokenizer, model = load_adapter_runtime(spec)
+            cache_key = f"adapter:{spec.slug}:{spec.adapter_revision}:{spec.source}:{spec.safetensors_sha256}"
+            tokenizer, model = _load_runtime_cached(cache_key, lambda: load_adapter_runtime(spec))
         except AdapterLoadError as exc:
             raise RuntimeError(str(exc)) from exc
     else:
-        tokenizer, model = load_tokenizer_and_base_model(model_name)
+        tokenizer, model = _load_runtime_cached(f"base:{model_name}", lambda: load_tokenizer_and_base_model(model_name))
     model.eval()
 
     full_history = [*history, {"role": "user", "content": query}]

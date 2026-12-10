@@ -38,6 +38,12 @@ from ricc.pii.regex_scrubber import RegexPIIScrubber
 
 logger = logging.getLogger(__name__)
 
+# Resource guard: no legitimate Telegram message approaches this size, and
+# every scrub pass costs at least linearly in input length. Messages over
+# the cap are quarantined (counted), never silently truncated — truncation
+# would change the dialogue's meaning; quarantine keeps it visible.
+MAX_MESSAGE_CHARS = 200_000
+
 # A word token: the unit the harvested name forms are matched on.
 _WORD_TOKEN_RE = re.compile(r"\w+")
 
@@ -368,9 +374,13 @@ class DeepPIIAnonymizer:
         """Process a single NormalizedMessage into CleanedMessage.
 
         Returns ``None`` when the message had to be quarantined because NER
-        failed on it. In fail-closed mode the error propagates instead and
-        the whole export is blocked.
+        failed on it (or it exceeds the resource-guard size cap). In
+        fail-closed mode the NER error propagates instead and the whole
+        export is blocked.
         """
+        if len(msg.text_raw) > MAX_MESSAGE_CHARS:
+            self.stats["oversized_quarantined_messages"] += 1
+            return None
         anon_id, anon_name = self._get_or_create_pseudonym(msg.author_id_raw, msg.author_raw)
         try:
             clean_text = self.scrub_text(msg.text_raw)

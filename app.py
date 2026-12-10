@@ -8,6 +8,7 @@ defined here are thin Streamlit-aware wrappers around those helpers.
 
 import os
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import streamlit as st
@@ -60,32 +61,35 @@ JSONL_DIR = BASE_DIR / "dataset_output" / "jsonl"
 REPORTS_DIR = BASE_DIR / "reports"
 
 
-@st.cache_data(show_spinner=False)
+# Bounded caches: without ttl/max_entries the dashboard kept the first
+# version of every report/parquet sample forever (stale KPIs after a
+# rebuild) and grew without bound across file arguments.
+@st.cache_data(show_spinner=False, ttl=300, max_entries=32)
 def load_parquet_sample(file_name: str, max_rows: int = DEFAULT_PARQUET_ROWS) -> pd.DataFrame:
     """Cached wrapper around :func:`app_helpers.load_parquet_sample`."""
     return _load_parquet_sample(PARQUET_DIR, file_name, max_rows=max_rows)
 
 
-@st.cache_data(show_spinner=False)
-def load_json_file(file_path: Path) -> dict:
+@st.cache_data(show_spinner=False, ttl=300, max_entries=32)
+def load_json_file(file_path: Path) -> dict[str, Any]:
     """Cached wrapper around :func:`app_helpers.load_json_file`."""
     return _load_json_file(file_path)
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, ttl=300, max_entries=32)
 def load_markdown_file(file_path: Path) -> str:
     """Cached wrapper around :func:`app_helpers.load_markdown_file`."""
     return _load_markdown_file(file_path)
 
 
-@st.cache_data(show_spinner=False)
-def load_dpo_sample(max_rows: int = 200) -> list[dict]:
+@st.cache_data(show_spinner=False, ttl=300, max_entries=8)
+def load_dpo_sample(max_rows: int = 200) -> list[dict[str, Any]]:
     """Cached DPO pairs sample — avoids re-reading JSONL on every rerun."""
     return _load_jsonl_sample(JSONL_DIR / "dpo_preference_pairs.jsonl", max_lines=max_rows)
 
 
-@st.cache_data(show_spinner=False)
-def get_dashboard_metrics() -> dict:
+@st.cache_data(show_spinner=False, ttl=60, max_entries=4)
+def get_dashboard_metrics() -> dict[str, Any]:
     """Cached dashboard KPI metrics read from reports/ and lora_adapters/."""
     return _load_dashboard_metrics(REPORTS_DIR, BASE_DIR / "lora_adapters")
 
@@ -273,12 +277,18 @@ elif nav == NAV_SFT_DPO:
             st.caption(f"Отобрано диалогов: **{len(filtered_sft):,}**")
 
             if not filtered_sft.empty:
+
+                def _format_dialogue_option(i: int) -> str:
+                    row = filtered_sft.iloc[i]
+                    return (
+                        f"Диалог #{row['thread_id']} | Домен: {row['topic_domain']} | "
+                        f"Качество: {row['quality_score']}| Ходов: {row['turn_count']}"
+                    )
+
                 selected_idx = st.selectbox(
                     "Выберите диалог для просмотра:",
                     range(len(filtered_sft)),
-                    format_func=lambda i: (
-                        f"Диалог #{filtered_sft.iloc[i]['thread_id']} | Домен: {filtered_sft.iloc[i]['topic_domain']} | Качество: {filtered_sft.iloc[i]['quality_score']}| Ходов: {filtered_sft.iloc[i]['turn_count']}"
-                    ),
+                    format_func=_format_dialogue_option,
                 )
 
                 selected_dialogue = filtered_sft.iloc[selected_idx]
@@ -392,7 +402,21 @@ elif nav == NAV_CHAT:
                             adapter_id=selected_adapter,
                         )
                     except Exception as exc:  # noqa: BLE001 — the UI must show the error, not crash
-                        reply = f"**Ошибка инференса:** `{exc}`"
+                        # Never render the raw exception to users: loader
+                        # messages can carry local paths and internal
+                        # details. Log server-side with a correlation id.
+                        import logging
+                        import uuid
+
+                        correlation_id = uuid.uuid4().hex[:8]
+                        logging.getLogger(__name__).error(
+                            "chat inference failed [%s]: %s", correlation_id, exc, exc_info=True
+                        )
+                        reply = (
+                            "**Ошибка инференса.** "
+                            f"Код ошибки: `{correlation_id}`. "
+                            "Попробуйте позже или выберите другую модель."
+                        )
                 st.markdown(reply)
             st.session_state.chat_history.append({"role": "assistant", "content": reply})
 

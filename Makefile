@@ -80,7 +80,7 @@ typecheck:
 
 # Strict rollout COMPLETE: every ricc/ module, root entrypoint, and script passes `mypy --strict`.
 typecheck-strict:
-	python -m mypy ricc cli.py main.py app_helpers.py chat_ui.py scripts --strict
+	python -m mypy ricc cli.py main.py app.py app_helpers.py chat_ui.py demo_walkthrough.py scripts --strict
 
 # Supply-chain security: bandit HIGH gate + secret scan + pip-audit (same as CI `security` job).
 # pip-audit is a HARD gate: any known CVE in the locked dependency tree fails the build.

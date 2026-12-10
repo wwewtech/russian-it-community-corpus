@@ -173,10 +173,11 @@ markers = [
 ]
 
 [tool.coverage.run]
-# Unit coverage measures CPU-testable library code. GPU/LLM-gated suites
-# (LoRA training, enterprise eval) run on self-hosted runners / manually
-# and are excluded from the 60% gate — see tests/test_hybrid_rag_slo.py
-# and CI test-and-validate job for what IS gated.
+# Unit coverage measures CPU-testable library code against the 85% gate
+# (--cov-fail-under=85 above). GPU/LLM-gated suites (LoRA training,
+# enterprise eval) run on self-hosted runners / manually and are omitted
+# below rather than diluting the gate — see tests/test_hybrid_rag_slo.py
+# and the CI test-and-validate job for what IS gated.
 omit = [
     "ricc/lora/train_*.py",
     "ricc/lora/batch_train_zoo.py",

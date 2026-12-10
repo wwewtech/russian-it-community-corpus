@@ -361,6 +361,14 @@ class TestAuditDetectorCoverage(unittest.TestCase):
                 result = validator.audit_pii_leakage(sample_lines=bad)
                 self.assertFalse(result["passed"], f"sample_lines={bad} must fail closed")
 
+    def test_oversized_message_is_quarantined_before_scrubbing(self) -> None:
+        from ricc.pii.deep_anonymizer import MAX_MESSAGE_CHARS
+
+        anonymizer = DeepPIIAnonymizer(enable_ner=False)
+        oversized = _msg(1, "x" * (MAX_MESSAGE_CHARS + 1))
+        self.assertIsNone(anonymizer.anonymize_message(oversized))
+        self.assertEqual(anonymizer.stats["oversized_quarantined_messages"], 1)
+
     def test_latin_author_names_are_harvested_and_masked(self) -> None:
         anonymizer = DeepPIIAnonymizer(enable_ner=False)
         anonymizer.register_authors([("42", "John Smith")])

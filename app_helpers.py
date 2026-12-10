@@ -52,12 +52,30 @@ def load_parquet_sample(
     file_name: str,
     max_rows: int = DEFAULT_PARQUET_ROWS,
 ) -> pd.DataFrame:
-    """Return up to ``max_rows`` of a parquet dataset, or an empty DataFrame on miss."""
+    """Return up to ``max_rows`` leading rows of a parquet dataset, bounded.
+
+    Reads via Arrow batch iteration instead of materialising the whole
+    file first: on the 2.8M-message corpus the old full read cost seconds
+    and gigabytes of RAM to keep the first few thousand rows. At most
+    ``max_rows`` rows (in bounded batches) are ever held.
+    """
     path = Path(parquet_dir) / file_name
-    if not path.exists():
+    if not path.exists() or max_rows <= 0:
         return pd.DataFrame()
-    df = pd.read_parquet(path)
-    return df.head(max_rows)
+    import pyarrow.parquet as pq
+
+    frames: list[pd.DataFrame] = []
+    collected = 0
+    parquet_file = pq.ParquetFile(path)
+    for batch in parquet_file.iter_batches(batch_size=min(1024, max_rows)):
+        frame = batch.to_pandas()
+        frames.append(frame)
+        collected += len(frame)
+        if collected >= max_rows:
+            break
+    if not frames:
+        return pd.DataFrame()
+    return pd.concat(frames, ignore_index=True).head(max_rows)
 
 
 def load_json_file(file_path: Path) -> dict[str, Any]:

@@ -212,6 +212,9 @@ class MasterDataPipeline:
                 **self.exact_dedup.removed_aliases,
                 **self.minhash_lsh.removed_aliases,
             }
+            # The exact-dedup intermediate list is dead weight from here on:
+            # release it before taxonomy batches build the next full copy.
+            del unique_exact
             total_removed = exact_dupes + lsh_dupes
             record_stage_messages("deduplication", total_removed)
             pipeline_logger.stage_end("deduplication", success=True, removed=total_removed)
@@ -273,6 +276,12 @@ class MasterDataPipeline:
                 rag_chunks=len(self.rag_chunks),
                 dpo_pairs=len(self.dpo_pairs),
             )
+            # Memory: the extracted dialogues/chunks fully represent the
+            # threads now. Releasing the component dict before export and
+            # analytics avoids holding a second full-corpus view (the same
+            # message objects are already referenced by cleaned_messages).
+            threads_count = len(self.threads)
+            self.threads = {}
 
         # Stage 6: Multi-Format Production Exporter
         with _stage_guard("export"), time_stage("export"):
@@ -307,6 +316,16 @@ class MasterDataPipeline:
             # attestation belongs to THIS corpus (sha256 per artefact) and
             # not to some other build.
             bind_attestation(settings.REPORTS_DIR, settings.BASE_DIR, settings.PARQUET_OUTPUT_DIR)
+
+            # Memory: derived artifacts are on disk and bound; analytics
+            # below needs only cleaned_messages. Release the in-memory
+            # SFT/RAG/DPO collections instead of carrying them through.
+            sft_count = len(self.sft_dialogues)
+            rag_count = len(self.rag_chunks)
+            dpo_count = len(self.dpo_pairs)
+            self.sft_dialogues = []
+            self.rag_chunks = []
+            self.dpo_pairs = []
 
             pipeline_logger.stage_end("export", success=True)
 
@@ -346,10 +365,10 @@ class MasterDataPipeline:
             "run_id": run_id,
             "raw_messages_count": raw_messages_count,
             "cleaned_messages_count": len(self.cleaned_messages),
-            "threads_count": len(self.threads),
-            "sft_dialogues_count": len(self.sft_dialogues),
-            "rag_chunks_count": len(self.rag_chunks),
-            "dpo_pairs_count": len(self.dpo_pairs),
+            "threads_count": threads_count,
+            "sft_dialogues_count": sft_count,
+            "rag_chunks_count": rag_count,
+            "dpo_pairs_count": dpo_count,
             "pii_stats": pii_stats,
             "validation_passed": self.validation_report.get("overall_passed", False),
         }
