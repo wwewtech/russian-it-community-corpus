@@ -154,6 +154,77 @@ class TestStagesExecute(unittest.TestCase):
         chats = dvc_stages._load_json_obj(self.root / "intermediate" / "raw_chats.json")
         self.assertEqual(len(chats), 2)
 
+    def test_full_chain_ingest_to_export_on_jsonl_intermediates(self):
+        """All eight data stages round-trip through schema-validated JSONL.
+
+        Regression coverage for the pickle→JSONL migration: every stage
+        must consume the previous stage's artifact without pickle.
+        """
+        from ricc.ingestion.schema import CleanedMessage
+        from ricc.settings import settings
+
+        export = self.root / "exports" / "ChatExport_2026-01-01"
+        export.mkdir(parents=True, exist_ok=True)
+        texts = [
+            "Как настроить репликацию PostgreSQL сетап через streaming replication и wal_level replica подробно?",
+            "Для PostgreSQL настройте синхронную репликацию через primary_conninfo и standby_conninfo проверьте wal_level replica pg_basebackup и pg_stat_replication детально.",
+            "А как проверить отставание реплики в кластере Kubernetes через запрос к pg_stat_replication подробно?",
+            "Используйте primary_conninfo standby_conninfo wal_level replica и pg_basebackup для инициации standby проверьте через SELECT lag из pg_stat_replication.",
+        ]
+        payload = {
+            "name": "community",
+            "type": "group",
+            "id": 2002,
+            "messages": [
+                {
+                    "id": i + 1,
+                    "type": "message",
+                    "date": f"2026-01-01T00:{i:02d}:00",
+                    "date_unixtime": str(1767225600 + i * 60),
+                    "from": "Алексей" if i % 2 == 0 else "Мария",
+                    "from_id": "user_a" if i % 2 == 0 else "user_b",
+                    "text": texts[i % len(texts)],
+                    "reply_to_message_id": i if i else None,
+                }
+                for i in range(8)
+            ],
+        }
+        (export / "result.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+        intermediate = self.root / "intermediate"
+        reports = self.root / "reports"
+        parquet = self.root / "parquet"
+        for path in (intermediate, reports, parquet):
+            path.mkdir(parents=True, exist_ok=True)
+
+        with (
+            patch.object(dvc_stages, "INTERMEDIATE", intermediate),
+            patch.object(dvc_stages, "REPORTS", reports),
+            patch.object(dvc_stages, "PARQUET", parquet),
+            patch.object(dvc_stages, "REPO_ROOT", self.root),
+            patch("ricc.settings.settings.raw_export_dirs", [str(export)]),
+            patch.object(settings, "reports_dir", reports),
+        ):
+            for stage in (
+                "ingest",
+                "pii_anonymize",
+                "exact_dedup",
+                "minhash_dedup",
+                "taxonomy",
+                "graph",
+                "extract",
+                "export",
+            ):
+                dvc_stages.STAGES[stage]()
+
+        self.assertTrue((parquet / "full_clean_messages.parquet").is_file())
+        self.assertTrue((self.root / "dataset_output" / "jsonl" / "sft_openai_messages.jsonl").is_file())
+        self.assertTrue((reports / "split_manifest.json").is_file())
+        threaded = dvc_stages._load_models(intermediate / "threaded_messages.jsonl.gz", CleanedMessage)
+        # 8 ingested, 4 exact duplicates removed by the dedup stages.
+        self.assertEqual(len(threaded), 4)
+        self.assertTrue(all(m.thread_id is not None for m in threaded))
+
     def test_the_stage_list_matches_the_script(self):
         """A stage named in dvc.yaml but missing from the script is a trap."""
         import yaml
