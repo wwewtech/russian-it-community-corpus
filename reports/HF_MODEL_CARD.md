@@ -19,6 +19,8 @@ tags:
 
 **`smollm2_135m_instruct`** — base model `HuggingFaceTB/SmolLM2-135M-Instruct`; 21209 / 21209 optimizer steps, 100 % coverage of 169667 trainable dialogues, no wall-clock budget.
 
+Trained on the RICC corpus (2.46M messages, 171,326 SFT dialogues).
+
 The production entry below is verified at immutable Hub revision `47f5d37f9e08d921f23df2af8fbdaa614cc81bf3`. The SHA-256 digest of its safetensors must match the local registry exactly.
 
 ## Quick start

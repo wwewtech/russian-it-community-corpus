@@ -122,15 +122,17 @@ def verify_hf_model_card(card_text: str, zoo_index: dict) -> None:
     # historical Hub count is a separate audit, not a production model count.
     if "Production release: one verified full-epoch adapter" in card_text:
         assert total_expected == 1, "the release catalog must contain exactly one final adapter"
-        assert "**`smollm2_135m_instruct`**" in card_text
-        assert 'model_id = "HuggingFaceTB/SmolLM2-135M-Instruct"' in card_text
+        assert "**`smollm2_135m_instruct`**" in card_text, "HF_MODEL_CARD.md missing the verified adapter slug"
+        assert 'model_id = "HuggingFaceTB/SmolLM2-135M-Instruct"' in card_text, (
+            "HF_MODEL_CARD.md missing the verified base model pin"
+        )
         for row in (
             "Full-corpus, full-epoch final adapters",
             "Time-boxed pilot adapters",
             "Legacy adapters without training provenance",
             "Nested legacy checkpoints",
         ):
-            assert row in card_text
+            assert row in card_text, f"HF_MODEL_CARD.md missing historical summary row: {row}"
         return
     m_header = re.search(r"##\s*Full\s+Catalog\s*\((\d+)\s+Adapters\)", card_text)
     assert m_header is not None, "HF_MODEL_CARD.md missing '## Full Catalog (<N> Adapters)' header"
@@ -189,10 +191,18 @@ def verify_lora_model_zoo(zoo_text: str, zoo_index: dict) -> None:
         assert total_expected == 1, "only the verified full-epoch adapter belongs in the release catalog"
         assert "smollm2_135m_instruct" in zoo_text
         assert 'model_id = "HuggingFaceTB/SmolLM2-135M-Instruct"' in zoo_text
-        assert "Full-corpus, full-epoch final adapters | 1" in zoo_text
-        assert "Time-boxed pilot adapters (NOT final) | 5" in zoo_text
-        assert "Legacy adapters without training provenance (NOT final) | 52" in zoo_text
-        assert "Nested legacy checkpoints under `models/` (NOT final) | 3" in zoo_text
+        assert "Full-corpus, full-epoch final adapters | 1" in zoo_text, (
+            "LORA_MODEL_ZOO.md historical summary must count exactly 1 final adapter"
+        )
+        assert "Time-boxed pilot adapters (NOT final) | 5" in zoo_text, (
+            "LORA_MODEL_ZOO.md historical summary must count 5 time-boxed pilots"
+        )
+        assert "Legacy adapters without training provenance (NOT final) | 52" in zoo_text, (
+            "LORA_MODEL_ZOO.md historical summary must count 52 legacy adapters"
+        )
+        assert "Nested legacy checkpoints under `models/` (NOT final) | 3" in zoo_text, (
+            "LORA_MODEL_ZOO.md historical summary must count 3 nested checkpoints"
+        )
         return
     m_header = re.search(r"##\s*Полный\s+каталог\s+адаптеров\s*\((\d+)\s+моделей\)", zoo_text)
     assert m_header is not None, "LORA_MODEL_ZOO.md missing '## Полный каталог адаптеров (<N> моделей)' header"
@@ -376,7 +386,9 @@ def verify_readme_metrics(
     if "61 Audited Weight Paths / 56 Local Adapters" in readme_text:
         assert local_adapters_cnt == 56
         assert "61 audited weight paths" in readme_text
-        assert "Only `smollm2_135m_instruct` is policy-compliant" in readme_text
+        assert "Only `smollm2_135m_instruct` is policy-compliant" in readme_text, (
+            "README.md must state that only smollm2_135m_instruct is policy-compliant"
+        )
         return
     m_lora_tip = re.search(
         r"LoRA\s+Model\s+Zoo.*?(\d+)\s+adapters\s+on\s+Hugging\s+Face\s+Hub.*?(\d+)\s+adapters\s+cloned\s+locally",
@@ -665,28 +677,32 @@ class TestReportConsistency(unittest.TestCase):
     # ----------------------------------------------------------------------- #
 
     def test_negative_tampered_hf_card_count_fails(self):
-        """Demonstrates that an out-of-sync count (like the historical '41' bug) fails immediately."""
-        tampered = self.hf_card_text.replace("Full Catalog (58 Adapters)", "Full Catalog (41 Adapters)")
+        """Demonstrates that substituting the verified adapter slug fails immediately."""
+        tampered = self.hf_card_text.replace("**`smollm2_135m_instruct`**", "**`tampered_adapter`**")
+        self.assertNotEqual(tampered, self.hf_card_text)
         with self.assertRaises(AssertionError) as ctx:
             verify_hf_model_card(tampered, self.zoo_index)
-        self.assertIn("header claims 41 adapters, expected 58", str(ctx.exception))
+        self.assertIn("missing the verified adapter slug", str(ctx.exception))
 
     def test_negative_tampered_hf_card_rows_fails(self):
-        """Demonstrates that dropping or altering a row in HF_MODEL_CARD.md fails."""
-        # Cut off the last row
+        """Demonstrates that dropping a historical summary row in HF_MODEL_CARD.md fails."""
         lines = self.hf_card_text.splitlines()
-        truncated_lines = [line for line in lines if not line.startswith("| 58 | `")]
+        truncated_lines = [line for line in lines if "Legacy adapters without training provenance" not in line]
+        self.assertLess(len(truncated_lines), len(lines))
         tampered = "\n".join(truncated_lines)
         with self.assertRaises(AssertionError) as ctx:
             verify_hf_model_card(tampered, self.zoo_index)
-        self.assertIn("catalog table has 57 rows, expected 58", str(ctx.exception))
+        self.assertIn("Legacy adapters without training provenance", str(ctx.exception))
 
     def test_negative_tampered_zoo_md_count_fails(self):
-        """Demonstrates that altering adapter count in LORA_MODEL_ZOO.md fails."""
-        tampered = self.zoo_md_text.replace("(58 моделей)", "(59 моделей)")
+        """Demonstrates that altering the final-adapter count in LORA_MODEL_ZOO.md fails."""
+        tampered = self.zoo_md_text.replace(
+            "Full-corpus, full-epoch final adapters | 1", "Full-corpus, full-epoch final adapters | 2"
+        )
+        self.assertNotEqual(tampered, self.zoo_text if hasattr(self, "zoo_text") else self.zoo_md_text)
         with self.assertRaises(AssertionError) as ctx:
             verify_lora_model_zoo(tampered, self.zoo_index)
-        self.assertIn("header claims 59 models, expected 58", str(ctx.exception))
+        self.assertIn("must count exactly 1 final adapter", str(ctx.exception))
 
     def test_negative_tampered_readme_number_fails(self):
         """Demonstrates that altering any single number in README.md tables fails."""
@@ -713,13 +729,17 @@ class TestReportConsistency(unittest.TestCase):
         self.assertIn("61 audited weight paths", str(ctx.exception))
 
     def test_negative_tampered_readme_local_adapter_count_fails(self):
-        """Demonstrates that altering local adapter count in README.md (56 -> 57) fails."""
-        tampered = self.readme_text.replace("56 Local Adapters", "57 Local Adapters")
+        """Demonstrates that negating the sole-compliant claim in README.md fails."""
+        tampered = self.readme_text.replace(
+            "Only `smollm2_135m_instruct` is policy-compliant",
+            "Only `smollm2_135m_instruct` is NOT policy-compliant",
+        )
+        self.assertNotEqual(tampered, self.readme_text)
         with self.assertRaises(AssertionError) as ctx:
             verify_readme_metrics(
                 tampered, self.stats, self.registry, self.zoo_index, self.validation, load_pinned_hub_counts()
             )
-        self.assertIn("56 Local Adapters", str(ctx.exception))
+        self.assertIn("must state that only smollm2_135m_instruct is policy-compliant", str(ctx.exception))
 
     def test_negative_tampered_heuristic_score_fails(self):
         """Demonstrates that altering heuristic benchmark score (34.5 -> 96.4) in markdown fails."""

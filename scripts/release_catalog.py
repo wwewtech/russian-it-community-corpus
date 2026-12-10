@@ -100,7 +100,13 @@ def historical_summary(entries: list[dict[str, Any]]) -> list[str]:
 
 
 def build_model_card(
-    entries: list[dict[str, Any]], *, repo_id: str, revision: str, remote_url: str, registry_path: Path
+    entries: list[dict[str, Any]],
+    *,
+    repo_id: str,
+    revision: str,
+    remote_url: str,
+    registry_path: Path,
+    corpus_line: str | None = None,
 ) -> str:
     """Generate a truthful model card from the immutable Hub provenance report."""
     _, adapters = validate_registry(registry_path)
@@ -132,6 +138,7 @@ def build_model_card(
         f"{final['actual_steps']} / {final['required_steps']} optimizer steps, "
         f"100 % coverage of {final['train_dialogues']} trainable dialogues, no wall-clock budget.",
         "",
+        *([corpus_line, ""] if corpus_line else []),
         f"The production entry below is verified at immutable Hub revision `{revision}`. "
         "The SHA-256 digest of its safetensors must match the local registry exactly.",
         "",
@@ -199,6 +206,26 @@ def render_release_catalog(
     return catalog
 
 
+def _corpus_line() -> str | None:
+    """Corpus size line for the model card, from the metrics source of truth.
+
+    Returns None when the manifest/reports are unavailable (the card is
+    then generated without the line rather than crashing catalog writes);
+    the metrics-consistency tests skip in that same situation.
+    """
+    import importlib
+
+    try:
+        metrics_source = importlib.import_module("scripts.metrics_source")
+    except ImportError:
+        metrics_source = importlib.import_module("metrics_source")
+    try:
+        metrics = metrics_source.get_metrics()
+    except Exception:  # noqa: BLE001 — documentation line is best-effort
+        return None
+    return f"Trained on the RICC corpus ({metrics.total_messages_label} messages, {metrics.sft_dialogues_fmt} SFT dialogues)."
+
+
 def write_release_catalog(root: Path, audit_report: dict[str, Any], registry_path: Path) -> list[Path]:
     """Write both catalog views from the same verified registry and Hub audit."""
     repo_id = str(audit_report["repo_id"])
@@ -214,6 +241,7 @@ def write_release_catalog(root: Path, audit_report: dict[str, Any], registry_pat
         revision=revision,
         remote_url="https://huggingface.co/" + repo_id,
         registry_path=registry_path,
+        corpus_line=_corpus_line(),
     )
     catalog = render_release_catalog(adapters, entries, repo_id=repo_id, revision=revision)
     reports = root / "reports"

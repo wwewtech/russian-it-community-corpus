@@ -22,6 +22,7 @@ import logging
 import os
 import re
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -83,6 +84,26 @@ def compute_lora_zoo_index(
             }
         )
     return results
+
+
+def zoo_index_payload(records: list[dict[str, Any]], model_repo_id: str) -> dict[str, Any]:
+    """Wrap compliant-only index records in the on-disk catalog shape.
+
+    ``reports/lora_zoo_index.json`` is read by the report-consistency
+    checks as ``{repo_id, total_adapters, adapters, flagships, ...}``.
+    The release catalog contains ONLY policy-compliant adapters, so
+    ``total_adapters`` is the compliant count and there are no
+    "flagships" — historical adapters are audit history, not catalog
+    entries. (Writing the bare list here previously produced an index
+    no reader understood.)
+    """
+    return {
+        "repo_id": model_repo_id,
+        "total_adapters": len(records),
+        "adapters": records,
+        "flagships": [],
+        "generated_at_utc": datetime.now(UTC).date().isoformat(),
+    }
 
 
 def build_lora_zoo_markdown(
@@ -427,7 +448,7 @@ def main() -> None:
     upload_missing_adapters(api, adapters_dir)
 
     with open(settings.REPORTS_DIR / "lora_zoo_index.json", "w", encoding="utf-8") as f:
-        json.dump(zoo_index, f, ensure_ascii=False, indent=2)
+        json.dump(zoo_index_payload(zoo_index, MODEL_REPO_ID), f, ensure_ascii=False, indent=2)
 
 
 if __name__ == "__main__":
