@@ -3,6 +3,7 @@ Master Pipeline Orchestrator for IT Community Data Engineering & Curation.
 """
 
 import json
+import os
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -178,7 +179,16 @@ class MasterDataPipeline:
                         del raw_messages[:index]
                         index = 0
 
-            self.cleaned_messages = list(self.anonymizer.process_stream(_drain(), raw_messages))
+            # Large corpora scrub in parallel worker processes (NER/regex
+            # are single-threaded per message): output order, pseudonym
+            # numbering and fail-closed NER semantics are identical to the
+            # sequential stream; see DeepPIIAnonymizer.process_all_parallel.
+            if len(raw_messages) >= 50_000:
+                self.cleaned_messages = self.anonymizer.process_all_parallel(
+                    raw_messages, workers=min(8, os.cpu_count() or 1)
+                )
+            else:
+                self.cleaned_messages = list(self.anonymizer.process_stream(_drain(), raw_messages))
             pii_stats = self.anonymizer.get_stats_summary()
             record_stage_messages("pii_anonymization", len(self.cleaned_messages))
             pipeline_logger.stage_end(

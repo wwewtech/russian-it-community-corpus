@@ -158,10 +158,11 @@ def stage_pii_anonymize() -> None:
 
     raw_messages = _load_models(INTERMEDIATE / "raw_messages.jsonl.gz", NormalizedMessage)
     # Fail closed: an unusable NER engine aborts the stage instead of
-    # exporting regex-only text.
+    # exporting regex-only text. Scrubbing runs in parallel workers
+    # (identical output/order/numbering); author+forward registration
+    # happens inside process_all_parallel before workers start.
     anonymizer = DeepPIIAnonymizer(enable_ner=True)
-    anonymizer.register_authors([(m.author_id_raw, m.author_raw) for m in raw_messages])
-    cleaned = [c for c in (anonymizer.anonymize_message(m) for m in raw_messages) if c is not None]
+    cleaned = anonymizer.process_all_parallel(raw_messages, workers=min(8, os.cpu_count() or 1))
     # Privacy attestation: the release gate and the publisher must be able to
     # tell an NER-scrubbed corpus from a regex-only one.
     write_attestation(anonymizer, settings.REPORTS_DIR)

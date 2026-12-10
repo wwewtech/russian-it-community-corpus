@@ -5,6 +5,7 @@ regex redaction, and Natasha NER with comprehensive whitelisting.
 """
 
 import logging
+import multiprocessing as mp
 import re
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
@@ -446,8 +447,7 @@ class DeepPIIAnonymizer:
         # Step 1: pre-register every author, so the inflected forms of a
         # name are known before any text is scrubbed.
         author_source = all_messages if all_messages is not None else messages
-        author_pairs = ((m.author_id_raw, m.author_raw) for m in author_source)
-        self.register_authors(list(author_pairs))
+        self._register_authors_and_forwards(author_source)
 
         # Step 2: scrub, yielding as we go. Quarantined messages (NER
         # failure in quarantine mode) are skipped, never yielded unscreened.
@@ -456,3 +456,112 @@ class DeepPIIAnonymizer:
             if cleaned is None:
                 continue
             yield cleaned
+
+    def _register_authors_and_forwards(self, source: Iterable[NormalizedMessage]) -> None:
+        """Pre-register authors AND names captured by forwarded headers.
+
+        Forward-header pseudonyms are otherwise created lazily during
+        scrubbing (``_sub_fwd``), which makes their numbering depend on
+        scrub order. Registering them here — in first-appearance order,
+        after all authors, exactly as the sequential scrub would create
+        them — keeps numbering identical while making the scrub phase
+        itself read-only w.r.t. the pseudonym maps (parallel-safe).
+        Oversized messages are skipped: they are quarantined before
+        scrubbing, so they never created forward pseudonyms either.
+        """
+        author_pairs: list[tuple[str, str]] = []
+        forward_names: list[str] = []
+        seen_forwards: set[str] = set()
+        for message in source:
+            author_pairs.append((message.author_id_raw, message.author_raw))
+            if len(message.text_raw) > MAX_MESSAGE_CHARS:
+                continue
+            for match in self.tg_forward_pattern.finditer(message.text_raw):
+                captured = match.group(1).strip()
+                if captured and captured not in seen_forwards:
+                    seen_forwards.add(captured)
+                    forward_names.append(captured)
+        self.register_authors(author_pairs)
+        for name in forward_names:
+            self._get_or_create_pseudonym(name, name)
+
+    def _worker_state(self) -> dict[str, Any]:
+        """Serializable snapshot of the scrub-phase state for workers."""
+        return {
+            "enable_ner": self.ner_scrubber is not None,
+            "require_ner": self.require_ner,
+            "user_id_to_anon": dict(self.user_id_to_anon),
+            "user_id_to_anon_name": dict(self.user_id_to_anon_name),
+            "raw_name_to_anon": {k: list(v) for k, v in self.raw_name_to_anon.items()},
+            "username_handles_map": dict(self.username_handles_map),
+            "name_forms": sorted(self.name_forms_to_mask),
+        }
+
+    def process_all_parallel(self, messages: list[NormalizedMessage], *, workers: int = 8) -> list[CleanedMessage]:
+        """Scrub a materialised corpus across worker processes, in order.
+
+        Author/forward registration runs in this process first (the
+        deterministic part); the per-message scrub then runs in parallel
+        workers holding read-only copies of the pseudonym maps and
+        compiled name patterns. Output order and pseudonym numbering are
+        identical to :meth:`process_stream`; per-chunk stats are summed
+        back into ``self.stats``. Fail-closed NER semantics are preserved:
+        a worker NER failure raises out of the pool instead of yielding
+        unscreened text.
+        """
+        if workers < 1:
+            raise ValueError("workers must be >= 1")
+        self._register_authors_and_forwards(iter(messages))
+        if workers == 1 or len(messages) < 1000:
+            cleaned_seq: list[CleanedMessage] = []
+            for message in messages:
+                cleaned_one = self.anonymize_message(message)
+                if cleaned_one is not None:
+                    cleaned_seq.append(cleaned_one)
+            return cleaned_seq
+
+        chunk_count = workers * 8
+        base, extra = divmod(len(messages), chunk_count)
+        chunks: list[list[NormalizedMessage]] = []
+        start = 0
+        for i in range(chunk_count):
+            stop = start + base + (1 if i < extra else 0)
+            if stop > start:
+                chunks.append(messages[start:stop])
+            start = stop
+
+        cleaned: list[CleanedMessage] = []
+        with mp.Pool(
+            processes=workers,
+            initializer=_init_scrub_worker,
+            initargs=(self._worker_state(),),
+        ) as pool:
+            for results, chunk_stats in pool.imap(_scrub_chunk, chunks):
+                for key, value in chunk_stats.items():
+                    self.stats[key] += value
+                cleaned.extend(result for result in results if result is not None)
+        return cleaned
+
+
+_WORKER_ANONYMIZER: DeepPIIAnonymizer | None = None
+
+
+def _init_scrub_worker(state: dict[str, Any]) -> None:
+    """Pool initializer: build a scrubber holding the registration snapshot."""
+    global _WORKER_ANONYMIZER
+    anonymizer = DeepPIIAnonymizer(enable_ner=bool(state["enable_ner"]), require_ner=bool(state["require_ner"]))
+    anonymizer.user_id_to_anon = dict(state["user_id_to_anon"])
+    anonymizer.user_id_to_anon_name = dict(state["user_id_to_anon_name"])
+    anonymizer.raw_name_to_anon = {k: list(v) for k, v in state["raw_name_to_anon"].items()}
+    anonymizer.username_handles_map = dict(state["username_handles_map"])
+    anonymizer.name_forms_to_mask = set(state["name_forms"])
+    anonymizer._recompile_name_patterns()
+    _WORKER_ANONYMIZER = anonymizer
+
+
+def _scrub_chunk(chunk: list[NormalizedMessage]) -> tuple[list[CleanedMessage | None], dict[str, int]]:
+    anonymizer = _WORKER_ANONYMIZER
+    if anonymizer is None:
+        raise RuntimeError("scrub worker used before _init_scrub_worker")
+    results = [anonymizer.anonymize_message(message) for message in chunk]
+    return results, {key: int(value) for key, value in anonymizer.stats.items()}

@@ -63,6 +63,54 @@ def _msg(msg_id: int, text: str) -> NormalizedMessage:
     )
 
 
+class TestParallelScrubEquivalence(unittest.TestCase):
+    """Parallel scrubbing must be byte-identical to the sequential stream."""
+
+    def _corpus(self) -> list[NormalizedMessage]:
+        from datetime import datetime
+
+        def msg(msg_id: int, author: str, author_id: str, text: str) -> NormalizedMessage:
+            return NormalizedMessage(
+                msg_id=msg_id,
+                chat_id=1,
+                chat_name="test_chat",
+                timestamp=datetime(2024, 1, 1, 12, 0, 0),
+                unixtime=1700000000 + msg_id,
+                author_raw=author,
+                author_id_raw=author_id,
+                text_raw=text,
+            )
+
+        return [
+            msg(1, "Иван Петров", "user1", "Привет, Мария! Почта maria@example.com и телефон +7 999 123-45-67"),
+            msg(2, "Мария Сидорова", "user2", "Forwarded from Пётр Николаев: посмотри этот пост про Docker"),
+            msg(3, "John Smith", "user3", "Hello Ivan, please check the server at 10.0.0.5 today"),
+            msg(4, "Иван Петров", "user1", "Forwarded from Пётр Николаев: ещё один пересланный пост"),
+            msg(5, "Мария Сидорова", "user2", "Спасибо, Иван! Всё работает после фикса конфигурации nginx"),
+        ]
+
+    @staticmethod
+    def _project(messages: list) -> list[tuple[str, str, str]]:
+        return [(m.author_id_anon, m.author_anon, m.text_clean) for m in messages]
+
+    def test_parallel_matches_sequential_exactly(self) -> None:
+        messages = self._corpus()
+        sequential = DeepPIIAnonymizer(enable_ner=False)
+        expected = sequential.process_all(messages)
+
+        parallel = DeepPIIAnonymizer(enable_ner=False)
+        actual = parallel.process_all_parallel(messages, workers=2)
+
+        self.assertEqual(self._project(actual), self._project(expected))
+        self.assertEqual(dict(parallel.stats), dict(sequential.stats))
+
+    def test_parallel_is_deterministic_across_runs(self) -> None:
+        messages = self._corpus()
+        first = DeepPIIAnonymizer(enable_ner=False).process_all_parallel(messages, workers=2)
+        second = DeepPIIAnonymizer(enable_ner=False).process_all_parallel(messages, workers=3)
+        self.assertEqual(self._project(first), self._project(second))
+
+
 class TestNERFailClosed(unittest.TestCase):
     def test_unavailable_engine_raises_in_strict_mode(self) -> None:
         with mock.patch.dict(sys.modules, {"natasha": None}), self.assertRaises(NERUnavailableError):
