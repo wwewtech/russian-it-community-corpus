@@ -112,14 +112,24 @@ class TestCurateCorpusFlow(unittest.TestCase):
 
     def test_default_drift_needs_real_reference_and_explicit_inputs_are_marked(self):
         from ricc.orchestration.prefect_flow import task_drift_monitoring
+        from ricc.settings import settings
 
+        # Hermetic: point the parquet dir at an empty temp dir so the
+        # frozen default reference is absent regardless of repo state
+        # (a frozen reference snapshot may legitimately exist locally).
+        with patch.object(settings, "parquet_output_dir", Path(self.temp_dir.name)):
+            out = task_drift_monitoring()
+        self.assertEqual(out["status"], "skipped")
+        self.assertIn("no frozen temporal reference", out["note"])
+
+        # An explicit-but-missing env reference is also skipped, never
+        # silently compared against itself.
         with patch.dict(
             "os.environ",
             {"RICC_DRIFT_REFERENCE": str(Path(self.temp_dir.name) / "does-not-exist.parquet")},
         ):
-            out = task_drift_monitoring()
-        self.assertEqual(out["status"], "skipped")
-        self.assertIn("no frozen temporal reference", out["note"])
+            out_env = task_drift_monitoring(current_path=self.parquet)
+        self.assertEqual(out_env["status"], "skipped")
 
         # Ingested synthetic frames may be legitimately skipped for too few
         # messages; the assertion that matters here is the default branch

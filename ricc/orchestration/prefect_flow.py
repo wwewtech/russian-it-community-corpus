@@ -19,6 +19,7 @@ Design notes:
 from __future__ import annotations
 
 import logging
+import os
 import traceback
 from collections.abc import Callable
 from pathlib import Path
@@ -191,13 +192,16 @@ def task_drift_monitoring(
         from ricc.monitoring.drift import DatasetDriftMonitor
         from ricc.settings import settings
 
+        # Explicit reference (argument or RICC_DRIFT_REFERENCE, mirroring
+        # scripts/run_drift_monitoring.py) wins over the frozen default.
+        explicit_ref = reference_path or os.environ.get("RICC_DRIFT_REFERENCE")
         ref = (
-            Path(reference_path)
-            if reference_path
+            Path(explicit_ref)
+            if explicit_ref
             else settings.PARQUET_OUTPUT_DIR / "full_clean_messages_reference.parquet"
         )
         cur = Path(current_path) if current_path else settings.PARQUET_OUTPUT_DIR / "full_clean_messages.parquet"
-        if not reference_path and not ref.exists():
+        if not explicit_ref and not ref.exists():
             # Never silently compare the corpus to an identical copy of itself:
             # a routine full snapshot pairwise check means "no temporal data",
             # not "the dataset is verifiably stable". Opt-in via an explicit
