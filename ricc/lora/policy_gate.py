@@ -43,8 +43,10 @@ Two defects this module also fixes:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -118,7 +120,12 @@ def trainable_dialogues(
     applied, then the eval split is carved out of what remains.
     """
     remaining = total_dialogues
-    if holdout_tail > 0 and remaining > holdout_tail:
+    if holdout_tail > 0:
+        # A holdout at least as large as the corpus reserves NOTHING to
+        # train on. The old ``remaining > holdout_tail`` guard silently
+        # kept every row (the whole "holdout" trained on) — fail closed.
+        if remaining <= holdout_tail:
+            return 0
         remaining -= holdout_tail
     if max_samples is not None and max_samples > 0 and remaining > max_samples:
         remaining = max_samples
@@ -139,12 +146,30 @@ def compute_coverage(actual_steps: int, train_dialogues: int) -> float:
     return round(min(100.0, seen / train_dialogues * 100.0), 2)
 
 
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def evaluate_compliance(
     adapter_dir: str | Path,
     *,
     required_coverage_pct: float = REQUIRED_COVERAGE_PCT,
+    dataset_path: str | Path | None = None,
 ) -> ComplianceReport:
-    """Assess one adapter directory against the binding training policy."""
+    """Assess one adapter directory against the binding training policy.
+
+    Fail-closed provenance: a final adapter must carry the full set of
+    run-defining fields (sample cap, dataset identity, holdout size,
+    eval fraction) and a trainer log consistent with the claimed step
+    count. Self-reported ``actual_steps`` alone — verified against
+    nothing — certifies editable JSON, not a training run. When
+    ``dataset_path`` is given, the recorded dataset SHA-256 must match
+    that file exactly.
+    """
     path = Path(adapter_dir)
     adapter_id = path.name
     report = ComplianceReport(adapter_id=adapter_id, compliant=False)
@@ -163,6 +188,25 @@ def evaluate_compliance(
     except (OSError, json.JSONDecodeError) as exc:
         report.reasons.append(f"training_meta.json is unreadable: {exc}")
         return report
+
+    # --- Mandatory provenance fields (no legacy fallback) -------------------
+    if not isinstance(meta.get("max_samples"), int):
+        report.reasons.append("training_meta.json has no integer 'max_samples' — the sample-cap proof is missing")
+    if not isinstance(meta.get("dataset_total_dialogues"), int):
+        report.reasons.append("training_meta.json has no integer 'dataset_total_dialogues'")
+    if not isinstance(meta.get("holdout_tail_dialogues"), int):
+        report.reasons.append("training_meta.json has no integer 'holdout_tail_dialogues'")
+    if not isinstance(meta.get("eval_frac"), (int, float)):
+        report.reasons.append("training_meta.json has no numeric 'eval_frac'")
+    dataset_sha = meta.get("dataset_sha256")
+    if not (isinstance(dataset_sha, str) and re.fullmatch(r"[0-9a-f]{64}", dataset_sha)):
+        report.reasons.append("training_meta.json has no valid 'dataset_sha256' (64-char hex)")
+    elif dataset_path is not None:
+        ds_path = Path(dataset_path)
+        if not ds_path.is_file():
+            report.reasons.append(f"dataset file not found for provenance verification: {ds_path}")
+        elif _sha256_file(ds_path) != dataset_sha:
+            report.reasons.append("dataset_sha256 mismatch: training_meta does not describe this dataset file")
 
     actual_steps = meta.get("actual_steps")
     if not isinstance(actual_steps, int):
@@ -232,17 +276,46 @@ def evaluate_compliance(
             "never a final adapter under the binding policy"
         )
 
+    # Trainer-state cross-check: the recorded step count must be consistent
+    # with the training log the run actually produced. Logging cadence for
+    # full runs is 25 steps, so a small tail gap is normal; a log ending
+    # far before the claimed steps (or beyond them) contradicts the meta.
+    log_path = path / "training_log.jsonl"
+    if not log_path.is_file():
+        report.reasons.append("no training_log.jsonl — trainer-state provenance missing")
+    else:
+        try:
+            logged_steps = [
+                int(json.loads(line)["step"])
+                for line in log_path.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+        except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError):
+            logged_steps = []
+            report.reasons.append("training_log.jsonl is unreadable")
+        if logged_steps:
+            max_logged_step = max(logged_steps)
+            if max_logged_step > actual_steps or actual_steps - max_logged_step > 500:
+                report.reasons.append(
+                    f"training log contradicts actual_steps={actual_steps} (max logged step {max_logged_step})"
+                )
+
     report.compliant = not report.reasons
     return report
 
 
-def assert_publishable(adapter_dir: str | Path, *, required_coverage_pct: float = REQUIRED_COVERAGE_PCT) -> None:
+def assert_publishable(
+    adapter_dir: str | Path,
+    *,
+    required_coverage_pct: float = REQUIRED_COVERAGE_PCT,
+    dataset_path: str | Path | None = None,
+) -> None:
     """Raise :class:`PolicyViolation` unless the adapter satisfies the policy.
 
     Call this immediately before uploading an adapter, adding it to the
     registry, or writing its model card.
     """
-    report = evaluate_compliance(adapter_dir, required_coverage_pct=required_coverage_pct)
+    report = evaluate_compliance(adapter_dir, required_coverage_pct=required_coverage_pct, dataset_path=dataset_path)
     if not report.compliant:
         detail = "; ".join(report.reasons)
         raise PolicyViolation(
@@ -251,9 +324,16 @@ def assert_publishable(adapter_dir: str | Path, *, required_coverage_pct: float 
         )
 
 
-def is_publishable(adapter_dir: str | Path, *, required_coverage_pct: float = REQUIRED_COVERAGE_PCT) -> bool:
+def is_publishable(
+    adapter_dir: str | Path,
+    *,
+    required_coverage_pct: float = REQUIRED_COVERAGE_PCT,
+    dataset_path: str | Path | None = None,
+) -> bool:
     """Non-raising variant of :func:`assert_publishable`."""
-    return evaluate_compliance(adapter_dir, required_coverage_pct=required_coverage_pct).compliant
+    return evaluate_compliance(
+        adapter_dir, required_coverage_pct=required_coverage_pct, dataset_path=dataset_path
+    ).compliant
 
 
 def canonical_full_run(

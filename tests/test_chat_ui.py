@@ -96,10 +96,14 @@ class TestAdapterSummary(unittest.TestCase):
             "holdout_tail_dialogues": 1000,
             "eval_frac": 0.005,
             "max_samples": 200000,
+            "dataset_sha256": "0" * 64,
             "time_budget_hours": None,
             "base_model": "Test/Base",
         }
         (d / "training_meta.json").write_text(__import__("json").dumps(meta), encoding="utf-8")
+        (d / "training_log.jsonl").write_text(
+            __import__("json").dumps({"step": 21420, "loss": 1.0}) + "\n", encoding="utf-8"
+        )
         summary = chat_ui.adapter_summary(self.root, "good")
         self.assertTrue(summary["compliant"], summary)
         self.assertEqual(summary["base_model"], "Test/Base")

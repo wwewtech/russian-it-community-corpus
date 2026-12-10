@@ -187,31 +187,80 @@ def _prepare_tokenized_dataset(
     holdout_tail: int,
     eval_frac: float,
     seed: int,
-) -> tuple[Any, Any, int]:
-    """Load, slice holdout tail, tokenize with prompt loss masking, and split eval."""
+) -> tuple[Any, Any, int, dict[str, int]]:
+    """Load, slice holdout tail, tokenize with assistant-only loss masking, split eval.
+
+    Labels cover EVERY assistant turn (system/user/template tokens are
+    masked), not only the last one. Truncation is target-aware: the
+    system prefix and the latest complete assistant turn are preserved
+    first; earlier turns are dropped from the left before any supervised
+    token is sacrificed. Dialogues left with zero supervised tokens are
+    removed and counted — they used to train on an all-``-100`` label row
+    while still counting toward corpus coverage.
+    """
     raw_ds = load_dataset("json", data_files=dataset_path, split="train")
     dataset_total = len(raw_ds)
-    if holdout_tail > 0 and dataset_total > holdout_tail:
+    if holdout_tail > 0:
+        if dataset_total <= holdout_tail:
+            raise ValueError(
+                f"holdout_tail={holdout_tail} >= dataset_total={dataset_total}: "
+                "reserving the holdout would leave nothing to train on; refusing to train on the holdout itself"
+            )
         raw_ds = raw_ds.select(range(dataset_total - holdout_tail))
     if len(raw_ds) > max_samples:
         raw_ds = raw_ds.select(range(max_samples))
+
+    stats = {"truncated": 0}
+
+    def _prefix_len(msgs_slice: list[dict[str, Any]], generation_prompt: bool) -> int:
+        text = render_chat_prompt(tokenizer, msgs_slice, add_generation_prompt=generation_prompt)
+        return len(tokenizer(text, truncation=False, padding=False)["input_ids"])
 
     def format_dialogue(example: dict[str, Any], _tokenizer: Any = tokenizer) -> dict[str, Any]:
         msgs = example.get("messages", [])
         if not msgs:
             return cast("dict[str, Any]", {"input_ids": [], "labels": []})
-        txt = render_chat_prompt(_tokenizer, msgs, add_generation_prompt=False)
-        tok = _tokenizer(txt, max_length=max_seq_length, truncation=True, padding=False)
-        labels = list(tok["input_ids"])
-        if len(msgs) >= 2 and msgs[-1].get("role") in ("assistant", "gpt"):
-            prompt_text = render_chat_prompt(_tokenizer, msgs[:-1], add_generation_prompt=True)
-            tokenized_prompt = _tokenizer(prompt_text, max_length=max_seq_length, truncation=True, padding=False)
-            prompt_len = min(len(tokenized_prompt["input_ids"]), len(labels))
-            labels[:prompt_len] = [-100] * prompt_len
-        tok["labels"] = labels
-        return cast("dict[str, Any]", tok)
+        full_text = render_chat_prompt(_tokenizer, msgs, add_generation_prompt=False)
+        ids = list(_tokenizer(full_text, truncation=False, padding=False)["input_ids"])
+
+        spans: list[tuple[int, int]] = []
+        for idx, turn in enumerate(msgs):
+            if turn.get("role") in ("assistant", "gpt"):
+                start = _prefix_len(msgs[:idx], True)
+                end = _prefix_len(msgs[: idx + 1], False)
+                spans.append((start, end))
+
+        if len(ids) > max_seq_length:
+            stats["truncated"] += 1
+            sys_end = _prefix_len(msgs[:1], False) if msgs[0].get("role") == "system" else 0
+            budget = max(0, max_seq_length - sys_end)
+            cut: int | None = None
+            for span_start, _span_end in spans:
+                if sys_end + (len(ids) - span_start) <= max_seq_length:
+                    cut = span_start
+                    break
+            if cut is None:
+                cut = max(sys_end, len(ids) - budget)
+            offset = sys_end - cut
+            spans = [(max(s, cut) + offset, e + offset) for s, e in spans if e > cut]
+            ids = ids[:sys_end] + ids[cut:]
+            if len(ids) > max_seq_length:  # pathological: system alone too long
+                ids = ids[:max_seq_length]
+                spans = [(s, min(e, max_seq_length)) for s, e in spans if s < max_seq_length]
+
+        labels = [-100] * len(ids)
+        for start, end in spans:
+            lo, hi = max(0, start), min(len(ids), end)
+            if hi > lo:
+                labels[lo:hi] = ids[lo:hi]
+        return cast("dict[str, Any]", {"input_ids": ids, "labels": labels})
 
     tokenized_ds = raw_ds.map(format_dialogue, remove_columns=raw_ds.column_names)
+    before_filter = len(tokenized_ds)
+    tokenized_ds = tokenized_ds.filter(lambda ex: any(label != -100 for label in ex["labels"]))
+    stats["zero_supervised_dropped"] = before_filter - len(tokenized_ds)
+    stats["supervised_dialogues"] = len(tokenized_ds)
+
     eval_ds: Any = None
     if eval_frac > 0:
         split = tokenized_ds.train_test_split(test_size=eval_frac, seed=seed)
@@ -219,7 +268,7 @@ def _prepare_tokenized_dataset(
         eval_ds = split["test"]
         if len(eval_ds) > 256:
             eval_ds = eval_ds.select(range(256))
-    return tokenized_ds, eval_ds, dataset_total
+    return tokenized_ds, eval_ds, dataset_total, stats
 
 
 def _upload_adapter_if_eligible(out_dir: Path, model_id: str, *, upload: bool, partial: bool) -> None:
@@ -308,7 +357,7 @@ def train_and_upload_single_model(
                 logger.info("--force: cleared existing adapter at %s for retraining", out_dir)
             out_dir.mkdir(parents=True, exist_ok=True)
 
-        tokenized_ds, eval_ds, dataset_total = _prepare_tokenized_dataset(
+        tokenized_ds, eval_ds, dataset_total, prep_stats = _prepare_tokenized_dataset(
             dataset_path,
             tokenizer,
             max_seq_length=max_seq_length,
@@ -412,6 +461,10 @@ def train_and_upload_single_model(
                     "max_samples": max_samples,
                     "samples_used": train_dialogues,
                     "train_dialogues": train_dialogues,
+                    "supervised_dialogues": prep_stats["supervised_dialogues"],
+                    "zero_supervised_dropped": prep_stats["zero_supervised_dropped"],
+                    "truncated_dialogues": prep_stats["truncated"],
+                    "supervised_tokens": sum(1 for row in tokenized_ds["labels"] for label in row if label != -100),
                     "dataset_total_dialogues": dataset_total,
                     "holdout_tail_dialogues": holdout_tail,
                     "dialogues_seen_approx": actual_steps * 8,
@@ -439,7 +492,7 @@ def train_and_upload_single_model(
             encoding="utf-8",
         )
 
-        compliance = evaluate_compliance(out_dir)
+        compliance = evaluate_compliance(out_dir, dataset_path=dataset_path)
         partial = time_budget_hours is not None or not compliance.compliant
         run_status = "PARTIAL" if partial else "SUCCESS"
         if partial:

@@ -164,9 +164,17 @@ class TestInteractiveRegistryLoading(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "lora_adapters").mkdir()
-            (root / "lora_adapters/registry.json").write_text(
-                Path("lora_adapters/registry.json").read_text(encoding="utf-8"), encoding="utf-8"
-            )
+            # Bind the copied registry entry to the fixture weights: local
+            # selection now verifies size/SHA-256 against the registry.
+            import hashlib
+            import json
+
+            registry = json.loads(Path("lora_adapters/registry.json").read_text(encoding="utf-8"))
+            for entry in registry["adapters"]:
+                if entry.get("slug") == "smollm2_135m_instruct":
+                    entry["safetensors_sha256"] = hashlib.sha256(b"weights").hexdigest()
+                    entry["safetensors_bytes"] = len(b"weights")
+            (root / "lora_adapters/registry.json").write_text(json.dumps(registry), encoding="utf-8")
             adapter = root / "lora_adapters" / "smollm2_135m_instruct"
             adapter.mkdir()
             (adapter / "adapter_model.safetensors").write_bytes(b"weights")

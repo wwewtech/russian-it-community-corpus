@@ -421,7 +421,14 @@ def render_chat_prompt(
     *,
     add_generation_prompt: bool = True,
 ) -> str:
-    """Render chat messages via ``apply_chat_template`` with a role-tag fallback."""
+    """Render chat messages via ``apply_chat_template``.
+
+    The generic role-tag fallback is reserved for tokenizers that declare
+    NO chat template. When a template exists but rendering fails, that is
+    a real defect (unsupported role, tokenizer regression): silently
+    substituting ``[USER]:`` tags trains/serves a prompt format the model
+    never saw, with no signal. Fail loudly instead.
+    """
     try:
         return cast(
             str,
@@ -431,7 +438,11 @@ def render_chat_prompt(
                 add_generation_prompt=add_generation_prompt,
             ),
         )
-    except Exception:
+    except Exception as exc:
+        if getattr(tokenizer, "chat_template", None):
+            logger.error("Chat template rendering failed although a template is defined: %s", exc)
+            raise RuntimeError(f"Chat template rendering failed: {exc}") from exc
+        logger.warning("Tokenizer declares no chat template; using generic role tags (fallback): %s", exc)
         lines = [f"[{m.get('role', 'user').upper()}]: {m.get('content', '')}" for m in messages]
         if add_generation_prompt:
             lines.append("[ASSISTANT]:")

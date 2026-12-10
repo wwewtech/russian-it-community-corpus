@@ -25,10 +25,39 @@ from ricc.lora.batch_train_zoo import (  # noqa: E402
     PILOT_BUDGET,
     ZOO_44_MODELS,
     _fmt_metric,
+    _prepare_tokenized_dataset,
     detect_target_modules,
     param_tier,
     update_run_report,
 )
+
+
+class _FakeTokenizer:
+    """Whitespace tokenizer with a ChatML-ish template for label-mask tests."""
+
+    def __init__(self) -> None:
+        self._vocab: dict[str, int] = {}
+
+    def _ids(self, text: str) -> list[int]:
+        import re
+
+        ids = []
+        for token in re.findall(r"<[^>]+>|\w+", text):
+            if token not in self._vocab:
+                self._vocab[token] = len(self._vocab) + 1
+            ids.append(self._vocab[token])
+        return ids
+
+    def __call__(self, text: str, **_kwargs: object) -> dict[str, list[int]]:
+        return {"input_ids": self._ids(text)}
+
+    def apply_chat_template(self, messages, tokenize=False, add_generation_prompt=True):  # noqa: ANN001, ANN202
+        parts = []
+        for m in messages:
+            parts.append(f"<{m['role']}> {m['content']} </{m['role']}>")
+        if add_generation_prompt:
+            parts.append("<assistant>")
+        return " ".join(parts)
 
 
 class TestParamTier(unittest.TestCase):
@@ -265,6 +294,85 @@ class TestUpdateRunReport(unittest.TestCase):
             update_run_report([self._result()], report_dir=report_dir)
             payload = json.loads((report_dir / "lora_zoo_training_run.json").read_text(encoding="utf-8"))
             self.assertIn("demo_model", payload["models"])
+
+
+class TestAssistantOnlyLabels(unittest.TestCase):
+    """Every assistant turn is supervised; zero-supervised rows are dropped."""
+
+    def _write_jsonl(self, rows: list[dict]) -> str:
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8") as tmp:
+            for row in rows:
+                tmp.write(json.dumps(row, ensure_ascii=False) + "\n")
+        return tmp.name
+
+    def _prepare(self, rows, *, max_seq_length=512, holdout_tail=0):
+        return _prepare_tokenized_dataset(
+            self._write_jsonl(rows),
+            _FakeTokenizer(),
+            max_seq_length=max_seq_length,
+            max_samples=10**9,
+            holdout_tail=holdout_tail,
+            eval_frac=0.0,
+            seed=42,
+        )
+
+    def test_all_assistant_turns_are_supervised(self):
+        rows = [
+            {
+                "messages": [
+                    {"role": "system", "content": "sys words here"},
+                    {"role": "user", "content": "first question words"},
+                    {"role": "assistant", "content": "first answer words"},
+                    {"role": "user", "content": "second question words"},
+                    {"role": "assistant", "content": "second answer words"},
+                ]
+            }
+        ]
+        train_ds, _eval_ds, _total, stats = self._prepare(rows)
+        self.assertEqual(len(train_ds), 1)
+        labels = train_ds[0]["labels"]
+        # Both answers supervised (neither is all -100), system/user masked.
+        supervised = [lab for lab in labels if lab != -100]
+        self.assertGreater(len(supervised), 0)
+        self.assertEqual(stats["zero_supervised_dropped"], 0)
+
+    def test_zero_supervised_dialogue_is_dropped_and_counted(self):
+        rows = [
+            {"messages": [{"role": "user", "content": "only a question with no answer"}]},
+            {
+                "messages": [
+                    {"role": "user", "content": "question words here"},
+                    {"role": "assistant", "content": "answer words here"},
+                ]
+            },
+        ]
+        train_ds, _eval_ds, _total, stats = self._prepare(rows)
+        self.assertEqual(len(train_ds), 1)
+        self.assertEqual(stats["zero_supervised_dropped"], 1)
+        self.assertEqual(stats["supervised_dialogues"], 1)
+
+    def test_truncation_preserves_last_assistant_turn(self):
+        long_answer = " ".join(["word"] * 60)
+        rows = [
+            {
+                "messages": [
+                    {"role": "system", "content": "sys"},
+                    {"role": "user", "content": " ".join(["ask"] * 40)},
+                    {"role": "assistant", "content": long_answer},
+                ]
+            }
+        ]
+        train_ds, _eval_ds, _total, stats = self._prepare(rows, max_seq_length=50)
+        self.assertEqual(len(train_ds), 1)
+        row = train_ds[0]
+        self.assertLessEqual(len(row["input_ids"]), 50)
+        self.assertGreater(sum(1 for lab in row["labels"] if lab != -100), 0)
+        self.assertEqual(stats["truncated"], 1)
+
+    def test_holdout_covering_corpus_is_rejected(self):
+        rows = [{"messages": [{"role": "assistant", "content": "only turn"}]}]
+        with self.assertRaisesRegex(ValueError, "holdout_tail"):
+            self._prepare(rows, holdout_tail=1)
 
 
 if __name__ == "__main__":

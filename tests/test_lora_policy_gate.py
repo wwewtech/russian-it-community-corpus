@@ -43,10 +43,16 @@ def _write_meta(adapter_dir: Path, **overrides: object) -> None:
         "holdout_tail_dialogues": 1000,
         "eval_frac": 0.005,
         "time_budget_hours": None,
+        "max_samples": 200000,
+        "dataset_sha256": "0" * 64,
     }
     meta.update(overrides)
     adapter_dir.mkdir(parents=True, exist_ok=True)
     (adapter_dir / "training_meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    # Trainer-state provenance consistent with the claimed step count.
+    (adapter_dir / "training_log.jsonl").write_text(
+        json.dumps({"step": meta["actual_steps"], "loss": 1.0}) + "\n", encoding="utf-8"
+    )
 
 
 class TestPolicyMath(unittest.TestCase):
@@ -171,16 +177,33 @@ class TestComplianceEvaluation(unittest.TestCase):
         report = evaluate_compliance(d)
         self.assertTrue(report.compliant, report.reasons)
 
-    def test_meta_without_max_samples_stays_compliant(self):
-        """Legacy metadata predating the max_samples field must keep passing."""
+    def test_meta_without_max_samples_is_not_compliant(self):
+        """Legacy metadata lacking provenance fields must fail closed.
+
+        The gate used to let a missing max_samples pass (coverage over a
+        possibly capped pool reads 100%), which certified a hand-written
+        meta file with no proof of a full-corpus run.
+        """
         d = self.root / "legacy_nosamples"
         _write_meta(d)
-        # Remove max_samples entirely to simulate old metadata.
         meta = json.loads((d / "training_meta.json").read_text(encoding="utf-8"))
         meta.pop("max_samples", None)
         (d / "training_meta.json").write_text(json.dumps(meta), encoding="utf-8")
         report = evaluate_compliance(d)
-        self.assertTrue(report.compliant, report.reasons)
+        self.assertFalse(report.compliant)
+        self.assertTrue(any("max_samples" in r for r in report.reasons))
+
+    def test_missing_training_log_is_not_compliant(self):
+        d = self.root / "nolog"
+        _write_meta(d)
+        (d / "training_log.jsonl").unlink()
+        report = evaluate_compliance(d)
+        self.assertFalse(report.compliant)
+        self.assertTrue(any("training_log" in r for r in report.reasons))
+
+    def test_holdout_covering_corpus_yields_zero_trainable(self):
+        self.assertEqual(trainable_dialogues(1000, holdout_tail=1000), 0)
+        self.assertEqual(trainable_dialogues(999, holdout_tail=1000), 0)
 
     def test_zero_time_budget_is_not_time_boxed(self):
         """time_budget_hours=0.0 means no budget was set."""

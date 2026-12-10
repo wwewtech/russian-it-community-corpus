@@ -1,8 +1,16 @@
-﻿# Modelfile for Russian IT Community LLM (Ollama)
+# Modelfile for Russian IT Community LLM (Ollama)
+#
+# EXPERIMENTAL — NOT a production release. The adapter below is a legacy
+# artifact: the registry records it as policy_compliant=false with no
+# training provenance (has_training_meta=false, no recorded digests), and
+# the base model is referenced by a mutable Ollama tag, not a digest.
+# Production selection goes through ricc.lora.production.default_adapter,
+# which requires policy compliance, an explicit quality verdict, and
+# digest-verified local weights. Do not promote this path to production
+# without pinning base/adapter digests and evaluating it.
 FROM qwen2.5-coder:7b
 
-# LoRA Adapter: Flagship Russian IT Community Model
-# Downloaded from: https://huggingface.co/wwewtech/russian-it-community-lora
+# LoRA Adapter (experimental legacy checkpoint, locally present only)
 ADAPTER ./lora_adapters/heavyweight_qwen2.5_coder_7b
 
 # System Prompt Configuration

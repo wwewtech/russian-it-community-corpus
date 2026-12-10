@@ -345,8 +345,16 @@ class TestEvaluationModelLoading(unittest.TestCase):
         with (
             patch("ricc.ml_runtime.load_tokenizer_and_base_model", return_value=(SimpleNamespace(), SimpleNamespace())),
             patch("ricc.ml_runtime.attach_lora_adapter", return_value=SimpleNamespace()) as attach,
+            tempfile.TemporaryDirectory() as directory,
         ):
-            _tok, _base, _lora, provenance = load_evaluation_models("other/base", spec.slug)
+            # Hermetic root: copied registry, no local weights, so the
+            # result cannot depend on adapter files present in the repo.
+            root = Path(directory)
+            (root / "lora_adapters").mkdir()
+            (root / "lora_adapters/registry.json").write_text(
+                Path("lora_adapters/registry.json").read_text(encoding="utf-8"), encoding="utf-8"
+            )
+            _tok, _base, _lora, provenance = load_evaluation_models("other/base", spec.slug, root=root)
         self.assertEqual(attach.call_args.args[1], spec.adapter_repo)
         self.assertEqual(attach.call_args.kwargs["revision"], spec.adapter_revision)
         self.assertEqual(attach.call_args.kwargs["subfolder"], spec.subfolder)
@@ -368,8 +376,18 @@ class TestEvaluationModelLoading(unittest.TestCase):
 
         spec = resolve_adapter("smollm2_135m_instruct", source="hub")
         sentinel = SimpleNamespace()
-        with patch("ricc.ml_runtime.load_adapter_runtime", return_value=(sentinel, sentinel)) as load:
-            tokenizer, base, lora, provenance = load_evaluation_models(spec.base_model, spec.slug)
+        with (
+            patch("ricc.ml_runtime.load_adapter_runtime", return_value=(sentinel, sentinel)) as load,
+            tempfile.TemporaryDirectory() as directory,
+        ):
+            # Hermetic root (no local weights) so the pinned hub spec is
+            # selected regardless of files present in the working tree.
+            root = Path(directory)
+            (root / "lora_adapters").mkdir()
+            (root / "lora_adapters/registry.json").write_text(
+                Path("lora_adapters/registry.json").read_text(encoding="utf-8"), encoding="utf-8"
+            )
+            _tokenizer, base, lora, provenance = load_evaluation_models(spec.base_model, spec.slug, root=root)
         self.assertIs(base, lora)
         self.assertEqual(provenance["mode"], "registry_pinned")
         self.assertEqual(provenance["adapter_revision"], spec.adapter_revision)
@@ -442,11 +460,19 @@ class TestRenderChatPrompt(unittest.TestCase):
         self.assertEqual(out, "<|im_start|>user\nhi<|im_end|>")
         tok.apply_chat_template.assert_called_once()
 
-    def test_fallback_when_template_raises(self):
+    def test_fallback_only_when_no_template_declared(self):
         tok = MagicMock()
+        tok.chat_template = None
         tok.apply_chat_template.side_effect = ValueError("no chat template")
         out = render_chat_prompt(tok, [{"role": "user", "content": "hi"}], add_generation_prompt=True)
         self.assertEqual(out, "[USER]: hi\n[ASSISTANT]:")
+
+    def test_template_failure_raises_instead_of_silent_fallback(self):
+        tok = MagicMock()
+        tok.chat_template = "{% for message in messages %}...{% endfor %}"
+        tok.apply_chat_template.side_effect = ValueError("boom")
+        with self.assertRaisesRegex(RuntimeError, "Chat template rendering failed"):
+            render_chat_prompt(tok, [{"role": "user", "content": "hi"}], add_generation_prompt=True)
 
 
 class TestGenerateChatCompletion(unittest.TestCase):

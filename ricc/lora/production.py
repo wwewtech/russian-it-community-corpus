@@ -8,6 +8,7 @@ references always include an immutable revision and a subfolder.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import warnings
@@ -31,6 +32,13 @@ class AdapterSpec:
     subfolder: str
     policy_compliant: bool
     source: Literal["local", "hub"]
+    # Registry-recorded digest of the local weights file; local selection
+    # is verified against it before use (None = legacy entry, unverified).
+    safetensors_sha256: str | None = None
+    # Separate from training-policy compliance: a full epoch proves the
+    # run happened, not that the adapter is any good. Only an entry with
+    # an explicit quality verdict may become the production default.
+    quality_approved: bool = False
 
     @property
     def hub_reference(self) -> str:
@@ -67,6 +75,7 @@ def _spec(entry: dict[str, Any], *, source: Literal["local", "hub"]) -> AdapterS
             f"Adapter '{entry.get('slug')}' lacks immutable base/adapter revisions; "
             "historical adapters require an explicit local weights checkout"
         )
+    recorded_sha = entry.get("safetensors_sha256")
     return AdapterSpec(
         slug=str(entry["slug"]),
         base_model=base_model,
@@ -76,21 +85,82 @@ def _spec(entry: dict[str, Any], *, source: Literal["local", "hub"]) -> AdapterS
         subfolder=str(entry["slug"]),
         policy_compliant=bool(entry.get("policy_compliant")),
         source=source,
+        safetensors_sha256=str(recorded_sha) if recorded_sha else None,
+        quality_approved=entry.get("quality_approved") is True,
     )
 
 
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _verify_local_weights(entry: dict[str, Any], local_dir: Path, *, required: bool) -> None:
+    """Bind a local weights file to the registry digest before selecting it.
+
+    Existence checks alone let a stale or substituted local file load
+    under a verified adapter identity. The registry records the SHA-256
+    (and byte size) of the release artifact; local selection must match.
+    """
+    weights = local_dir / "adapter_model.safetensors"
+    if not weights.is_file():
+        return  # existence is enforced by the loader with a clearer error
+    recorded_sha = entry.get("safetensors_sha256")
+    if not recorded_sha:
+        if required:
+            raise RuntimeError(
+                f"Adapter '{entry.get('slug')}' has no registry safetensors_sha256; "
+                "a production default requires verifiable local weights"
+            )
+        warnings.warn(
+            f"Adapter '{entry.get('slug')}' local weights are NOT digest-verified "
+            "(registry records no safetensors_sha256)",
+            UserWarning,
+            stacklevel=3,
+        )
+        return
+    expected_bytes = entry.get("safetensors_bytes")
+    if isinstance(expected_bytes, int) and weights.stat().st_size != expected_bytes:
+        raise RuntimeError(
+            f"Local weights for '{entry.get('slug')}' have size {weights.stat().st_size}, "
+            f"registry records {expected_bytes}; refusing to load"
+        )
+    actual_sha = _sha256_file(weights)
+    if actual_sha != recorded_sha:
+        raise RuntimeError(
+            f"Local weights for '{entry.get('slug')}' do not match the registry SHA-256 "
+            f"(expected {recorded_sha}, got {actual_sha}); refusing to load"
+        )
+
+
 def default_adapter(root: Path | None = None) -> AdapterSpec:
-    """Return the sole verified production adapter from the registry."""
+    """Return the sole quality-approved production adapter from the registry.
+
+    Training-policy compliance (a verified full epoch) is necessary but
+    NOT sufficient: the default must also carry an explicit quality
+    verdict. If no entry qualifies, this raises instead of silently
+    promoting a policy-compliant but capability-unproven adapter.
+    """
     path = registry_path(root)
     if not path.is_file():
         raise RuntimeError(f"Adapter registry not found: {path}")
     registry = json.loads(path.read_text(encoding="utf-8"))
-    entries = [entry for entry in registry.get("adapters", []) if entry.get("policy_compliant")]
+    entries = [
+        entry
+        for entry in registry.get("adapters", [])
+        if entry.get("policy_compliant") and entry.get("quality_approved") is True
+    ]
     if len(entries) != 1:
-        raise RuntimeError(f"Expected exactly one policy-compliant production adapter, found {len(entries)}")
+        raise RuntimeError(
+            f"Expected exactly one policy-compliant AND quality-approved production adapter, found {len(entries)}"
+        )
     spec = _spec(entries[0], source="hub")
     local_dir = (root or repository_root()) / "lora_adapters" / spec.slug
     if (local_dir / "adapter_model.safetensors").is_file() and (local_dir / "adapter_config.json").is_file():
+        _verify_local_weights(entries[0], local_dir, required=True)
         return AdapterSpec(**{**spec.__dict__, "source": "local"})
     return spec
 
@@ -136,6 +206,8 @@ def resolve_adapter(
                 f"Adapter '{slug}' is not production-compliant and cannot be selected as a pinned Hub release; "
                 "use an explicit local weights checkout for experimental inference"
             )
+    if actual_source == "local":
+        _verify_local_weights(entry, local_dir, required=compliant)
     return _spec(entry, source=actual_source)
 
 
