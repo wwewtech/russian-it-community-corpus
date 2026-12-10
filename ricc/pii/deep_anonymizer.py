@@ -605,9 +605,11 @@ def _scrub_chunk_file(job: tuple[int, str, str]) -> tuple[int, dict[str, int], i
     before = dict(anonymizer.stats)
     cleaned = [r for r in (anonymizer.anonymize_message(m) for m in messages) if r is not None]
     _dump_jsonl_gz((r.model_dump(mode="json") for r in cleaned), Path(result_path))
+    # Include zero-valued keys first seen in this chunk (detector counters
+    # merged with += 0), so merged stats match the sequential key set exactly.
     delta = {
         key: int(value) - int(before.get(key, 0))
         for key, value in anonymizer.stats.items()
-        if int(value) != int(before.get(key, 0))
+        if key not in before or int(value) != int(before.get(key, 0))
     }
     return index, delta, len(cleaned)
