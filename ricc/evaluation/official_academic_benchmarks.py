@@ -843,7 +843,29 @@ def run_official_academic_benchmarks(
         )
 
     rouge = evaluate.load("rouge")
-    rag_kb = LocalRAGPipeline(settings.PARQUET_OUTPUT_DIR / "rag_knowledge_base.parquet")
+    # Split contract: the canonical holdout must not be retrievable during
+    # evaluation. When a split manifest exists its size must match the
+    # requested tail; a mismatch means the artifacts were built under a
+    # different split than the one being evaluated.
+    holdout_ids: set[int] = set()
+    split_manifest_path = settings.REPORTS_DIR / "split_manifest.json"
+    if split_manifest_path.exists():
+        split_manifest = json.loads(split_manifest_path.read_text(encoding="utf-8"))
+        holdout_ids = {int(t) for t in split_manifest.get("holdout_thread_ids", [])}
+        if holdout_tail > 0 and len(holdout_ids) != holdout_tail and split_manifest.get("status") == "applied":
+            raise ValueError(
+                f"Split manifest holdout size ({len(holdout_ids)}) does not match "
+                f"requested holdout_tail={holdout_tail}; refusing to evaluate on a mismatched split."
+            )
+    else:
+        logger.warning(
+            "No split manifest at %s; RAG evaluation uses the full knowledge base (legacy artifacts).",
+            split_manifest_path,
+        )
+    rag_kb = LocalRAGPipeline(
+        settings.PARQUET_OUTPUT_DIR / "rag_knowledge_base.parquet",
+        exclude_thread_ids=holdout_ids or None,
+    )
     tokenizer, base_model, lora_model, adapter_provenance = load_evaluation_models(
         model_name, adapter_id, root=settings.BASE_DIR
     )

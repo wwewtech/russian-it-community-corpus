@@ -18,14 +18,26 @@ class ThreadDAGBuilder:
     def __init__(self, max_reply_gap_hours: int = 48, burst_window_minutes: int = 5):
         self.max_reply_gap_hours = max_reply_gap_hours
         self.burst_window_minutes = burst_window_minutes
+        # Diagnostics for the most recent build_threads() call.
+        self.cycle_edges_removed = 0
+        self.orphan_reply_count = 0
 
     def build_threads(
-        self, messages: list[CleanedMessage]
+        self,
+        messages: list[CleanedMessage],
+        parent_aliases: dict[tuple[int, int], tuple[int, int]] | None = None,
     ) -> tuple[list[CleanedMessage], dict[int, list[CleanedMessage]]]:
         """
         Group messages into threads based on reply_to_id and temporal proximity.
         Assigns thread_id to each message in place and returns both updated messages and threads dictionary.
+
+        ``parent_aliases`` maps a deduplicated-away ``(chat_id, msg_id)``
+        to its kept same-chat representative, so a reply whose parent was
+        removed by dedup re-links to the representative instead of being
+        silently orphaned into a temporal-burst fallback.
         """
+        self.cycle_edges_removed = 0
+        self.orphan_reply_count = 0
         if not messages:
             return [], {}
 
@@ -39,18 +51,52 @@ class ThreadDAGBuilder:
         # Sort messages by timestamp
         sorted_msgs = sorted(messages, key=lambda m: (m.chat_id, m.unixtime, m.msg_id))
 
+        def resolve_parent(key: tuple[int, int]) -> tuple[int, int] | None:
+            """Follow same-chat dedup aliases until a kept message is found."""
+            seen: set[tuple[int, int]] = set()
+            current = key
+            while current not in msg_map and parent_aliases and current in parent_aliases and current not in seen:
+                seen.add(current)
+                current = parent_aliases[current]
+            return current if current in msg_map else None
+
         # First pass: Link explicit reply_to_id
         for msg in sorted_msgs:
             cur_key = (msg.chat_id, msg.msg_id)
             if msg.reply_to_id:
-                parent_key = (msg.chat_id, msg.reply_to_id)
-                if parent_key in msg_map:
-                    parent_msg = msg_map[parent_key]
-                    # Check time gap
-                    time_diff = msg.unixtime - parent_msg.unixtime
-                    if 0 <= time_diff <= self.max_reply_gap_hours * 3600:
-                        children_map[parent_key].append(cur_key)
-                        parent_map[cur_key] = parent_key
+                parent_key = resolve_parent((msg.chat_id, msg.reply_to_id))
+                if parent_key is None:
+                    # Explicit parent is gone for good (cross-chat duplicate
+                    # or pruned source): counted, not silently temporalised.
+                    self.orphan_reply_count += 1
+                    continue
+                parent_msg = msg_map[parent_key]
+                # Check time gap
+                time_diff = msg.unixtime - parent_msg.unixtime
+                if 0 <= time_diff <= self.max_reply_gap_hours * 3600:
+                    children_map[parent_key].append(cur_key)
+                    parent_map[cur_key] = parent_key
+
+        # Break reply cycles deterministically: a cycle has no root, so its
+        # members would otherwise degrade into the temporal fallback with
+        # the loop invisible in every metric. Removing the smallest node's
+        # parent edge turns it into the component root.
+        for start in list(parent_map):
+            path: list[tuple[int, int]] = []
+            position: dict[tuple[int, int], int] = {}
+            node: tuple[int, int] | None = start
+            while node is not None and node in parent_map and node not in position:
+                position[node] = len(path)
+                path.append(node)
+                node = parent_map[node]
+            if node is not None and node in position:
+                cycle = path[position[node] :]
+                victim = min(cycle)
+                victim_parent = parent_map.pop(victim)
+                siblings = children_map.get(victim_parent, [])
+                if victim in siblings:
+                    siblings.remove(victim)
+                self.cycle_edges_removed += 1
 
         # Second pass: Cluster reply chains into connected thread components
         visited: set[tuple[int, int]] = set()
@@ -134,4 +180,12 @@ class ThreadDAGBuilder:
                 burst_id += 1
 
         logger.info(f"Reconstructed {len(threads)} conversation threads from {len(messages)} messages.")
+        if self.cycle_edges_removed:
+            logger.warning("Removed %d cyclic reply edge(s) to restore thread roots.", self.cycle_edges_removed)
+        if self.orphan_reply_count:
+            logger.warning(
+                "%d repl(ies) had an explicit parent absent from the kept messages "
+                "(orphaned by dedup/pruning); they fell back to temporal grouping.",
+                self.orphan_reply_count,
+            )
         return messages, threads

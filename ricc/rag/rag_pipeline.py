@@ -55,12 +55,17 @@ class LocalRAGPipeline:
         *,
         use_tfidf: bool = True,
         prefilter_cap: int = _PREFILTER_CAP,
+        exclude_thread_ids: set[int] | None = None,
     ) -> None:
         self.parquet_kb_path = Path(parquet_kb_path)
         self.df_kb: pd.DataFrame = pd.DataFrame()
         self.use_tfidf = use_tfidf
         self.prefilter_cap = prefilter_cap
         self.retriever: str = "lexical"
+        # Held-out threads are dropped at load time (evaluation honesty:
+        # retrieval must never surface the canonical holdout). Production
+        # exports already exclude them; this guards stale artifacts.
+        self.exclude_thread_ids = set(exclude_thread_ids or set())
         self._load_knowledge_base()
 
     def _load_knowledge_base(self) -> None:
@@ -69,6 +74,14 @@ class LocalRAGPipeline:
             return
         logger.info("Loading RAG knowledge base from %s...", self.parquet_kb_path)
         self.df_kb = pd.read_parquet(self.parquet_kb_path)
+        if self.exclude_thread_ids and "thread_id" in self.df_kb.columns:
+            before = len(self.df_kb)
+            self.df_kb = self.df_kb.loc[~self.df_kb["thread_id"].isin(self.exclude_thread_ids)].reset_index(drop=True)
+            logger.info(
+                "Excluded %d RAG chunks from %d held-out threads.",
+                before - len(self.df_kb),
+                len(self.exclude_thread_ids),
+            )
         logger.info("Loaded %s RAG knowledge chunks.", f"{len(self.df_kb):,}")
 
     @property

@@ -333,5 +333,47 @@ class TestThreadDAGBuilder(unittest.TestCase):
             self.assertIsNotNone(m.thread_id)
 
 
+class TestParentAliasesAndCycles(unittest.TestCase):
+    def setUp(self):
+        self.builder = ThreadDAGBuilder(max_reply_gap_hours=48, burst_window_minutes=5)
+        self.base_time = 1767225600
+
+    def test_reply_relinks_through_dedup_alias(self) -> None:
+        # msg 21 was removed by dedup (kept twin: msg 20, same chat);
+        # msg 22 replies to 21 and must join the chain, not orphan.
+        msgs = [
+            _make_msg(msg_id=20, unixtime=self.base_time),
+            _make_msg(msg_id=22, unixtime=self.base_time + 120, reply_to_id=21),
+        ]
+        _, threads = self.builder.build_threads(msgs, parent_aliases={(1, 21): (1, 20)})
+
+        self.assertEqual(len(threads), 1)
+        only = next(iter(threads.values()))
+        self.assertEqual({m.msg_id for m in only}, {20, 22})
+        self.assertEqual(self.builder.orphan_reply_count, 0)
+
+    def test_missing_parent_without_alias_is_counted_as_orphan(self) -> None:
+        msgs = [
+            _make_msg(msg_id=30, unixtime=self.base_time),
+            _make_msg(msg_id=31, unixtime=self.base_time + 3600, reply_to_id=29),
+        ]
+        self.builder.build_threads(msgs, parent_aliases={(1, 29): (2, 99)})
+        self.assertEqual(self.builder.orphan_reply_count, 1)
+
+    def test_reply_cycle_edge_removed_deterministically(self) -> None:
+        # Equal timestamps: a backward-time edge is rejected by the gap
+        # check before cycle detection, so a loop can only form among
+        # same-second messages.
+        msgs = [
+            _make_msg(msg_id=40, unixtime=self.base_time, reply_to_id=41),
+            _make_msg(msg_id=41, unixtime=self.base_time, reply_to_id=40),
+        ]
+        _, threads = self.builder.build_threads(msgs)
+
+        self.assertGreaterEqual(self.builder.cycle_edges_removed, 1)
+        all_ids = {m.msg_id for thread in threads.values() for m in thread}
+        self.assertEqual(all_ids, {40, 41})
+
+
 if __name__ == "__main__":
     unittest.main()

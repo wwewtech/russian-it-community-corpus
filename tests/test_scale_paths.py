@@ -172,11 +172,17 @@ class TestExtractorBranches(unittest.TestCase):
             _msg(3, "ответ подробный про idempotent producer", author_anon="user_02", author_id_anon="h2"),
             _msg(4, "еще вопрос вдогонку про retention", author_anon="user_01", author_id_anon="hash_1"),
         ]
-        dialogues = ConversationExtractor().extract_sft_dialogues({1: msgs})
+        # Quality gate disabled: this test isolates merge/pop semantics.
+        # (Scoring now covers the final turns only, so the dropped trailing
+        # question can no longer inflate the dialogue's quality score.)
+        dialogues = ConversationExtractor(min_quality_score=0.0).extract_sft_dialogues({1: msgs})
         self.assertEqual(len(dialogues), 1)
         self.assertEqual(dialogues[0].messages[-1].role, "assistant")
+        # Same-author consecutive messages merged into ONE user turn.
+        self.assertEqual(len(dialogues[0].messages), 2)
+        self.assertIn("дополнение к вопросу", dialogues[0].messages[0].content)
 
-    def test_three_authors_flip_and_mega_thread_cap(self) -> None:
+    def test_multiparty_chain_quarantined_and_mega_thread_cap(self) -> None:
         from ricc.graph.conversation_extractor import ConversationExtractor
 
         msgs = [
@@ -184,8 +190,11 @@ class TestExtractorBranches(unittest.TestCase):
             _msg(2, "ответ от второго участника развернуто", author_anon="user_02", author_id_anon="h2"),
             _msg(3, "комментарий третьего участника по делу", author_anon="user_03", author_id_anon="h3"),
         ]
-        dialogues = ConversationExtractor().extract_sft_dialogues({1: msgs})
-        self.assertEqual(len(dialogues), 1)
+        extractor = ConversationExtractor()
+        # A three-author chain used to be force-fit into user/assistant by
+        # flipping roles; it is now quarantined instead of mislabelled.
+        self.assertEqual(extractor.extract_sft_dialogues({1: msgs}), [])
+        self.assertEqual(extractor.quarantined_multiparty_chains, 1)
         big = []
         for i in range(40):
             author = "user_01" if i % 2 == 0 else "user_02"

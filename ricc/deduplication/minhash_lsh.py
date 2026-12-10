@@ -96,6 +96,11 @@ class MinHashLSH:
         self.b = 32
         self.r = num_perm // self.b
 
+        # (chat_id, removed msg_id) -> (chat_id, kept msg_id) for same-chat
+        # near-duplicates, so the thread builder can re-link replies whose
+        # parent was deduplicated away instead of orphaning them.
+        self.removed_aliases: dict[tuple[int, int], tuple[int, int]] = {}
+
         # LSH buckets: band_idx -> bucket_hash -> list of item_ids.
         # Item ids are opaque hashables: deduplicate_messages() uses
         # (chat_id, msg_id) tuples because msg_id is unique only within
@@ -112,11 +117,21 @@ class MinHashLSH:
         self._signature_count = 0
 
     def _get_shingles(self, text: str) -> set[str]:
-        """Extract word shingles of length k."""
-        words = re.findall(r"\w+", text.lower())
+        """Extract word shingles of length k, plus operator tokens.
+
+        With word-only shingles, ``if a == b`` and ``if a != b`` produced
+        identical signatures and one branch was deduplicated away.
+        Operators join the shingle SET as separate unigram elements
+        instead of becoming sequence tokens, so prose near-duplicates keep
+        their similarity while code that differs only by an operator no
+        longer hashes identically.
+        """
+        lowered = text.lower()
+        words = re.findall(r"\w+", lowered)
+        operators = {f"op:{op}" for op in re.findall(r"==|!=|>=|<=|->|=>|&&|\|\||\*\*|//", lowered)}
         if len(words) < self.shingle_size:
-            return {" ".join(words)} if words else set()
-        shingles = set()
+            return ({" ".join(words)} if words else set()) | operators
+        shingles = set(operators)
         for i in range(len(words) - self.shingle_size + 1):
             shingles.add(" ".join(words[i : i + self.shingle_size]))
         return shingles
@@ -277,9 +292,13 @@ class MinHashLSH:
                 yield m
                 continue
 
-            is_dup, _dup_of, _sim = self.insert((m.chat_id, m.msg_id), m.text_clean)
+            is_dup, dup_of, _sim = self.insert((m.chat_id, m.msg_id), m.text_clean)
             if is_dup:
                 counter[0] += 1
+                # Same-chat alias so replies to the removed near-duplicate
+                # can re-link to its kept representative in the graph.
+                if isinstance(dup_of, tuple) and len(dup_of) == 2 and dup_of[0] == m.chat_id:
+                    self.removed_aliases[(m.chat_id, m.msg_id)] = (int(dup_of[0]), int(dup_of[1]))
                 continue
             yield m
 

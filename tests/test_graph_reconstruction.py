@@ -155,7 +155,7 @@ class TestGraphReconstruction(unittest.TestCase):
         good = self._make_msg(41, 500, 9060, "u_a", good_text, reply_to_id=40)
         bad = self._make_msg(42, 500, 9120, "u_b", bad_text, reply_to_id=40)
 
-        pairs = self.extractor.extract_dpo_pairs({7: [root, good, bad]})
+        pairs = self.extractor.extract_dpo_pairs({7: [root, good, bad]}, allow_heuristic=True)
         self.assertEqual(len(pairs), 1)
         pair = pairs[0]
         self.assertEqual(pair["prompt"], root.text_clean)
@@ -168,7 +168,7 @@ class TestGraphReconstruction(unittest.TestCase):
         short_root = self._make_msg(43, 500, 9200, "u_root", "а?")
         r1 = self._make_msg(44, 500, 9260, "u_a", "Первый вариант ответа с достаточной длиной текста.")
         r2 = self._make_msg(45, 500, 9320, "u_b", "Второй вариант ответа с достаточной длиной текста.")
-        self.assertEqual(self.extractor.extract_dpo_pairs({8: [short_root, r1, r2]}), [])
+        self.assertEqual(self.extractor.extract_dpo_pairs({8: [short_root, r1, r2]}, allow_heuristic=True), [])
 
     def test_extract_rag_chunks_metadata(self):
         m1 = self._make_msg(50, 600, 11000, "u_1", "Расскажи, как устроен Raft консенсус в распределённых системах?")

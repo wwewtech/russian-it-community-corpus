@@ -27,10 +27,16 @@ from ricc.exporter.dpo_exporter import DPOExporter
 from ricc.exporter.jsonl_exporter import JSONLExporter
 from ricc.exporter.parquet_exporter import ParquetExporter
 from ricc.exporter.rag_exporter import RAGExporter
-from ricc.graph.conversation_extractor import ConversationExtractor
+from ricc.graph.conversation_extractor import (
+    ConversationExtractor,
+    exclude_holdout_threads,
+    plan_holdout_thread_ids,
+    write_split_manifest,
+)
 from ricc.graph.thread_builder import ThreadDAGBuilder
 from ricc.ingestion.loader import merge_multiple_exports
 from ricc.ingestion.schema import CleanedMessage, NormalizedMessage, RAGChunk, SFTDialogue
+from ricc.lora.policy_gate import CANONICAL_HOLDOUT_TAIL
 from ricc.observability import (
     bind_run_context,
     pipeline_logger,
@@ -82,7 +88,17 @@ class MasterDataPipeline:
     Complete end-to-end data curation pipeline.
     """
 
-    def __init__(self, raw_export_dirs: list[Path] | None = None, *, require_ner: bool = True):
+    def __init__(
+        self,
+        raw_export_dirs: list[Path] | None = None,
+        *,
+        require_ner: bool = True,
+        holdout_tail: int = CANONICAL_HOLDOUT_TAIL,
+    ):
+        # Canonical held-out tail reserved before any derived export: its
+        # threads are excluded from RAG/DPO so the holdout cannot leak
+        # through a side artifact (see split manifest).
+        self.holdout_tail = holdout_tail
         self.raw_export_dirs = raw_export_dirs or settings.RAW_EXPORT_DIRS
         # ``require_ner`` is fail-closed by default: an unusable NER engine
         # aborts the pipeline instead of exporting regex-only text. It is
@@ -107,6 +123,9 @@ class MasterDataPipeline:
         self.sft_dialogues: list[SFTDialogue] = []
         self.rag_chunks: list[RAGChunk] = []
         self.dpo_pairs: list[dict[str, Any]] = []
+        # Same-chat dedup aliases populated by the deduplication stage and
+        # consumed by the graph stage for reply re-linking.
+        self._parent_aliases: dict[tuple[int, int], tuple[int, int]] = {}
         self.analytics_report: FullAnalysisReport = {}
         self.validation_report: dict[str, Any] = {}
 
@@ -187,6 +206,12 @@ class MasterDataPipeline:
             # signature block are kept, not a second copy of the corpus.
             unique_exact, exact_dupes = self.exact_dedup.deduplicate(self.cleaned_messages)
             self.cleaned_messages, lsh_dupes = self.minhash_lsh.deduplicate_messages(unique_exact)
+            # Same-chat aliases of removed duplicates, for reply re-linking
+            # in the graph stage (transitive resolution happens there).
+            self._parent_aliases = {
+                **self.exact_dedup.removed_aliases,
+                **self.minhash_lsh.removed_aliases,
+            }
             total_removed = exact_dupes + lsh_dupes
             record_stage_messages("deduplication", total_removed)
             pipeline_logger.stage_end("deduplication", success=True, removed=total_removed)
@@ -201,10 +226,34 @@ class MasterDataPipeline:
         # Stage 5: Conversation Graph DAG & SFT/RAG Extraction
         with _stage_guard("graph_extraction"), time_stage("graph_extraction"):
             pipeline_logger.stage_start("graph_extraction")
-            self.cleaned_messages, self.threads = self.dag_builder.build_threads(self.cleaned_messages)
+            self.cleaned_messages, self.threads = self.dag_builder.build_threads(
+                self.cleaned_messages, parent_aliases=self._parent_aliases or None
+            )
             self.sft_dialogues = self.conv_extractor.extract_sft_dialogues(self.threads)
-            self.rag_chunks = self.conv_extractor.extract_rag_chunks(self.threads)
-            self.dpo_pairs = self.conv_extractor.extract_dpo_pairs(self.threads)
+            # Split contract BEFORE derived exports: the canonical holdout
+            # tail is reserved here and excluded from RAG/DPO, so it cannot
+            # leak into evaluation through a side artifact.
+            holdout_ids = plan_holdout_thread_ids(self.sft_dialogues, self.holdout_tail)
+            train_threads = exclude_holdout_threads(self.threads, holdout_ids)
+            holdout_threads = {tid: msgs for tid, msgs in self.threads.items() if tid in holdout_ids}
+            self.rag_chunks = self.conv_extractor.extract_rag_chunks(train_threads)
+            # Production DPO preference export stays disabled (no explicit
+            # preference source); the heuristic counter is audit-only.
+            self.dpo_pairs = self.conv_extractor.extract_dpo_pairs(train_threads)
+            rag_excluded = len(self.conv_extractor.extract_rag_chunks(holdout_threads)) if holdout_threads else 0
+            dpo_heuristic_excluded = (
+                len(self.conv_extractor.extract_dpo_pairs(holdout_threads, allow_heuristic=True))
+                if holdout_threads
+                else 0
+            )
+            write_split_manifest(
+                settings.REPORTS_DIR / "split_manifest.json",
+                sft_dialogues=self.sft_dialogues,
+                holdout_thread_ids=holdout_ids,
+                holdout_tail=self.holdout_tail,
+                rag_excluded_count=rag_excluded,
+                dpo_heuristic_excluded_count=dpo_heuristic_excluded,
+            )
             # Empty extraction is warned loudly but not fatal here: the
             # validation stage marks the run as failed (exit code 1 at the
             # entry points), and analytics may legitimately run on a subset.
@@ -213,7 +262,9 @@ class MasterDataPipeline:
             if not self.rag_chunks:
                 pipeline_logger.warning("graph_extraction produced 0 RAG chunks; validation will fail")
             if not self.dpo_pairs:
-                pipeline_logger.warning("graph_extraction produced 0 DPO pairs; validation will fail")
+                # Expected: production preference export is disabled until an
+                # explicit preference source exists (see split manifest).
+                pipeline_logger.warning("graph_extraction produced 0 DPO pairs (preference export disabled by design)")
             pipeline_logger.stage_end(
                 "graph_extraction",
                 success=True,

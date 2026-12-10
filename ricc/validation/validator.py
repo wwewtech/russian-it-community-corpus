@@ -176,13 +176,28 @@ class DatasetValidator:
 
                 size_mb = round(fpath.stat().st_size / (1024 * 1024), 2)
                 is_valid = corrupt_lines == 0 and shape_errors == 0 and valid_lines > 0
+                status = "VALID" if is_valid else "INVALID"
+                if (
+                    fname == "dpo_preference_pairs.jsonl"
+                    and not is_valid
+                    and valid_lines == 0
+                    and corrupt_lines == 0
+                    and shape_errors == 0
+                    and fpath.stat().st_size == 0
+                ):
+                    # Production preference export is disabled by design (no
+                    # explicit preference source in the corpus), so an EMPTY
+                    # DPO file is the expected state, not a truncated export.
+                    # A partially written file still fails above.
+                    is_valid = True
+                    status = "EMPTY_DISABLED"
                 details[fname] = {
                     "exists": True,
                     "valid_lines": valid_lines,
                     "corrupt_lines": corrupt_lines,
                     "shape_errors": shape_errors,
                     "size_mb": size_mb,
-                    "status": "VALID" if is_valid else "INVALID",
+                    "status": status,
                 }
                 if not is_valid:
                     all_ok = False

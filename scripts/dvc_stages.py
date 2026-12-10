@@ -103,8 +103,11 @@ def stage_exact_dedup() -> None:
     from ricc.deduplication.exact_dedup import ExactDeduplicator
 
     cleaned = _load(INTERMEDIATE / "cleaned_messages.pkl.gz")
-    unique, removed = ExactDeduplicator().deduplicate(cleaned)
-    _save(unique, INTERMEDIATE / "dedup_exact.pkl.gz")
+    deduplicator = ExactDeduplicator()
+    unique, removed = deduplicator.deduplicate(cleaned)
+    # Aliases travel with the messages so the graph stage can re-link
+    # replies whose parent was deduplicated away.
+    _save((unique, deduplicator.removed_aliases), INTERMEDIATE / "dedup_exact.pkl.gz")
     print(f"Exact dedup: removed {removed} duplicates, {len(unique)} remaining")
 
 
@@ -117,14 +120,15 @@ def stage_minhash_dedup() -> None:
     from ricc.deduplication.minhash_lsh import MinHashLSH
     from ricc.settings import settings
 
-    messages = _load(INTERMEDIATE / "dedup_exact.pkl.gz")
+    messages, exact_aliases = _load(INTERMEDIATE / "dedup_exact.pkl.gz")
     lsh = MinHashLSH(
         num_perm=settings.MINHASH_NUM_PERM,
         threshold=settings.MINHASH_THRESHOLD,
         shingle_size=settings.MINHASH_SHINGLE_SIZE,
     )
     unique, removed = lsh.deduplicate_messages(messages)
-    _save(unique, INTERMEDIATE / "dedup_minhash.pkl.gz")
+    merged_aliases = {**exact_aliases, **lsh.removed_aliases}
+    _save((unique, merged_aliases), INTERMEDIATE / "dedup_minhash.pkl.gz")
     print(f"MinHash LSH dedup: removed {removed} near-duplicates, {len(unique)} remaining")
 
 
@@ -136,9 +140,9 @@ def stage_minhash_dedup() -> None:
 def stage_taxonomy() -> None:
     from ricc.taxonomy.tagger import TechnicalTagger
 
-    messages = _load(INTERMEDIATE / "dedup_minhash.pkl.gz")
+    messages, parent_aliases = _load(INTERMEDIATE / "dedup_minhash.pkl.gz")
     tagged = TechnicalTagger().tag_batch(messages)
-    _save(tagged, INTERMEDIATE / "tagged_messages.pkl.gz")
+    _save((tagged, parent_aliases), INTERMEDIATE / "tagged_messages.pkl.gz")
     print(f"Tagged {len(tagged)} messages")
 
 
@@ -150,9 +154,9 @@ def stage_taxonomy() -> None:
 def stage_graph() -> None:
     from ricc.graph.thread_builder import ThreadDAGBuilder
 
-    messages = _load(INTERMEDIATE / "tagged_messages.pkl.gz")
+    messages, parent_aliases = _load(INTERMEDIATE / "tagged_messages.pkl.gz")
     builder = ThreadDAGBuilder()
-    with_threads, threads = builder.build_threads(messages)
+    with_threads, threads = builder.build_threads(messages, parent_aliases=parent_aliases or None)
     _save((with_threads, threads), INTERMEDIATE / "threaded_messages.pkl.gz")
     print(f"Built {len(threads)} threads from {len(with_threads)} messages")
 
@@ -163,13 +167,36 @@ def stage_graph() -> None:
 
 
 def stage_extract() -> None:
-    from ricc.graph.conversation_extractor import ConversationExtractor
+    from ricc.graph.conversation_extractor import (
+        ConversationExtractor,
+        exclude_holdout_threads,
+        plan_holdout_thread_ids,
+        write_split_manifest,
+    )
+    from ricc.lora.policy_gate import CANONICAL_HOLDOUT_TAIL
 
     messages, threads = _load(INTERMEDIATE / "threaded_messages.pkl.gz")
     extractor = ConversationExtractor()
     sft = extractor.extract_sft_dialogues(threads)
-    rag = extractor.extract_rag_chunks(threads)
-    dpo = extractor.extract_dpo_pairs(threads)
+    # Split contract BEFORE derived exports: reserve the canonical holdout
+    # tail and exclude its threads from RAG/DPO (see split manifest).
+    holdout_ids = plan_holdout_thread_ids(sft, CANONICAL_HOLDOUT_TAIL)
+    train_threads = exclude_holdout_threads(threads, holdout_ids)
+    holdout_threads = {tid: msgs for tid, msgs in threads.items() if tid in holdout_ids}
+    rag = extractor.extract_rag_chunks(train_threads)
+    dpo = extractor.extract_dpo_pairs(train_threads)
+    rag_excluded = len(extractor.extract_rag_chunks(holdout_threads)) if holdout_threads else 0
+    dpo_heuristic_excluded = (
+        len(extractor.extract_dpo_pairs(holdout_threads, allow_heuristic=True)) if holdout_threads else 0
+    )
+    write_split_manifest(
+        REPORTS / "split_manifest.json",
+        sft_dialogues=sft,
+        holdout_thread_ids=holdout_ids,
+        holdout_tail=CANONICAL_HOLDOUT_TAIL,
+        rag_excluded_count=rag_excluded,
+        dpo_heuristic_excluded_count=dpo_heuristic_excluded,
+    )
     _save((sft, rag, dpo), INTERMEDIATE / "extracted.pkl.gz")
     print(f"Extracted {len(sft)} SFT dialogues, {len(rag)} RAG chunks, {len(dpo)} DPO pairs")
 

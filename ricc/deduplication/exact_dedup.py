@@ -12,12 +12,30 @@ from ricc.ingestion.schema import CleanedMessage
 logger = logging.getLogger(__name__)
 
 
+# Fenced or inline code spans keep their punctuation: ``==`` and ``!=``
+# are different branches, not duplicates. Stripping every operator made
+# semantically opposite code snippets hash-identical.
+_CODE_SPAN_RE = re.compile(r"```.*?```|`[^`\n]*`", re.DOTALL)
+
+
 def normalize_text_for_hash(text: str) -> str:
-    """Normalize text by lowercasing, stripping punctuation and collapsing whitespace."""
+    """Normalize text by lowercasing, stripping punctuation and collapsing whitespace.
+
+    Code spans (fenced or inline) are normalized by whitespace only, so
+    operators inside code survive and ``a == b`` does not collapse with
+    ``a != b``; prose punctuation is still stripped as before.
+    """
     text = text.lower()
-    text = re.sub(r"[^\w\s]", "", text)
-    text = re.sub(r"\s+", " ", text).strip()
-    return text
+    parts: list[str] = []
+    last = 0
+    for match in _CODE_SPAN_RE.finditer(text):
+        parts.append(re.sub(r"[^\w\s]", "", text[last : match.start()]))
+        parts.append(" ")
+        parts.append(re.sub(r"\s+", " ", match.group(0)))
+        parts.append(" ")
+        last = match.end()
+    parts.append(re.sub(r"[^\w\s]", "", text[last:]))
+    return re.sub(r"\s+", " ", "".join(parts)).strip()
 
 
 class ExactDeduplicator:
@@ -32,7 +50,14 @@ class ExactDeduplicator:
 
     def __init__(self, min_len_to_dedup: int = 15):
         self.min_len_to_dedup = min_len_to_dedup
-        self.seen_hashes: set[bytes] = set()
+        # digest -> (chat_id, msg_id) of the KEPT first occurrence. The
+        # kept key is what a removed duplicate's replies must re-link to:
+        # without an alias, deleting a parent silently orphaned its reply
+        # chain (the graph builder then fell back to temporal bursts).
+        self.seen_hashes: dict[bytes, tuple[int, int]] = {}
+        # (chat_id, removed msg_id) -> (chat_id, kept msg_id), same chat
+        # only: a reply in chat B must never be re-pointed at chat A's copy.
+        self.removed_aliases: dict[tuple[int, int], tuple[int, int]] = {}
 
     def deduplicate(self, messages: list[CleanedMessage]) -> tuple[list[CleanedMessage], int]:
         """
@@ -67,10 +92,13 @@ class ExactDeduplicator:
             # duplicate detection only (not passwords/signatures), so
             # usedforsecurity=False documents that intent for scanners.
             digest = hashlib.md5(norm_text.encode("utf-8"), usedforsecurity=False).digest()
-            if digest in self.seen_hashes:
+            kept_key = self.seen_hashes.get(digest)
+            if kept_key is not None:
                 counter[0] += 1
+                if kept_key[0] == msg.chat_id:
+                    self.removed_aliases[(msg.chat_id, msg.msg_id)] = kept_key
                 continue
-            self.seen_hashes.add(digest)
+            self.seen_hashes[digest] = (msg.chat_id, msg.msg_id)
             yield msg
 
         logger.info(f"Exact deduplication: filtered {counter[0]} duplicate messages.")

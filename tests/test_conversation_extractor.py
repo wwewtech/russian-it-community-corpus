@@ -7,7 +7,10 @@ import pytest
 from ricc.graph.conversation_extractor import (
     AI_CONTAMINATION_PATTERNS,
     ConversationExtractor,
+    exclude_holdout_threads,
     is_llm_contaminated,
+    plan_holdout_thread_ids,
+    write_split_manifest,
 )
 from ricc.ingestion.schema import CleanedMessage, RAGChunk, SFTDialogue
 from ricc.settings import settings
@@ -141,7 +144,12 @@ class TestExtractSFTDialogues:
         assert dialogues[0].messages[0].content.startswith("Технический вопрос номер 0")
         assert dialogues[0].messages[-1].content == HIGH_QUALITY_REPLY
 
-    def test_roles_strictly_alternate_with_multiple_authors(self) -> None:
+    def test_branched_thread_keeps_author_roles_without_flipping(self) -> None:
+        # The root has two branches: a direct reply from B, and a C->B
+        # sub-thread. Flattening both into one dialogue used to relabel C's
+        # reply as a "user" turn via role flipping. Now each root-to-leaf
+        # chain stands alone: [A,B] is a valid two-party dialogue, [A,C,B]
+        # is multiparty and quarantined.
         threads = {
             1: [
                 make_message(1, "Как настроить PostgreSQL?", author_id="user_a"),
@@ -156,14 +164,15 @@ class TestExtractSFTDialogues:
             ]
         }
 
-        dialogue = self.extractor.extract_sft_dialogues(threads)[0]
+        dialogues = self.extractor.extract_sft_dialogues(threads)
 
-        assert [turn.role for turn in dialogue.messages] == [
-            "user",
-            "assistant",
-            "user",
-            "assistant",
-        ]
+        assert len(dialogues) == 1
+        dialogue = dialogues[0]
+        assert [turn.role for turn in dialogue.messages] == ["user", "assistant"]
+        assert [turn.author for turn in dialogue.messages] == ["Anonymous_user_a", "Anonymous_user_b"]
+        assert all("Kubernetes deployment" not in turn.content for turn in dialogue.messages)
+        assert self.extractor.quarantined_multiparty_chains == 1
+        assert self.extractor.branched_threads == 1
 
     def test_two_turn_low_quality_dialogue_is_rejected(self) -> None:
         threads = {
@@ -227,7 +236,7 @@ class TestExtractDPOPairs:
         chosen = make_message(2, HIGH_QUALITY_REPLY, author_id="expert", reply_to_id=1)
         rejected = make_message(3, "Вроде достаточно.", author_id="newcomer", reply_to_id=1)
 
-        pairs = self.extractor.extract_dpo_pairs({7: [root, chosen, rejected]})
+        pairs = self.extractor.extract_dpo_pairs({7: [root, chosen, rejected]}, allow_heuristic=True)
 
         assert len(pairs) == 1
         pair = pairs[0]
@@ -238,6 +247,20 @@ class TestExtractDPOPairs:
         assert pair["domain"] == "backend_databases"
         assert pair["chosen_quality"] >= 3.0
         assert pair["chosen_quality"] - pair["rejected_quality"] >= 1.5
+        # Heuristic pairs are research artifacts, never preference truth.
+        assert pair["preference_source"] == "heuristic_quality_score"
+        assert pair["preference_is_ground_truth"] is False
+
+    def test_dpo_export_disabled_by_default(self) -> None:
+        root = make_message(
+            1,
+            "Как правильно настроить репликацию PostgreSQL в Kubernetes?",
+            author_id="questioner",
+        )
+        chosen = make_message(2, HIGH_QUALITY_REPLY, author_id="expert", reply_to_id=1)
+        rejected = make_message(3, "Вроде достаточно.", author_id="newcomer", reply_to_id=1)
+
+        assert self.extractor.extract_dpo_pairs({7: [root, chosen, rejected]}) == []
 
     def test_rejects_quality_margin_below_one_and_half(self) -> None:
         words_30 = " ".join(["слово"] * 30) + "."
@@ -250,14 +273,14 @@ class TestExtractDPOPairs:
         chosen = make_message(2, words_40, author_id="expert", reply_to_id=1)
         rejected = make_message(3, words_30, author_id="newcomer", reply_to_id=1)
 
-        assert self.extractor.extract_dpo_pairs({1: [root, chosen, rejected]}) == []
+        assert self.extractor.extract_dpo_pairs({1: [root, chosen, rejected]}, allow_heuristic=True) == []
 
     def test_rejects_best_reply_below_quality_floor(self) -> None:
         root = make_message(1, "Как настроить PostgreSQL в Kubernetes?", author_id="questioner")
         chosen = make_message(2, "Нет настроек.", author_id="expert", reply_to_id=1)
         rejected = make_message(3, "Не уверен.", author_id="newcomer", reply_to_id=1)
 
-        assert self.extractor.extract_dpo_pairs({1: [root, chosen, rejected]}) == []
+        assert self.extractor.extract_dpo_pairs({1: [root, chosen, rejected]}, allow_heuristic=True) == []
 
     def test_rejects_contaminated_top_scoring_reply(self) -> None:
         root = make_message(1, "Как настроить PostgreSQL в Kubernetes?", author_id="questioner")
@@ -278,7 +301,7 @@ class TestExtractDPOPairs:
             return quality_by_text[msg.text_clean]
 
         with patch.object(self.extractor, "compute_message_quality", side_effect=quality):
-            pairs = self.extractor.extract_dpo_pairs({1: [root, contaminated, rejected]})
+            pairs = self.extractor.extract_dpo_pairs({1: [root, contaminated, rejected]}, allow_heuristic=True)
 
         assert pairs == []
 
@@ -428,3 +451,85 @@ class TestIsLLMContaminated:
     def test_does_not_flag_human_technical_conversations(self, text: str) -> None:
         assert is_llm_contaminated(text) is False
         assert not any(pattern.search(text) for pattern in AI_CONTAMINATION_PATTERNS)
+
+
+class TestRAGPacking:
+    def setup_method(self) -> None:
+        self.extractor = ConversationExtractor()
+
+    def test_chunks_respect_token_budget_at_message_boundaries(self) -> None:
+        msgs = []
+        for i in range(10):
+            text = " ".join(["слово"] * 40) + "."
+            msgs.append(make_message(i + 1, text, author_id=f"user_{i % 2}", reply_to_id=i or None))
+        chunks = self.extractor.extract_rag_chunks({9: msgs}, max_tokens_per_chunk=120)
+
+        assert len(chunks) > 1
+        assert all(chunk.token_count <= 120 for chunk in chunks)
+        assert len({chunk.chunk_id for chunk in chunks}) == len(chunks)  # unique ids
+        assert sum(chunk.message_count for chunk in chunks) == 10  # nothing dropped
+        joined = "\n".join(chunk.content for chunk in chunks)
+        assert joined.count("[Anonymous_") == 10
+
+    def test_single_oversized_message_stays_atomic(self) -> None:
+        big = "```sql\n" + " ".join(["select"] * 200) + "\n```"
+        msgs = [
+            make_message(1, "Вопрос про запрос", author_id="user_a"),
+            make_message(2, big, author_id="user_b", reply_to_id=1),
+            make_message(3, "Спасибо, помогло.", author_id="user_a", reply_to_id=2),
+        ]
+        chunks = self.extractor.extract_rag_chunks({9: msgs}, max_tokens_per_chunk=120)
+
+        oversized = [c for c in chunks if c.token_count > 120]
+        assert len(oversized) == 1
+        assert oversized[0].message_count == 1
+        assert big in oversized[0].content  # fenced block never split
+
+
+class TestSplitContract:
+    def setup_method(self) -> None:
+        self.extractor = ConversationExtractor()
+
+    def _threads(self, count: int = 12) -> dict[int, list]:
+        threads = {}
+        for tid in range(1, count + 1):
+            threads[tid] = [
+                make_message(1, f"Технический вопрос номер {tid} про PostgreSQL?", author_id="user_a"),
+                make_message(2, HIGH_QUALITY_REPLY, author_id="user_b", reply_to_id=1),
+            ]
+        return threads
+
+    def test_holdout_tail_is_excluded_from_rag_and_manifested(self, tmp_path) -> None:
+        import json
+
+        threads = self._threads()
+        sft = self.extractor.extract_sft_dialogues(threads)
+        assert len(sft) == 12
+
+        holdout_ids = plan_holdout_thread_ids(sft, holdout_tail=3)
+        assert holdout_ids == {d.thread_id for d in sft[-3:]}
+
+        train_threads = exclude_holdout_threads(threads, holdout_ids)
+        rag = self.extractor.extract_rag_chunks(train_threads)
+        assert {c.thread_id for c in rag}.isdisjoint(holdout_ids)
+
+        rag_excluded = len(self.extractor.extract_rag_chunks({t: threads[t] for t in holdout_ids}))
+        manifest_path = tmp_path / "split_manifest.json"
+        manifest = write_split_manifest(
+            manifest_path,
+            sft_dialogues=sft,
+            holdout_thread_ids=holdout_ids,
+            holdout_tail=3,
+            rag_excluded_count=rag_excluded,
+            dpo_heuristic_excluded_count=0,
+        )
+        loaded = json.loads(manifest_path.read_text(encoding="utf-8"))
+        assert loaded == manifest
+        assert loaded["status"] == "applied"
+        assert loaded["holdout_thread_count"] == 3
+        assert loaded["holdout_dialogue_count"] == 3
+        assert loaded["rag_chunks_excluded"] == rag_excluded == 3
+
+    def test_too_small_corpus_plans_no_holdout(self) -> None:
+        sft = self.extractor.extract_sft_dialogues(self._threads(count=2))
+        assert plan_holdout_thread_ids(sft, holdout_tail=1000) == set()
