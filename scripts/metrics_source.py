@@ -149,7 +149,11 @@ def get_metrics() -> Metrics:
         entry = details.get(name)
         if entry is None:
             raise ValueError(f"validation report missing jsonl entry: {name}")
-        if entry.get("status") != "VALID":
+        # DPO preference export is disabled by design until an explicit
+        # preference source exists; its expected state is an empty file,
+        # reported as EMPTY_DISABLED by the validator.
+        allowed = ("VALID", "EMPTY_DISABLED") if name == _JSONL_DPO else ("VALID",)
+        if entry.get("status") not in allowed:
             raise ValueError(f"jsonl export {name} is not VALID (status={entry.get('status')!r})")
 
     pinned_artifacts = pinned["artifacts"]
@@ -181,6 +185,20 @@ def get_metrics() -> Metrics:
     )
     if jsonl.dpo_pairs != dpo:
         raise ValueError(f"DPO count mismatch: pipeline stats {dpo} != JSONL valid_lines {jsonl.dpo_pairs}")
+
+    # Parity gate: one generation must serialize the same records to
+    # Parquet and JSONL. Mixed snapshots (a stale JSONL from an older run
+    # next to a fresh Parquet) differ in row counts and must never be
+    # published or quoted. Alpaca is exempt: one dialogue legitimately
+    # expands to many instruction pairs there.
+    if not (sft["rows"] == jsonl.openai_messages == jsonl.sharegpt_dialogues):
+        raise ValueError(
+            "SFT parity mismatch: "
+            f"parquet rows={sft['rows']}, openai valid_lines={jsonl.openai_messages}, "
+            f"sharegpt valid_lines={jsonl.sharegpt_dialogues}"
+        )
+    if rag["rows"] != jsonl.rag_chunks:
+        raise ValueError(f"RAG parity mismatch: parquet rows={rag['rows']} != JSONL valid_lines={jsonl.rag_chunks}")
 
     return Metrics(
         total_messages=msgs["rows"],

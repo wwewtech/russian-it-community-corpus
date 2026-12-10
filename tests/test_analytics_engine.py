@@ -514,5 +514,23 @@ class TestTokenizeClean(unittest.TestCase):
         self.assertIn("fast-api", tokens)
 
 
+class TestTimestampAlignment(unittest.TestCase):
+    def test_invalid_timestamp_does_not_shift_later_dates(self) -> None:
+        bad = _make_msg(1, "a" * 32)
+        bad.timestamp = "not-a-date"
+        good = _make_msg(2, "b" * 41)
+        good.timestamp = "2026-03-04T10:00:00"
+
+        analyzer = DeepChatAnalyzer([bad, good])
+        self.assertIsNone(analyzer.timestamps[0])
+        self.assertIsNotNone(analyzer.timestamps[1])
+
+        dynamics = analyzer.compute_temporal_dynamics()
+        # The March average must come from the VALID message (41 chars),
+        # not from the broken-timestamp message shifted onto its date.
+        self.assertEqual(dynamics["monthly_avg_character_length"]["2026-03"], 41.0)
+        self.assertEqual(dynamics["monthly_volume"]["2026-03"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()

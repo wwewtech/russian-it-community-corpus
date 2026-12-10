@@ -12,6 +12,7 @@ import logging
 from collections.abc import Iterable, Sized
 from pathlib import Path
 
+from ricc.exporter.jsonl_exporter import atomic_jsonl_writer
 from ricc.ingestion.schema import RAGChunk
 
 logger = logging.getLogger(__name__)
@@ -32,7 +33,7 @@ class RAGExporter:
         count = str(len(chunks)) if isinstance(chunks, Sized) else "all"
         logger.info(f"Exporting {count} RAG chunks to JSONL at {out_path}...")
 
-        with open(out_path, "w", encoding="utf-8") as f:
+        with atomic_jsonl_writer(out_path) as f:
             for c in chunks:
                 f.write(json.dumps(c.model_dump(), ensure_ascii=False) + "\n")
 

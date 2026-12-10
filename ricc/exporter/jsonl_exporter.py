@@ -9,12 +9,36 @@ and not only a materialised list.
 
 import json
 import logging
-from collections.abc import Iterable, Sized
+from collections.abc import Iterable, Iterator, Sized
+from contextlib import contextmanager
 from pathlib import Path
+from typing import TextIO
 
 from ricc.ingestion.schema import SFTDialogue
 
 logger = logging.getLogger(__name__)
+
+
+@contextmanager
+def atomic_jsonl_writer(out_path: Path) -> Iterator[TextIO]:
+    """Write JSONL to ``<name>.partial`` and atomically replace the target.
+
+    Opening the final path with ``"w"`` truncated the previous good
+    artifact before a single new line survived: an interrupted export
+    left an empty/partial file that validation could still pass with a
+    silently shortened dataset. The partial file is removed on failure
+    and the previous artifact stays intact until the new one is complete.
+    """
+    tmp_path = out_path.with_name(out_path.name + ".partial")
+    tmp_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with open(tmp_path, "w", encoding="utf-8") as handle:
+            yield handle
+        tmp_path.replace(out_path)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
 
 SYSTEM_PROMPT_DEFAULT = (
     "Ты — опытный русскоязычный IT-консультант, Senior разработчик и архитектор. "
@@ -45,7 +69,7 @@ class JSONLExporter:
         out_path = self.output_dir / file_name
         logger.info(f"Exporting {_count(dialogues)} dialogues to ShareGPT JSONL at {out_path}...")
 
-        with open(out_path, "w", encoding="utf-8") as f:
+        with atomic_jsonl_writer(out_path) as f:
             for d in dialogues:
                 convs = []
                 for m in d.messages:
@@ -79,7 +103,7 @@ class JSONLExporter:
         logger.info(f"Exporting {_count(dialogues)} instruction pairs to Alpaca JSONL at {out_path}...")
 
         pair_count = 0
-        with open(out_path, "w", encoding="utf-8") as f:
+        with atomic_jsonl_writer(out_path) as f:
             for d in dialogues:
                 # Pair consecutive user questions and assistant answers
                 msgs = d.messages
@@ -112,7 +136,7 @@ class JSONLExporter:
         out_path = self.output_dir / file_name
         logger.info(f"Exporting {_count(dialogues)} dialogues to OpenAI ChatML JSONL at {out_path}...")
 
-        with open(out_path, "w", encoding="utf-8") as f:
+        with atomic_jsonl_writer(out_path) as f:
             for d in dialogues:
                 chat_messages = [{"role": "system", "content": system_prompt}]
                 for m in d.messages:

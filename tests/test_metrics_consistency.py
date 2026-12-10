@@ -202,5 +202,77 @@ class TestMetricsConsistency(unittest.TestCase):
         self.assertGreater(self.m.dpo_pairs, 0, "dpo_pairs must be positive")
 
 
+class TestParityGate(unittest.TestCase):
+    """Mixed-generation snapshots must be refused by get_metrics()."""
+
+    def setUp(self) -> None:
+        if not (REPO_ROOT / "reports" / "dataset_manifest.json").exists() or not VALIDATION.exists():
+            raise unittest.SkipTest("dataset manifest/validation report not generated")
+        import tempfile
+
+        self._tmpdir = tempfile.mkdtemp()
+        self.root = REPO_ROOT / "reports"
+        self.dir = Path(self._tmpdir)
+        for name in (
+            "dataset_manifest.json",
+            "pipeline_execution_stats.json",
+            "validation_results.json",
+            "pinned_hub_manifest.json",
+        ):
+            (self.dir / name).write_text((self.root / name).read_text(encoding="utf-8"), encoding="utf-8")
+
+        from unittest.mock import patch
+
+        import metrics_source
+
+        self._patches = [
+            patch.object(metrics_source, "MANIFEST_PATH", self.dir / "dataset_manifest.json"),
+            patch.object(metrics_source, "STATS_PATH", self.dir / "pipeline_execution_stats.json"),
+            patch.object(metrics_source, "VALIDATION_PATH", self.dir / "validation_results.json"),
+            patch.object(metrics_source, "PINNED_PATH", self.dir / "pinned_hub_manifest.json"),
+            patch.object(metrics_source, "ATTESTATION_PATH", self.dir / "no_attestation.json"),
+        ]
+        for p in self._patches:
+            p.start()
+        self.addCleanup(lambda: [p.stop() for p in reversed(self._patches)])
+
+    def _tamper_validation(self, mutate) -> None:
+        path = self.dir / "validation_results.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        mutate(data["jsonl_files"]["details"])
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+    def test_sft_parquet_jsonl_parity_enforced(self) -> None:
+        def shrink_openai(details):
+            details["sft_openai_messages.jsonl"]["valid_lines"] -= 1
+
+        self._tamper_validation(shrink_openai)
+        with self.assertRaisesRegex(ValueError, "SFT parity"):
+            get_metrics()
+
+    def test_rag_parquet_jsonl_parity_enforced(self) -> None:
+        def grow_rag(details):
+            details["rag_chunks_kb.jsonl"]["valid_lines"] += 5
+
+        self._tamper_validation(grow_rag)
+        with self.assertRaisesRegex(ValueError, "RAG parity"):
+            get_metrics()
+
+    def test_disabled_dpo_empty_state_accepted(self) -> None:
+        def disable_dpo(details):
+            entry = details["dpo_preference_pairs.jsonl"]
+            entry["status"] = "EMPTY_DISABLED"
+            entry["valid_lines"] = 0
+
+        self._tamper_validation(disable_dpo)
+        stats_path = self.dir / "pipeline_execution_stats.json"
+        stats = json.loads(stats_path.read_text(encoding="utf-8"))
+        stats["dpo_pairs_count"] = 0
+        stats_path.write_text(json.dumps(stats), encoding="utf-8")
+
+        metrics = get_metrics()
+        self.assertEqual(metrics.dpo_pairs, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

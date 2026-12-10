@@ -141,3 +141,47 @@ class TestJSONLExporterChatML:
         out = exp.export_openai_chatml([_dialogue(9)], system_prompt="Custom")
         parsed = json.loads(out.read_text(encoding="utf-8").strip())
         assert parsed["messages"][0]["content"] == "Custom"
+
+
+class TestAtomicJSONLExport:
+    """An interrupted export must never truncate the previous artifact."""
+
+    def test_failed_export_preserves_previous_file_and_removes_partial(self, tmp_path: Path):
+        exp = JSONLExporter(tmp_path)
+        out = exp.export_openai_chatml([_dialogue(1)])
+        good_content = out.read_text(encoding="utf-8")
+
+        def broken():
+            yield _dialogue(2)
+            raise RuntimeError("simulated crash mid-export")
+
+        try:
+            exp.export_openai_chatml(broken())
+        except RuntimeError:
+            pass
+        else:  # pragma: no cover
+            raise AssertionError("export should have propagated the failure")
+
+        assert out.read_text(encoding="utf-8") == good_content
+        assert not (tmp_path / "sft_openai_messages.jsonl.partial").exists()
+
+    def test_failed_rag_export_preserves_previous_file(self, tmp_path: Path):
+        from ricc.exporter.rag_exporter import RAGExporter
+
+        exp = RAGExporter(tmp_path)
+        out = exp.export_rag_jsonl([_chunk("c1")])
+        good_content = out.read_text(encoding="utf-8")
+
+        def broken():
+            yield _chunk("c2")
+            raise RuntimeError("boom")
+
+        try:
+            exp.export_rag_jsonl(broken())
+        except RuntimeError:
+            pass
+        else:  # pragma: no cover
+            raise AssertionError("export should have propagated the failure")
+
+        assert out.read_text(encoding="utf-8") == good_content
+        assert not (tmp_path / "rag_chunks_kb.jsonl.partial").exists()

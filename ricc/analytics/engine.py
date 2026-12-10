@@ -6,7 +6,6 @@ Computes longitudinal activity, domain distributions, lexical statistics, and in
 import logging
 import math
 import re
-import statistics
 from collections import Counter, defaultdict
 from datetime import datetime
 from typing import Any, TypedDict, cast
@@ -34,7 +33,6 @@ try:
 except ImportError:
     HAS_SKLEARN = False
 
-import contextlib
 
 from ricc.analytics.metrics import (
     analyze_sentiment,
@@ -316,14 +314,22 @@ class DeepChatAnalyzer:
         for m in messages:
             self.author_messages[m.author_anon].append(m)
 
-        # Dates & timestamps
-        self.timestamps: list[datetime] = []
+        # Dates & timestamps. ALIGNED with self.messages: every message
+        # gets a slot (None when its timestamp does not parse). The old
+        # compacted list shifted every later date onto the wrong message
+        # whenever one timestamp was invalid, silently corrupting monthly
+        # and yearly aggregates.
+        self.timestamps: list[datetime | None] = []
         for m in messages:
-            with contextlib.suppress(Exception):
+            try:
                 self.timestamps.append(datetime.fromisoformat(m.timestamp))
+            except (TypeError, ValueError):
+                self.timestamps.append(None)
 
-        self.min_date = min(self.timestamps) if self.timestamps else None
-        self.max_date = max(self.timestamps) if self.timestamps else None
+        valid_timestamps = [dt for dt in self.timestamps if dt is not None]
+        self.min_date = min(valid_timestamps) if valid_timestamps else None
+        self.max_date = max(valid_timestamps) if valid_timestamps else None
+        self.sample_limit_for_nlp = sample_limit_for_nlp
         self.total_days = (self.max_date - self.min_date).days if self.min_date and self.max_date else 1
 
         # Tokenization & lemmatization
@@ -417,31 +423,35 @@ class DeepChatAnalyzer:
     # =========================================================================
     def compute_temporal_dynamics(self) -> TemporalDynamics:
         """Analyze temporal activity patterns by hour, day of week, month, and year."""
-        if not self.timestamps:
+        if not any(dt is not None for dt in self.timestamps):
             return {}
 
         hour_dist = [0] * 24
         weekday_dist = [0] * 7
         monthly_volume: dict[str, int] = defaultdict(int)
-        monthly_char_lengths: dict[str, list[int]] = defaultdict(list)
+        monthly_char_sums: dict[str, int] = defaultdict(int)
         yearly_volume: dict[int, int] = defaultdict(int)
 
         weekday_names = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"]
 
-        for msg, dt in zip(self.messages, self.timestamps, strict=False):
+        for msg, dt in zip(self.messages, self.timestamps, strict=True):
+            if dt is None:
+                continue
             hour_dist[dt.hour] += 1
             weekday_dist[dt.weekday()] += 1
             month_key = dt.strftime("%Y-%m")
             monthly_volume[month_key] += 1
-            monthly_char_lengths[month_key].append(len(msg.text_clean))
+            monthly_char_sums[month_key] += len(msg.text_clean)
             yearly_volume[dt.year] += 1
 
         peak_hour = max(range(24), key=lambda h: hour_dist[h])
         peak_weekday_idx = max(range(7), key=lambda d: weekday_dist[d])
         peak_weekday_name = weekday_names[peak_weekday_idx]
 
-        # Monthly averages
-        monthly_avg_length = {m: round(statistics.mean(lens), 1) for m, lens in monthly_char_lengths.items()}
+        # Monthly averages from (sum, count) pairs — no per-message lists.
+        monthly_avg_length = {
+            m: round(monthly_char_sums[m] / monthly_volume[m], 1) for m in monthly_char_sums if monthly_volume[m]
+        }
 
         # Inter-message delay distribution (seconds)
         inter_arrival_times = []
@@ -657,19 +667,32 @@ class DeepChatAnalyzer:
     # 9. 8-YEAR LONGITUDINAL EVOLUTION (2018 - 2026)
     # =========================================================================
     def compute_longitudinal_trends(self) -> dict[int, LongitudinalTrend]:
-        """Track tech topics and vocabulary shifts year-by-year across the 8-year dataset."""
-        yearly_tokens: dict[int, list[str]] = defaultdict(list)
+        """Track tech topics and vocabulary shifts year-by-year across the 8-year dataset.
+
+        Message counts cover the full corpus; tokenization (the expensive
+        morphological pass) honours the constructor's NLP sample limit
+        instead of re-tokenizing every message, and yearly vocabulary is
+        accumulated as incremental Counters rather than token lists.
+        """
+        yearly_counters: dict[int, Counter[str]] = defaultdict(Counter)
         yearly_msg_counts: dict[int, int] = defaultdict(int)
 
-        for m, dt in zip(self.messages, self.timestamps, strict=False):
-            yearly_msg_counts[dt.year] += 1
-            tokens = self._tokenize_clean(m.text_clean)
-            yearly_tokens[dt.year].extend(tokens)
+        pairs = list(zip(self.messages, self.timestamps, strict=True))
+        for _m, dt in pairs:
+            if dt is not None:
+                yearly_msg_counts[dt.year] += 1
+
+        nlp_pairs = pairs
+        if self.sample_limit_for_nlp and len(pairs) > self.sample_limit_for_nlp:
+            nlp_pairs = pairs[: self.sample_limit_for_nlp]
+        for m, dt in nlp_pairs:
+            if dt is None:
+                continue
+            yearly_counters[dt.year].update(self._tokenize_clean(m.text_clean))
 
         evolution = {}
-        for year in sorted(yearly_tokens.keys()):
-            tokens = yearly_tokens[year]
-            counter = Counter(tokens)
+        for year in sorted(yearly_msg_counts.keys()):
+            counter = yearly_counters.get(year, Counter())
             top_tech = [
                 w
                 for w, c in counter.most_common(40)

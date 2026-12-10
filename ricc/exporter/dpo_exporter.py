@@ -13,6 +13,8 @@ from collections.abc import Iterable, Sized
 from pathlib import Path
 from typing import Any
 
+from ricc.exporter.jsonl_exporter import atomic_jsonl_writer
+
 logger = logging.getLogger(__name__)
 
 
@@ -33,7 +35,7 @@ class DPOExporter:
         count = str(len(dpo_pairs)) if isinstance(dpo_pairs, Sized) else "all"
         logger.info(f"Exporting {count} DPO preference pairs to {out_path}...")
 
-        with open(out_path, "w", encoding="utf-8") as f:
+        with atomic_jsonl_writer(out_path) as f:
             for pair in dpo_pairs:
                 f.write(json.dumps(pair, ensure_ascii=False) + "\n")
 

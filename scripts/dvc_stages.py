@@ -52,9 +52,17 @@ def _load(path: Path) -> Any:
 
 
 def _save(obj: Any, path: Path) -> None:
+    # Atomic write via a .partial sibling: a crashed stage must not leave a
+    # truncated pickle at the final path for the next stage to load.
     path.parent.mkdir(parents=True, exist_ok=True)
-    with gzip.open(path, "wb") as handle:
-        pickle.dump(obj, handle, protocol=pickle.HIGHEST_PROTOCOL)
+    tmp_path = path.with_name(path.name + ".partial")
+    try:
+        with gzip.open(tmp_path, "wb") as handle:
+            pickle.dump(obj, handle, protocol=pickle.HIGHEST_PROTOCOL)
+        tmp_path.replace(path)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
 
 # --------------------------------------------------------------------------- #
