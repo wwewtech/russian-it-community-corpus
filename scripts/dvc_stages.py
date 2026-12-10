@@ -199,7 +199,7 @@ def stage_export() -> None:
     # Bind the privacy attestation to the artefacts it describes: the release
     # gate and the publisher must be able to prove that the attestation
     # belongs to THIS corpus (sha256 per artefact) and not to some other build.
-    bind_attestation(REPORTS, REPO_ROOT)
+    bind_attestation(REPORTS, REPO_ROOT, PARQUET)
     print("Exported parquet + jsonl artefacts")
 
 

@@ -255,7 +255,7 @@ class MasterDataPipeline:
             # release gate and the publisher must be able to prove that the
             # attestation belongs to THIS corpus (sha256 per artefact) and
             # not to some other build.
-            bind_attestation(settings.REPORTS_DIR, settings.BASE_DIR)
+            bind_attestation(settings.REPORTS_DIR, settings.BASE_DIR, settings.PARQUET_OUTPUT_DIR)
 
             pipeline_logger.stage_end("export", success=True)
 

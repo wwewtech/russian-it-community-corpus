@@ -90,16 +90,35 @@ def write_attestation(anonymizer: Any, reports_dir: Path) -> Path:
     return path
 
 
-def bind_artifacts(attestation: dict[str, Any], root: Path) -> dict[str, Any]:
-    """Bind the attestation to the canonical artifacts under ``root``.
+def _artifact_paths(parquet_dir: Path) -> dict[str, Path]:
+    """Locate the canonical artifacts inside the parquet output directory.
+
+    The keys are the canonical names of the release; the files are read
+    from ``parquet_dir``, so a run with redirected output directories binds
+    the artifacts it actually produced.
+    """
+    parquet_dir = Path(parquet_dir)
+    return {relative: parquet_dir / Path(relative).name for relative in CANONICAL_ARTIFACTS}
+
+
+def bind_artifacts(
+    attestation: dict[str, Any],
+    root: Path,
+    parquet_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Bind the attestation to the canonical artifacts.
 
     The binding is the cryptographic link between the proof and the corpus:
     the sha256 of every artifact, so that a later verification can tell
-    whether the attestation still describes the files at hand.
+    whether the attestation still describes the files at hand. The files
+    are read from ``parquet_dir`` (``<root>/dataset_output/parquet`` by
+    default); the recorded keys stay the canonical artifact names, which is
+    what the release gate and the publisher compare against.
     """
+    if parquet_dir is None:
+        parquet_dir = Path(root) / "dataset_output" / "parquet"
     artifacts: dict[str, dict[str, Any]] = {}
-    for relative in CANONICAL_ARTIFACTS:
-        path = Path(root) / relative
+    for relative, path in _artifact_paths(parquet_dir).items():
         if not path.is_file():
             raise AttestationError(f"cannot bind the attestation: missing artifact {relative}")
         artifacts[relative] = {
@@ -113,7 +132,11 @@ def bind_artifacts(attestation: dict[str, Any], root: Path) -> dict[str, Any]:
     return attestation
 
 
-def bind_attestation(reports_dir: Path, root: Path | None = None) -> Path:
+def bind_attestation(
+    reports_dir: Path,
+    root: Path | None = None,
+    parquet_dir: Path | None = None,
+) -> Path:
     """Bind an existing attestation to the artifacts and write it back."""
     reports_dir = Path(reports_dir)
     root = Path(root) if root is not None else reports_dir.parent
@@ -123,7 +146,7 @@ def bind_attestation(reports_dir: Path, root: Path | None = None) -> Path:
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise AttestationError("cannot bind the attestation: malformed attestation")
-    bind_artifacts(data, root)
+    bind_artifacts(data, root, parquet_dir)
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return path
 
@@ -157,15 +180,23 @@ def verify_attestation(reports_dir: Path) -> tuple[bool, str]:
     return True, "ner_status=active, quarantined=0"
 
 
-def verify_binding(reports_dir: Path, root: Path | None = None) -> tuple[bool, str]:
+def verify_binding(
+    reports_dir: Path,
+    root: Path | None = None,
+    parquet_dir: Path | None = None,
+) -> tuple[bool, str]:
     """Verify that the attestation is bound to the artifacts it describes.
 
     Fail-closed: an attestation without the artifact binding proves
     nothing about the corpus at hand, and an artifact whose digest does
-    not match the binding is not the corpus the attestation describes.
+    not match the binding is not the corpus the attestation describes. The
+    files are read from ``parquet_dir`` (``<root>/dataset_output/parquet``
+    by default); the recorded keys stay the canonical artifact names.
     """
     reports_dir = Path(reports_dir)
     root = Path(root) if root is not None else reports_dir.parent
+    if parquet_dir is None:
+        parquet_dir = root / "dataset_output" / "parquet"
     path = reports_dir / ATTESTATION_FILENAME
     if not path.is_file():
         return False, f"missing privacy attestation: {path}"
@@ -179,11 +210,10 @@ def verify_binding(reports_dir: Path, root: Path | None = None) -> tuple[bool, s
     declared = data.get("artifacts")
     if not isinstance(declared, dict) or not declared:
         return False, "privacy attestation is not bound to the released artifacts"
-    for relative in CANONICAL_ARTIFACTS:
+    for relative, local in _artifact_paths(parquet_dir).items():
         entry = declared.get(relative)
         if not isinstance(entry, dict):
             return False, f"privacy attestation does not bind {relative}"
-        local = root / relative
         if not local.is_file():
             return False, f"missing artifact for the attestation binding: {relative}"
         size = local.stat().st_size
@@ -204,13 +234,19 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--root", type=Path, default=None, help="repository root (default: parent of the reports dir)")
     parser.add_argument("--reports", type=Path, default=Path("reports"))
+    parser.add_argument(
+        "--parquet",
+        type=Path,
+        default=None,
+        help="parquet output directory (default: <root>/dataset_output/parquet)",
+    )
     args = parser.parse_args(argv)
     root = args.root if args.root is not None else args.reports.resolve().parent
     if args.command == "verify":
-        ok, detail = verify_binding(args.reports, root)
+        ok, detail = verify_binding(args.reports, root, args.parquet)
         print(detail)
         return 0 if ok else 1
-    path = bind_attestation(args.reports, root)
+    path = bind_attestation(args.reports, root, args.parquet)
     print(f"bound attestation written to {path}")
     return 0
 
