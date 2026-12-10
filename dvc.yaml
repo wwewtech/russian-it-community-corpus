@@ -33,7 +33,9 @@ stages:
       - ricc/settings.py
       - ricc/bootstrap.py
     outs:
-      - dataset_output/intermediate/raw_messages.pkl.gz:
+      - dataset_output/intermediate/raw_messages.jsonl.gz:
+          cache: true
+      - dataset_output/intermediate/raw_chats.json:
           cache: true
 
   # Stage 2: PII Anonymization - Deep scrubbing + pseudonymization
@@ -47,7 +49,7 @@ stages:
       - ricc/ingestion/schema.py
       - ricc/settings.py
     outs:
-      - dataset_output/intermediate/cleaned_messages.pkl.gz:
+      - dataset_output/intermediate/cleaned_messages.jsonl.gz:
           cache: true
 
   # Stage 3: Exact Deduplication - Remove exact duplicate messages
@@ -57,7 +59,9 @@ stages:
       - ricc/deduplication/exact_dedup.py
       - ricc/ingestion/schema.py
     outs:
-      - dataset_output/intermediate/dedup_exact.pkl.gz:
+      - dataset_output/intermediate/dedup_exact.jsonl.gz:
+          cache: true
+      - dataset_output/intermediate/dedup_exact.aliases.json:
           cache: true
 
   # Stage 4: MinHash LSH Deduplication - Fuzzy near-duplicate removal
@@ -67,7 +71,9 @@ stages:
       - ricc/deduplication/minhash_lsh.py
       - ricc/settings.py
     outs:
-      - dataset_output/intermediate/dedup_minhash.pkl.gz:
+      - dataset_output/intermediate/dedup_minhash.jsonl.gz:
+          cache: true
+      - dataset_output/intermediate/dedup_minhash.aliases.json:
           cache: true
 
   # Stage 5: Taxonomy Classification - Domain + keyword tagging
@@ -78,7 +84,9 @@ stages:
       - ricc/taxonomy/classifier.py
       - ricc/settings.py
     outs:
-      - dataset_output/intermediate/tagged_messages.pkl.gz:
+      - dataset_output/intermediate/tagged_messages.jsonl.gz:
+          cache: true
+      - dataset_output/intermediate/tagged.aliases.json:
           cache: true
 
   # Stage 6: Thread DAG Reconstruction - Build conversation threads
@@ -90,7 +98,7 @@ stages:
       - ricc/ingestion/schema.py
       - ricc/settings.py
     outs:
-      - dataset_output/intermediate/threaded_messages.pkl.gz:
+      - dataset_output/intermediate/threaded_messages.jsonl.gz:
           cache: true
 
   # Stage 7: Extract SFT, DPO, RAG datasets from threads
@@ -101,7 +109,11 @@ stages:
       - ricc/ingestion/schema.py
       - ricc/settings.py
     outs:
-      - dataset_output/intermediate/extracted.pkl.gz:
+      - dataset_output/intermediate/extracted_sft.jsonl.gz:
+          cache: true
+      - dataset_output/intermediate/extracted_rag.jsonl.gz:
+          cache: true
+      - dataset_output/intermediate/extracted_dpo.jsonl.gz:
           cache: true
 
   # Stage 8: Export to Parquet and JSONL formats

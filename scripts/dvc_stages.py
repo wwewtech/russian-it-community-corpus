@@ -23,10 +23,14 @@ import argparse
 import gzip
 import json
 import os
-import pickle
 import sys
+from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
+
+from pydantic import BaseModel
+
+_ModelT = TypeVar("_ModelT", bound=BaseModel)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
@@ -46,23 +50,84 @@ def _load_params() -> dict[str, Any]:
         return yaml.safe_load(handle) or {}
 
 
-def _load(path: Path) -> Any:
-    with gzip.open(path, "rb") as handle:
-        return pickle.load(handle)
+# Intermediates are gzip-compressed JSONL records validated through the
+# pydantic schemas on load — never pickle. Pickle deserialization executes
+# code from the artifact, so a tampered DVC cache/remote intermediate was
+# an arbitrary-code-execution boundary; JSONL + schema validation treats
+# intermediates as data and fails loudly on schema drift or corruption.
+# Writes are atomic via a .partial sibling + os.replace.
 
 
-def _save(obj: Any, path: Path) -> None:
-    # Atomic write via a .partial sibling: a crashed stage must not leave a
-    # truncated pickle at the final path for the next stage to load.
+def _atomic_write_bytes(path: Path, write_fn: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = path.with_name(path.name + ".partial")
     try:
-        with gzip.open(tmp_path, "wb") as handle:
-            pickle.dump(obj, handle, protocol=pickle.HIGHEST_PROTOCOL)
+        write_fn(tmp_path)
         tmp_path.replace(path)
     except BaseException:
         tmp_path.unlink(missing_ok=True)
         raise
+
+
+def _save_jsonl(records: Iterable[Mapping[str, Any]], path: Path) -> None:
+    def _write(tmp_path: Path) -> None:
+        with gzip.open(tmp_path, "wt", encoding="utf-8") as handle:
+            for record in records:
+                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+    _atomic_write_bytes(path, _write)
+
+
+def _load_jsonl(path: Path) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    with gzip.open(path, "rt", encoding="utf-8") as handle:
+        for line in handle:
+            line = line.strip()
+            if line:
+                records.append(json.loads(line))
+    return records
+
+
+def _save_models(models: Iterable[BaseModel], path: Path) -> None:
+    _save_jsonl((model.model_dump(mode="json") for model in models), path)
+
+
+def _load_models(path: Path, model_cls: type[_ModelT]) -> list[_ModelT]:
+    return [model_cls.model_validate(record) for record in _load_jsonl(path)]
+
+
+def _save_json_obj(obj: Any, path: Path) -> None:
+    def _write(tmp_path: Path) -> None:
+        tmp_path.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+
+    _atomic_write_bytes(path, _write)
+
+
+def _load_json_obj(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _save_aliases(aliases: dict[tuple[int, int], tuple[int, int]], path: Path) -> None:
+    _save_json_obj(
+        {"aliases": [[list(src), list(dst)] for src, dst in sorted(aliases.items())]},
+        path,
+    )
+
+
+def _load_aliases(path: Path) -> dict[tuple[int, int], tuple[int, int]]:
+    raw = _load_json_obj(path)
+    return {(int(src[0]), int(src[1])): (int(dst[0]), int(dst[1])) for src, dst in raw.get("aliases", [])}
+
+
+def _group_threads(messages: list[Any]) -> dict[int, list[Any]]:
+    """Rebuild the builder's thread dict from messages carrying thread_id."""
+    threads: dict[int, list[Any]] = {}
+    for message in messages:
+        if message.thread_id is not None:
+            threads.setdefault(int(message.thread_id), []).append(message)
+    for thread_messages in threads.values():
+        thread_messages.sort(key=lambda m: m.unixtime)
+    return threads
 
 
 # --------------------------------------------------------------------------- #
@@ -75,7 +140,8 @@ def stage_ingest() -> None:
     from ricc.settings import settings
 
     chats, messages = merge_multiple_exports(list(settings.RAW_EXPORT_DIRS))
-    _save((chats, messages), INTERMEDIATE / "raw_messages.pkl.gz")
+    _save_json_obj(chats, INTERMEDIATE / "raw_chats.json")
+    _save_models(messages, INTERMEDIATE / "raw_messages.jsonl.gz")
     print(f"Ingested {len(messages)} messages from {len(chats)} chats")
 
 
@@ -85,11 +151,12 @@ def stage_ingest() -> None:
 
 
 def stage_pii_anonymize() -> None:
+    from ricc.ingestion.schema import NormalizedMessage
     from ricc.pii.deep_anonymizer import DeepPIIAnonymizer
     from ricc.settings import settings
     from ricc.validation.pii_attestation import write_attestation
 
-    _chats, raw_messages = _load(INTERMEDIATE / "raw_messages.pkl.gz")
+    raw_messages = _load_models(INTERMEDIATE / "raw_messages.jsonl.gz", NormalizedMessage)
     # Fail closed: an unusable NER engine aborts the stage instead of
     # exporting regex-only text.
     anonymizer = DeepPIIAnonymizer(enable_ner=True)
@@ -98,7 +165,7 @@ def stage_pii_anonymize() -> None:
     # Privacy attestation: the release gate and the publisher must be able to
     # tell an NER-scrubbed corpus from a regex-only one.
     write_attestation(anonymizer, settings.REPORTS_DIR)
-    _save(cleaned, INTERMEDIATE / "cleaned_messages.pkl.gz")
+    _save_models(cleaned, INTERMEDIATE / "cleaned_messages.jsonl.gz")
     print(f"Anonymized {len(cleaned)} messages | PII stats: {anonymizer.stats}")
 
 
@@ -109,13 +176,15 @@ def stage_pii_anonymize() -> None:
 
 def stage_exact_dedup() -> None:
     from ricc.deduplication.exact_dedup import ExactDeduplicator
+    from ricc.ingestion.schema import CleanedMessage
 
-    cleaned = _load(INTERMEDIATE / "cleaned_messages.pkl.gz")
+    cleaned = _load_models(INTERMEDIATE / "cleaned_messages.jsonl.gz", CleanedMessage)
     deduplicator = ExactDeduplicator()
     unique, removed = deduplicator.deduplicate(cleaned)
     # Aliases travel with the messages so the graph stage can re-link
     # replies whose parent was deduplicated away.
-    _save((unique, deduplicator.removed_aliases), INTERMEDIATE / "dedup_exact.pkl.gz")
+    _save_models(unique, INTERMEDIATE / "dedup_exact.jsonl.gz")
+    _save_aliases(deduplicator.removed_aliases, INTERMEDIATE / "dedup_exact.aliases.json")
     print(f"Exact dedup: removed {removed} duplicates, {len(unique)} remaining")
 
 
@@ -126,9 +195,11 @@ def stage_exact_dedup() -> None:
 
 def stage_minhash_dedup() -> None:
     from ricc.deduplication.minhash_lsh import MinHashLSH
+    from ricc.ingestion.schema import CleanedMessage
     from ricc.settings import settings
 
-    messages, exact_aliases = _load(INTERMEDIATE / "dedup_exact.pkl.gz")
+    messages = _load_models(INTERMEDIATE / "dedup_exact.jsonl.gz", CleanedMessage)
+    exact_aliases = _load_aliases(INTERMEDIATE / "dedup_exact.aliases.json")
     lsh = MinHashLSH(
         num_perm=settings.MINHASH_NUM_PERM,
         threshold=settings.MINHASH_THRESHOLD,
@@ -136,7 +207,8 @@ def stage_minhash_dedup() -> None:
     )
     unique, removed = lsh.deduplicate_messages(messages)
     merged_aliases = {**exact_aliases, **lsh.removed_aliases}
-    _save((unique, merged_aliases), INTERMEDIATE / "dedup_minhash.pkl.gz")
+    _save_models(unique, INTERMEDIATE / "dedup_minhash.jsonl.gz")
+    _save_aliases(merged_aliases, INTERMEDIATE / "dedup_minhash.aliases.json")
     print(f"MinHash LSH dedup: removed {removed} near-duplicates, {len(unique)} remaining")
 
 
@@ -146,11 +218,14 @@ def stage_minhash_dedup() -> None:
 
 
 def stage_taxonomy() -> None:
+    from ricc.ingestion.schema import CleanedMessage
     from ricc.taxonomy.tagger import TechnicalTagger
 
-    messages, parent_aliases = _load(INTERMEDIATE / "dedup_minhash.pkl.gz")
+    messages = _load_models(INTERMEDIATE / "dedup_minhash.jsonl.gz", CleanedMessage)
+    parent_aliases = _load_aliases(INTERMEDIATE / "dedup_minhash.aliases.json")
     tagged = TechnicalTagger().tag_batch(messages)
-    _save((tagged, parent_aliases), INTERMEDIATE / "tagged_messages.pkl.gz")
+    _save_models(tagged, INTERMEDIATE / "tagged_messages.jsonl.gz")
+    _save_aliases(parent_aliases, INTERMEDIATE / "tagged.aliases.json")
     print(f"Tagged {len(tagged)} messages")
 
 
@@ -161,11 +236,15 @@ def stage_taxonomy() -> None:
 
 def stage_graph() -> None:
     from ricc.graph.thread_builder import ThreadDAGBuilder
+    from ricc.ingestion.schema import CleanedMessage
 
-    messages, parent_aliases = _load(INTERMEDIATE / "tagged_messages.pkl.gz")
+    messages = _load_models(INTERMEDIATE / "tagged_messages.jsonl.gz", CleanedMessage)
+    parent_aliases = _load_aliases(INTERMEDIATE / "tagged.aliases.json")
     builder = ThreadDAGBuilder()
     with_threads, threads = builder.build_threads(messages, parent_aliases=parent_aliases or None)
-    _save((with_threads, threads), INTERMEDIATE / "threaded_messages.pkl.gz")
+    # thread_id is assigned onto each message by the builder, so the
+    # threads dict is fully reconstructible from the records on load.
+    _save_models(with_threads, INTERMEDIATE / "threaded_messages.jsonl.gz")
     print(f"Built {len(threads)} threads from {len(with_threads)} messages")
 
 
@@ -181,9 +260,11 @@ def stage_extract() -> None:
         plan_holdout_thread_ids,
         write_split_manifest,
     )
+    from ricc.ingestion.schema import CleanedMessage
     from ricc.lora.policy_gate import CANONICAL_HOLDOUT_TAIL
 
-    messages, threads = _load(INTERMEDIATE / "threaded_messages.pkl.gz")
+    messages = _load_models(INTERMEDIATE / "threaded_messages.jsonl.gz", CleanedMessage)
+    threads = _group_threads(messages)
     extractor = ConversationExtractor()
     sft = extractor.extract_sft_dialogues(threads)
     # Split contract BEFORE derived exports: reserve the canonical holdout
@@ -205,7 +286,9 @@ def stage_extract() -> None:
         rag_excluded_count=rag_excluded,
         dpo_heuristic_excluded_count=dpo_heuristic_excluded,
     )
-    _save((sft, rag, dpo), INTERMEDIATE / "extracted.pkl.gz")
+    _save_models(sft, INTERMEDIATE / "extracted_sft.jsonl.gz")
+    _save_models(rag, INTERMEDIATE / "extracted_rag.jsonl.gz")
+    _save_jsonl(dpo, INTERMEDIATE / "extracted_dpo.jsonl.gz")
     print(f"Extracted {len(sft)} SFT dialogues, {len(rag)} RAG chunks, {len(dpo)} DPO pairs")
 
 
@@ -219,9 +302,12 @@ def stage_export() -> None:
     from ricc.exporter.jsonl_exporter import JSONLExporter
     from ricc.exporter.parquet_exporter import ParquetExporter
     from ricc.exporter.rag_exporter import RAGExporter
+    from ricc.ingestion.schema import RAGChunk, SFTDialogue
     from ricc.validation.pii_attestation import bind_attestation
 
-    sft, rag, dpo = _load(INTERMEDIATE / "extracted.pkl.gz")
+    sft = _load_models(INTERMEDIATE / "extracted_sft.jsonl.gz", SFTDialogue)
+    rag = _load_models(INTERMEDIATE / "extracted_rag.jsonl.gz", RAGChunk)
+    dpo = _load_jsonl(INTERMEDIATE / "extracted_dpo.jsonl.gz")
     messages = _messages()
     ParquetExporter(PARQUET).export_messages(messages, "full_clean_messages.parquet")
     ParquetExporter(PARQUET).export_sft_dialogues(sft)
@@ -239,8 +325,9 @@ def stage_export() -> None:
 
 
 def _messages() -> list[Any]:
-    messages, _threads = _load(INTERMEDIATE / "threaded_messages.pkl.gz")
-    return list(messages)
+    from ricc.ingestion.schema import CleanedMessage
+
+    return list(_load_models(INTERMEDIATE / "threaded_messages.jsonl.gz", CleanedMessage))
 
 
 # --------------------------------------------------------------------------- #

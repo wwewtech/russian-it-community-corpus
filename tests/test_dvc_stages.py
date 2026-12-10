@@ -120,23 +120,23 @@ class TestStagesExecute(unittest.TestCase):
         # (each containing result.json), not at their common parent: before
         # merge_multiple_exports became fail-closed, this test passed a
         # parent dir, swallowed the FileNotFoundError and wrote an EMPTY
-        # pickle — the artefact existed but held zero messages.
+        # artefact — the file existed but held zero messages.
         export_dirs = [str(p) for p in sorted(self.exports.iterdir()) if p.is_dir()]
         with (
             patch.object(dvc_stages, "INTERMEDIATE", self.root / "intermediate"),
             patch("ricc.settings.settings.raw_export_dirs", export_dirs),
         ):
             dvc_stages.stage_ingest()
-        artefact = self.root / "intermediate" / "raw_messages.pkl.gz"
+        artefact = self.root / "intermediate" / "raw_messages.jsonl.gz"
         self.assertTrue(artefact.exists())
         self.assertGreater(artefact.stat().st_size, 0)
-        # The artefact must actually contain the ingested messages.
-        import gzip
-        import pickle
+        # The artefact must actually contain the ingested messages, as
+        # schema-validated JSONL records (no pickle payloads).
+        from ricc.ingestion.schema import NormalizedMessage
 
-        with gzip.open(artefact, "rb") as handle:
-            chats, messages = pickle.load(handle)
+        messages = dvc_stages._load_models(artefact, NormalizedMessage)
         self.assertEqual(len(messages), 10)
+        chats = dvc_stages._load_json_obj(self.root / "intermediate" / "raw_chats.json")
         self.assertEqual(len(chats), 2)
 
     def test_ingest_reads_the_exports(self):
@@ -147,12 +147,11 @@ class TestStagesExecute(unittest.TestCase):
             patch("ricc.settings.settings.raw_export_dirs", export_dirs),
         ):
             dvc_stages.stage_ingest()
-        import gzip
-        import pickle
+        from ricc.ingestion.schema import NormalizedMessage
 
-        with gzip.open(self.root / "intermediate" / "raw_messages.pkl.gz", "rb") as handle:
-            chats, messages = pickle.load(handle)
+        messages = dvc_stages._load_models(self.root / "intermediate" / "raw_messages.jsonl.gz", NormalizedMessage)
         self.assertEqual(len(messages), 10)
+        chats = dvc_stages._load_json_obj(self.root / "intermediate" / "raw_chats.json")
         self.assertEqual(len(chats), 2)
 
     def test_the_stage_list_matches_the_script(self):
