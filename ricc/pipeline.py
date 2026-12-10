@@ -41,7 +41,7 @@ from ricc.pii.anonymizer import UnifiedPIIAnonymizer
 from ricc.settings import settings
 from ricc.taxonomy.tagger import TechnicalTagger
 from ricc.validation.benchmark import BenchmarkRunner
-from ricc.validation.pii_attestation import write_attestation
+from ricc.validation.pii_attestation import bind_attestation, write_attestation
 from ricc.validation.validator import DatasetValidator
 
 # Stage name -> typed error raised when the stage body fails. Documented
@@ -250,6 +250,12 @@ class MasterDataPipeline:
 
             with open(settings.SAMPLES_OUTPUT_DIR / "dpo_sample_preview.json", "w", encoding="utf-8") as f:
                 json.dump(self.dpo_pairs[:15], f, ensure_ascii=False, indent=2)
+
+            # Bind the privacy attestation to the artefacts it describes: the
+            # release gate and the publisher must be able to prove that the
+            # attestation belongs to THIS corpus (sha256 per artefact) and
+            # not to some other build.
+            bind_attestation(settings.REPORTS_DIR, settings.BASE_DIR)
 
             pipeline_logger.stage_end("export", success=True)
 

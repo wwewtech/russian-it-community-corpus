@@ -71,6 +71,7 @@ def _make_artifacts_and_manifest(root: Path) -> None:
 
 def _write_ner_attestation(
     reports: Path,
+    root: Path,
     *,
     ner_status: str = "active",
     quarantined: int = 0,
@@ -79,17 +80,21 @@ def _write_ner_attestation(
 
     The gate is fail-closed on this: without proof that the NER layer ran
     over the corpus, the data is only regex-filtered and must not be
-    released.
+    released. The attestation is also bound to the artifacts it describes
+    (sha256 per file), so the gate can tell a proof about this corpus from
+    a proof about some other build.
     """
+    from ricc.validation.pii_attestation import bind_artifacts
+
+    payload = {
+        "ner_status": ner_status,
+        "ner_failure_reason": None if ner_status == "active" else "engine unavailable",
+        "ner_required": True,
+        "ner_quarantined_messages": quarantined,
+    }
+    bind_artifacts(payload, root)
     (reports / "pii_attestation.json").write_text(
-        json.dumps(
-            {
-                "ner_status": ner_status,
-                "ner_failure_reason": None if ner_status == "active" else "engine unavailable",
-                "ner_required": True,
-                "ner_quarantined_messages": quarantined,
-            }
-        ),
+        json.dumps(payload),
         encoding="utf-8",
     )
 
@@ -136,8 +141,8 @@ class TestSloGate(unittest.TestCase):
             (reports / "validation_results.json").write_text(json.dumps({"overall_passed": True}), encoding="utf-8")
             (reports / "probabilistic_pii_audit.json").write_text(json.dumps({"verdict": "PASS"}), encoding="utf-8")
             (reports / "drift_report.json").write_text(json.dumps({"overall_verdict": "stable"}), encoding="utf-8")
-            _write_ner_attestation(reports)
             _make_artifacts_and_manifest(root)
+            _write_ner_attestation(reports, root)
             verdict = evaluate(reports)
             self.assertEqual(verdict.verdict, "SHIP")
 
@@ -165,8 +170,8 @@ class TestSloGate(unittest.TestCase):
                 (reports / "validation_results.json").write_text(json.dumps({"overall_passed": True}), encoding="utf-8")
                 (reports / "probabilistic_pii_audit.json").write_text(json.dumps({"verdict": "PASS"}), encoding="utf-8")
                 (reports / "drift_report.json").write_text(json.dumps({"overall_verdict": "stable"}), encoding="utf-8")
-                _write_ner_attestation(reports, ner_status=ner_status)
                 _make_artifacts_and_manifest(root)
+                _write_ner_attestation(reports, root, ner_status=ner_status)
                 verdict = evaluate(reports)
                 self.assertEqual(verdict.verdict, "HOLD")
                 self.assertTrue(any(c.name == "ner-attestation" and not c.passed for c in verdict.checks))
@@ -180,8 +185,8 @@ class TestSloGate(unittest.TestCase):
             (reports / "validation_results.json").write_text(json.dumps({"overall_passed": True}), encoding="utf-8")
             (reports / "probabilistic_pii_audit.json").write_text(json.dumps({"verdict": "PASS"}), encoding="utf-8")
             (reports / "drift_report.json").write_text(json.dumps({"overall_verdict": "stable"}), encoding="utf-8")
-            _write_ner_attestation(reports, quarantined=3)
             _make_artifacts_and_manifest(root)
+            _write_ner_attestation(reports, root, quarantined=3)
             verdict = evaluate(reports)
             self.assertEqual(verdict.verdict, "HOLD")
             self.assertTrue(any(c.name == "ner-attestation" and not c.passed for c in verdict.checks))
@@ -237,8 +242,8 @@ class TestSloGate(unittest.TestCase):
             )
             # Everything else is green, so the synthetic guard is the only
             # reason this run must be held back.
-            _write_ner_attestation(reports)
             _make_artifacts_and_manifest(root)
+            _write_ner_attestation(reports, root)
             verdict = evaluate(reports)
             self.assertEqual(verdict.verdict, "HOLD")
             self.assertTrue(any(c.name == "synthetic-smoke" and not c.passed for c in verdict.checks))

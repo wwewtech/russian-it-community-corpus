@@ -7,6 +7,7 @@ Reads the JSON artifacts produced by the pipeline and monitoring scripts::
     reports/drift_report.json
     reports/pipeline_execution_stats.json
     reports/sft_quality_report.json (optional, CI-only)
+    reports/pii_attestation.json (NER status and the artifact binding)
 
 Exit code 0 = SHIP, 1 = HOLD. Missing files are reported as HOLD with an
 explicit reason (fail-closed for privacy signals, fail-open with warning
@@ -27,7 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ricc.settings import settings
-from ricc.validation.pii_attestation import verify_attestation
+from ricc.validation.pii_attestation import verify_attestation, verify_binding
 
 
 @dataclass
@@ -123,6 +124,12 @@ def evaluate(reports_dir: Path | None = None) -> SloVerdict:
     # so it must never be enough to release.
     ner_ok, ner_detail = verify_attestation(reports_dir)
     checks.append(Check("ner-attestation", ner_ok, ner_detail))
+
+    # Artifact binding: the attestation must be bound to the artifacts it
+    # describes (the sha256 of every canonical artifact). An unbound proof,
+    # or a proof about a different build, cannot release this corpus.
+    bind_ok, bind_detail = verify_binding(reports_dir)
+    checks.append(Check("attestation-binding", bind_ok, bind_detail))
 
     drift = _load_json(reports_dir / "drift_report.json")
     if drift is None:

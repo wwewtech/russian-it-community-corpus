@@ -788,7 +788,7 @@ jobs:
           from pathlib import Path
           from huggingface_hub import hf_hub_download
           repo = 'wwewtech/russian-it-community-corpus'
-          rev = '50fb01ce3a85a7d57b72111ae21c5f17bebd05e9'
+          rev = '16d58c2e94fae18a41b7ea54a5c59e25c02edffd'
           out_dir = Path('dataset_output/parquet')
           out_dir.mkdir(parents=True, exist_ok=True)
           for name in ('full_clean_messages', 'sft_dialogues', 'rag_knowledge_base'):
@@ -796,6 +796,14 @@ jobs:
               target = out_dir / f'{name}.parquet'
               shutil.copyfile(cached, target)
               print(f'downloaded {name}.parquet -> {target} ({target.stat().st_size} bytes)')
+              # The privacy attestation travels with the corpus: the gate verifies
+              # the published proof and its sha256 binding to the files
+              # downloaded above, instead of trusting a locally produced file.
+              attestation = hf_hub_download(repo_id=repo, filename='pii_attestation.json', revision=rev, repo_type='dataset', token=os.environ['HF_TOKEN'])
+              reports_dir = Path('reports')
+              reports_dir.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(attestation, reports_dir / 'pii_attestation.json')
+              print('downloaded pii_attestation.json ->', reports_dir / 'pii_attestation.json')
           "
 
       - name: Validate the real corpus
@@ -845,6 +853,7 @@ jobs:
             dataset_output/parquet/sft_dialogues.parquet
             dataset_output/parquet/rag_knowledge_base.parquet
             reports/dataset_manifest.json
+            reports/pii_attestation.json
           if-no-files-found: error
           retention-days: 7
 

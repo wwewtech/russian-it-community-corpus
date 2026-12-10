@@ -10,6 +10,7 @@ All notable changes to RICC are documented here.
 - **Fail-closed PII layer.** The Natasha NER engine is now required: an unusable engine aborts the PII stage instead of silently degrading, a failure on a single message quarantines that message, and the run writes `reports/pii_attestation.json` with the NER status. The SLO gate and the publisher read that attestation fail-closed - no attestation, no SHIP, no publication.
 - **Lexical personal-name detection** (`ricc/pii/lexical_name_scrubber.py`, `ricc/pii/name_lexicon.py`). Natasha only recognises capitalised names, so lower-case names and names in sentences it cannot parse stayed in the corpus. The lexical pass masks them with a name lexicon plus contextual signals, and the morphology decides whether a form is a name at all - "тому" keeps its ordinary reading.
 - **Dataset release script** (`scripts/publish_dataset_release.py`): verifies the artifacts against the manifest, refuses to publish while the Zero-PII certificate is not `PASSED`, uploads the corpus and both attestations in one commit and re-pins the revision.
+- **Privacy attestation bound to the corpus** (`reports/pii_attestation.json`, schema v2): the sha256 and the size of every canonical artifact are recorded next to the NER status, the SLO gate and both publish paths verify that binding fail-closed, and the attestation is published next to the corpus so the real-corpus CI gate verifies the published proof against the files it downloaded.
 
 ### Fixed
 - **Secret assignments in the hyphenated form** (`api-key:`) and **handles glued to a word** (`/cmd@bot`): the auditor could flag what the scrubber never cleaned.
@@ -17,7 +18,7 @@ All notable changes to RICC are documented here.
 - **Memory peak of the PII stage** (one corpus in memory) and **name masking performance** (token pass instead of 1124 regexes per message).
 
 ### Changed
-- **Corpus rebuilt and published** as Hub revision `50fb01ce3a85a7d57b72111ae21c5f17bebd05e9`: 2,462,753 clean messages, 171,326 SFT dialogues, 331,789 RAG chunks, 56,156 DPO pairs. Reconciliation reports `EXACT_MATCH` (verified online) and the SLO gate reports `SHIP`; the Zero-PII certificate is `PASSED`.
+- **Corpus rebuilt and published**: revision `50fb01ce3a85a7d57b72111ae21c5f17bebd05e9` carries the rebuilt corpus, revision `16d58c2e94fae18a41b7ea54a5c59e25c02edffd` adds the privacy attestation bound to it (same parquet bytes): 2,462,753 clean messages, 171,326 SFT dialogues, 331,789 RAG chunks, 56,156 DPO pairs. Reconciliation reports `EXACT_MATCH` (verified online) and the SLO gate reports `SHIP`; the Zero-PII certificate is `PASSED`.
 - **Documented figures come from the manifest** via `scripts/metrics_source.py` and `scripts/sync_dataset_docs.py`.
 
 ## [12.3.0] - 2026-11-22

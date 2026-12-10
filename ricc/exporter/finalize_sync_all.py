@@ -182,7 +182,7 @@ def upload_dataset(
     # scrubbed by an operational NER layer. A --skip-ner run, a degraded
     # engine, or a corpus with quarantined messages is regex-only and
     # therefore not a Zero-PII attestation - it must not reach the Hub.
-    from ricc.validation.pii_attestation import verify_attestation
+    from ricc.validation.pii_attestation import verify_attestation, verify_binding
 
     ner_ok, ner_detail = verify_attestation(repo_root / "reports")
     if not ner_ok:
@@ -191,6 +191,14 @@ def upload_dataset(
             "A regex-only or NER-degraded run must not reach the Hub."
         )
     logger.info("NER attestation verified: %s", ner_detail)
+
+    # 0c. Artifact binding: the attestation must be bound to the corpus that
+    # is about to be published (the sha256 of every canonical artefact). A
+    # proof that is not bound to these files proves nothing about them.
+    bind_ok, bind_detail = verify_binding(repo_root / "reports", repo_root)
+    if not bind_ok:
+        raise RuntimeError(f"Refusing to publish: the privacy attestation is not bound to this corpus ({bind_detail}).")
+    logger.info("Attestation binding verified: %s", bind_detail)
 
     # 1. Dataset Card (README.md)
     dataset_card_path = repo_root / "reports" / "DATASET_AND_ANALYTICS.md"
@@ -229,6 +237,8 @@ def upload_dataset(
     meta_files = [
         ("reports/domain_benchmark_100.json", "domain_benchmark_100.json"),
         ("reports/LORA_MODEL_ZOO.md", "LORA_MODEL_ZOO.md"),
+        # The privacy attestation travels with the corpus it describes.
+        ("reports/pii_attestation.json", "pii_attestation.json"),
     ]
     for local_path, repo_path in meta_files:
         p = repo_root / local_path

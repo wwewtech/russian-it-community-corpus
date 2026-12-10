@@ -45,6 +45,19 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertIn("dist/*.whl", preflight_upload["with"]["path"])
         self.assertNotIn("name: python-package", release_steps)
 
+    def test_real_corpus_gate_verifies_the_published_attestation(self):
+        """The privacy proof travels with the corpus and is checked in CI."""
+        job = self.workflow["jobs"]["slo-gate-real"]
+        commands = "\n".join(str(step.get("run", "")) for step in job["steps"])
+        self.assertIn("pii_attestation.json", commands)
+        upload = next(
+            step
+            for step in job["steps"]
+            if step.get("uses", "").startswith("actions/upload-artifact")
+            and step.get("with", {}).get("name") == "release-dataset-verified"
+        )
+        self.assertIn("reports/pii_attestation.json", upload["with"]["path"])
+
     def test_catalog_cli_matches_verified_identity(self):
         result = subprocess.run(
             [sys.executable, "-B", "scripts/release_catalog.py"],

@@ -71,8 +71,27 @@ python -m ricc.validation.artifact_manifest verify --root . --manifest reports/d
 manifest → HOLD). The module has hardening against path escape, symlink
 and partial-write attacks — see `tests/test_artifact_manifest.py`.
 
-## Hub Reconciliation
+## Privacy Attestation
 
+`pii_attestation.py` records the NER status of the PII stage and binds it to
+the corpus it describes - the sha256 and the size of every canonical
+artifact:
+
+```bash
+python -m ricc.validation.pii_attestation bind --root . --reports reports
+python -m ricc.validation.pii_attestation verify --root . --reports reports
+```
+
+The SLO gate, the release script and `finalize_sync_all` read the
+attestation fail-closed: a missing attestation, a missing binding or a
+digest that does not match the artifacts means HOLD or a refusal to
+publish. The attestation is published next to the corpus as
+`pii_attestation.json`, and the real-corpus CI gate downloads it at the
+pinned revision and verifies it against the files it downloaded - the
+proof travels with the release instead of being a local claim.
+
+
+## Hub Reconciliation
 `hub_reconciliation.py` compares the local manifest against the pinned
 Hugging Face Hub revision snapshot (`reports/pinned_hub_manifest.json`).
 Statuses: `EXACT_MATCH`, `DOCUMENTED_DIVERGENCE` (acceptable, documented),
@@ -80,7 +99,7 @@ or mismatch (fails the gate).
 
 The real-corpus release gate validates the downloaded Parquet files with
 `scripts/validate_real_corpus.py`. The pinned revision
-`50fb01ce3a85a7d57b72111ae21c5f17bebd05e9` contains the current schema
+`16d58c2e94fae18a41b7ea54a5c59e25c02edffd` contains the current schema
 metadata; CI enforces names, order, types, version and fingerprint without
 `--allow-legacy-metadata`. The flag remains only for explicitly auditing an
 older local snapshot and is never used by the release gate.

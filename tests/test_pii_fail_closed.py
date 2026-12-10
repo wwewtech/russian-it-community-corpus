@@ -29,7 +29,13 @@ from ricc.pii.ner_scrubber import (
     NERScrubError,
     NERUnavailableError,
 )
-from ricc.validation.pii_attestation import verify_attestation, write_attestation
+from ricc.validation.pii_attestation import (
+    CANONICAL_ARTIFACTS,
+    bind_attestation,
+    verify_attestation,
+    verify_binding,
+    write_attestation,
+)
 from ricc.validation.pii_redteam import RedTeamPIIAuditor
 
 
@@ -246,6 +252,72 @@ class TestPrivacyAttestation(unittest.TestCase):
         ok, detail = verify_attestation(self.reports)
         self.assertFalse(ok)
         self.assertIn("quarantined", detail)
+
+
+class TestAttestationBinding(unittest.TestCase):
+    """The attestation must be bound to the corpus it describes.
+
+    A release proof that is not bound to the artifacts cannot be told
+    apart from a proof about some other build, so the binding is
+    verified fail-closed by the release gate and by the publisher.
+    """
+
+    def setUp(self) -> None:
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp_dir.name)
+        self.reports = self.root / "reports"
+        self.reports.mkdir(parents=True, exist_ok=True)
+        self.parquet_dir = self.root / "dataset_output" / "parquet"
+        self.parquet_dir.mkdir(parents=True, exist_ok=True)
+        for name in ("full_clean_messages", "sft_dialogues", "rag_knowledge_base"):
+            pd.DataFrame({"id": [1, 2]}).to_parquet(self.parquet_dir / f"{name}.parquet")
+        self.attestation = self.reports / "pii_attestation.json"
+
+    def tearDown(self) -> None:
+        self.temp_dir.cleanup()
+
+    def _write_attestation(self) -> None:
+        payload = {
+            "ner_status": "active",
+            "ner_failure_reason": None,
+            "ner_required": True,
+            "ner_quarantined_messages": 0,
+        }
+        self.attestation.write_text(json.dumps(payload), encoding="utf-8")
+
+    def test_bind_attestation_records_the_digest_of_every_artifact(self) -> None:
+        self._write_attestation()
+        path = bind_attestation(self.reports, self.root)
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(payload["schema_version"], 2)
+        self.assertEqual(set(payload["artifacts"]), set(CANONICAL_ARTIFACTS))
+        for relative, entry in payload["artifacts"].items():
+            self.assertEqual(len(entry["sha256"]), 64)
+            self.assertEqual(entry["bytes"], (self.root / relative).stat().st_size)
+        ok, detail = verify_binding(self.reports, self.root)
+        self.assertTrue(ok, detail)
+
+    def test_verify_binding_fails_closed_for_a_tampered_artifact(self) -> None:
+        self._write_attestation()
+        bind_attestation(self.reports, self.root)
+        victim = self.parquet_dir / "full_clean_messages.parquet"
+        raw = bytearray(victim.read_bytes())
+        raw[len(raw) // 2] ^= 0xFF
+        victim.write_bytes(bytes(raw))
+        ok, detail = verify_binding(self.reports, self.root)
+        self.assertFalse(ok)
+        self.assertIn("sha256", detail)
+
+    def test_verify_binding_fails_closed_without_a_binding(self) -> None:
+        self._write_attestation()
+        ok, detail = verify_binding(self.reports, self.root)
+        self.assertFalse(ok)
+        self.assertIn("not bound", detail)
+
+    def test_verify_binding_fails_closed_when_the_attestation_is_missing(self) -> None:
+        ok, detail = verify_binding(self.reports, self.root)
+        self.assertFalse(ok)
+        self.assertIn("missing", detail)
 
 
 if __name__ == "__main__":

@@ -249,16 +249,19 @@ class TestUploadDataset(unittest.TestCase):
             (root / "dataset_output/parquet/rag_knowledge_base.parquet").touch()
             (root / "reports/domain_benchmark_100.json").write_text("{}", encoding="utf-8")
             # The privacy attestation: the publisher refuses to upload a
-            # corpus that was not scrubbed by an operational NER layer.
+            # corpus that was not scrubbed by an operational NER layer, and
+            # the attestation must be bound to the artefacts it describes.
+            from ricc.validation.pii_attestation import bind_artifacts
+
+            payload = {
+                "ner_status": "active",
+                "ner_failure_reason": None,
+                "ner_required": True,
+                "ner_quarantined_messages": 0,
+            }
+            bind_artifacts(payload, root)
             (root / "reports/pii_attestation.json").write_text(
-                json.dumps(
-                    {
-                        "ner_status": "active",
-                        "ner_failure_reason": None,
-                        "ner_required": True,
-                        "ner_quarantined_messages": 0,
-                    }
-                ),
+                json.dumps(payload),
                 encoding="utf-8",
             )
             # LORA_MODEL_ZOO.md intentionally absent

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "repo_id": "wwewtech/russian-it-community-corpus",
-  "previous_revision": "edae4a069b34ca3429d6eef0b5727fc93f42e9bb",
+  "previous_revision": "50fb01ce3a85a7d57b72111ae21c5f17bebd05e9",
   "artifacts": {
     "data/full_clean_messages.parquet": {
       "bytes": 178215449,
@@ -19,5 +19,5 @@
       "published_rows": 331789
     }
   },
-  "pinned_revision": "50fb01ce3a85a7d57b72111ae21c5f17bebd05e9"
+  "pinned_revision": "16d58c2e94fae18a41b7ea54a5c59e25c02edffd"
 }

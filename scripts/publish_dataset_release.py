@@ -47,6 +47,9 @@ DATASET_CARD = "reports/DATASET_AND_ANALYTICS.md"
 # The published Zero-PII certificate and the statistical PII attestation.
 CERTIFICATE = "reports/pii_validation_report.json"
 AUDIT_REPORT = "reports/probabilistic_pii_audit.json"
+# The privacy attestation: the NER proof of the corpus, bound to the exact
+# artefacts that are published next to it.
+ATTESTATION = "reports/pii_attestation.json"
 
 
 def _sha256(path: Path) -> str:
@@ -141,6 +144,39 @@ def _require_clean_certificate(root: Path) -> dict[str, Any]:
     return certificate
 
 
+def _require_bound_attestation(root: Path, plan: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """The privacy attestation must prove that THIS corpus was NER-scrubbed.
+
+    Two fail-closed checks: the NER status (an operational engine, nothing
+    quarantined) and the artifact binding (the sha256 and the size of every
+    published artifact). Without the binding the attestation could be a proof
+    about a different build, so it must not travel with these files.
+    """
+    path = root / ATTESTATION
+    if not path.is_file():
+        raise RuntimeError(f"missing privacy attestation: {ATTESTATION}")
+    data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    status = str(data.get("ner_status", "")).strip()
+    if status != "active":
+        raise RuntimeError(f"refusing to publish: the privacy attestation reports ner_status={status or 'unknown'}")
+    quarantined = int(data.get("ner_quarantined_messages", 0) or 0)
+    if quarantined:
+        raise RuntimeError(f"refusing to publish: {quarantined} message(s) quarantined by NER")
+    declared = data.get("artifacts")
+    if not isinstance(declared, dict) or not declared:
+        raise RuntimeError("refusing to publish: the privacy attestation is not bound to the artifacts")
+    for local_rel, hub_rel in ARTIFACTS:
+        entry = declared.get(local_rel)
+        if not isinstance(entry, dict):
+            raise RuntimeError(f"refusing to publish: the privacy attestation does not bind {local_rel}")
+        meta = plan[hub_rel]
+        if str(entry.get("sha256", "")) != meta["sha256"]:
+            raise RuntimeError(f"refusing to publish: the privacy attestation does not match {local_rel}")
+        if entry.get("bytes") != meta["bytes"]:
+            raise RuntimeError(f"refusing to publish: the privacy attestation does not match the size of {local_rel}")
+    return data
+
+
 def _sanitized_audit(root: Path, target: Path) -> Path:
     """The statistical attestation, with the local absolute path removed."""
     audit = json.loads((root / AUDIT_REPORT).read_text(encoding="utf-8"))
@@ -227,6 +263,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"plan: {hub_rel} <- {meta['local'].name} ({meta['bytes']} B, {meta['rows']} rows)")
     certificate = _require_clean_certificate(args.root)
     print(f"certificate: {certificate['verification_status']} ({certificate['verdict_reason']})")
+    attestation = _require_bound_attestation(args.root, plan)
+    print(f"attestation: ner_status={attestation['ner_status']}, bound to {len(attestation['artifacts'])} artifacts")
     if args.dry_run:
         print("dry run: nothing was uploaded")
         return 0
@@ -242,6 +280,7 @@ def main(argv: list[str] | None = None) -> int:
     if card.exists():
         release_files.append((card, "README.md"))
     release_files.append((args.root / CERTIFICATE, "zero_pii_audit_certificate.json"))
+    release_files.append((args.root / ATTESTATION, "pii_attestation.json"))
 
     with tempfile.TemporaryDirectory(prefix="ricc-publish-") as tmp:
         audit_copy = _sanitized_audit(args.root, Path(tmp) / "probabilistic_pii_audit.json")
@@ -261,6 +300,13 @@ def main(argv: list[str] | None = None) -> int:
         if remote.size != meta["bytes"] or remote.lfs is None or str(remote.lfs.sha256) != meta["sha256"]:
             raise RuntimeError(f"remote content mismatch for {hub_rel}")
         print(f"verified {hub_rel}: {remote.size} B, LFS sha256 {remote.lfs.sha256}")
+
+    attestation_remote = siblings.get("pii_attestation.json")
+    if attestation_remote is None:
+        raise RuntimeError("uploaded file is missing on the Hub: pii_attestation.json")
+    if attestation_remote.size != (args.root / ATTESTATION).stat().st_size:
+        raise RuntimeError("remote content mismatch for pii_attestation.json")
+    print(f"verified pii_attestation.json: {attestation_remote.size} B")
 
     target = _write_pin(args.root, revision, plan, previous_revision)
     print(f"pinned revision: {revision} (was {previous_revision})")
