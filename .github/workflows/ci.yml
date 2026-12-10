@@ -60,6 +60,22 @@ jobs:
       - name: Check formatting
         run: ruff format --check .
 
+  workflow-lint:
+    name: Workflow Lint (actionlint)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install actionlint
+        run: |
+          curl -sSLO https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          tar xzf actionlint_1.7.12_linux_amd64.tar.gz actionlint
+          sudo mv actionlint /usr/local/bin/
+
+      - name: Lint workflow definitions
+        run: actionlint -color=false
+
   docs:
     name: Docs Build (strict)
     runs-on: ubuntu-24.04
@@ -416,7 +432,7 @@ jobs:
           for name, spec in stages.items():
               assert 'cmd' in spec, f'stage {name} has no cmd'
               # Every stage must invoke the real script, never an inline
-              # `python -c` block: the inline form is broken on Windows
+              # python -c block: the inline form is broken on Windows
               # (cmd.exe splits the multi-line quoted string).
               assert 'python -c' not in spec['cmd'], f'stage {name} uses an inline python -c block'
           print(f'{len(stages)} DVC stages verified')
@@ -605,13 +621,15 @@ jobs:
               print(f'> The other {total - compliant} are partial or time-boxed runs and are NOT published')
               print('> by the release pipeline. Retraining them is a GPU job, not a code change.')
           "
-          echo "### Training policy" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          python -c "
-          import json
-          from pathlib import Path
-          data = json.loads(Path('reports/lora_policy_compliance.json').read_text(encoding='utf-8'))
-          print(f\"{data['compliant']} / {data['total']} adapters publishable (full epoch over the corpus)\")" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "### Training policy"
+            echo ""
+            python -c "
+            import json
+            from pathlib import Path
+            data = json.loads(Path('reports/lora_policy_compliance.json').read_text(encoding='utf-8'))
+            print(f\"{data['compliant']} / {data['total']} adapters publishable (full epoch over the corpus)\")"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build synthetic parquet fixtures
         run: |
@@ -745,10 +763,12 @@ jobs:
           # The verdict is recorded for humans; the real-corpus gate below
           # is the one that gates the release.
           make slo || true
-          echo "### SLO verdict" >> "$GITHUB_STEP_SUMMARY"
-          echo '```json' >> "$GITHUB_STEP_SUMMARY"
-          cat reports/slo_verdict.json >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "### SLO verdict"
+            echo '```json'
+            cat reports/slo_verdict.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload SLO verdict
         uses: actions/upload-artifact@v7
@@ -847,10 +867,12 @@ jobs:
 
       - name: Publish real-corpus SLO verdict
         run: |
-          echo "### Real-corpus SLO verdict" >> "$GITHUB_STEP_SUMMARY"
-          echo '```json' >> "$GITHUB_STEP_SUMMARY"
-          cat reports/slo_verdict.json >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "### Real-corpus SLO verdict"
+            echo '```json'
+            cat reports/slo_verdict.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload real SLO verdict
         uses: actions/upload-artifact@v7
@@ -992,7 +1014,7 @@ jobs:
   release-preflight:
     name: Release Dry Run (read-only)
     runs-on: ubuntu-24.04
-    needs: [lint, typecheck, test, test-windows, coverage-regression, validate, security, eval-suites, dvc-consistency, dvc-repro, docs, slo-gate-real, hf-secrets-check, package]
+    needs: [lint, workflow-lint, typecheck, test, test-windows, coverage-regression, validate, security, eval-suites, dvc-consistency, dvc-repro, docs, slo-gate-real, hf-secrets-check, package]
     if: >-
       github.event_name == 'release' ||
       (github.event_name == 'workflow_dispatch' && !inputs.dependency_recheck)
