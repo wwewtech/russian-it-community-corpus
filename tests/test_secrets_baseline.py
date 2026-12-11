@@ -21,7 +21,7 @@ BASELINE_PATH = REPO_ROOT / ".secrets.baseline"
 # Lines that must carry `# pragma: allowlist secret` — each was triaged as a
 # benign identifier (pinned public revision, DSN example, test fixtures).
 REQUIRED_PRAGMAS: dict[str, list[str]] = {
-    "ricc/validation/hub_reconciliation.py": ['PINNED_HUB_REVISION = "16d58c2e94fae18a41b7ea54a5c59e25c02edffd"'],
+    "ricc/validation/hub_reconciliation.py": ['PINNED_HUB_REVISION = "a4448cc3966833eb75edb5ce5e0042c5779da2e2"'],
     "ricc/pii/deep_anonymizer.py": ["postgresql://user:pass@host:5432/db"],
     "tests/test_probabilistic_pii_audit.py": [
         "eyJhbGciOiJIUzI1NiJ9",

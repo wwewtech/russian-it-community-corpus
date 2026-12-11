@@ -817,7 +817,7 @@ jobs:
           from pathlib import Path
           from huggingface_hub import hf_hub_download
           repo = 'wwewtech/russian-it-community-corpus'
-          rev = '16d58c2e94fae18a41b7ea54a5c59e25c02edffd'
+          rev = 'a4448cc3966833eb75edb5ce5e0042c5779da2e2'
           out_dir = Path('dataset_output/parquet')
           out_dir.mkdir(parents=True, exist_ok=True)
           for name in ('full_clean_messages', 'sft_dialogues', 'rag_knowledge_base'):

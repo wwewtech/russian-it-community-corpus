@@ -69,7 +69,8 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertIn("Generated", result.stdout)
         catalog = (ROOT / "reports/LORA_MODEL_ZOO.md").read_text(encoding="utf-8")
         self.assertIn("HuggingFaceTB/SmolLM2-135M-Instruct", catalog)
-        self.assertIn("47f5d37f9e08d921f23df2af8fbdaa614cc81bf3", catalog)
+        audit = __import__("json").loads((ROOT / "reports/hf_hub_audit.json").read_text(encoding="utf-8"))
+        self.assertIn(str(audit["revision"]), catalog)
         self.assertNotIn("Qwen", catalog)
         self.assertIn("Full-corpus, full-epoch final adapters | 1", catalog)
 
@@ -206,6 +207,37 @@ class ProvenanceFailureTest(unittest.TestCase):
         response = MagicMock(status_code=404)
         with patch("scripts.lora_provenance.requests.get", return_value=response):
             self.assertIsNone(download_text("owner/repo", "missing.json", repo_type="model", token=None))
+
+    def test_remote_meta_evaluation_requires_training_log(self):
+        """The strict gate needs trainer-state provenance remotely too.
+
+        Regression: evaluate_meta_json wrote only training_meta.json into
+        its temp dir, so EVERY remote adapter failed the log requirement
+        and the audit could never classify a final adapter.
+        """
+        from scripts.lora_provenance import classify_training_meta, evaluate_meta_json
+
+        meta = {
+            "actual_steps": 15798,
+            "required_steps_for_full_epoch": 15798,
+            "corpus_coverage_pct": 100.0,
+            "train_dialogues": 126383,
+            "dataset_total_dialogues": 128019,
+            "holdout_tail_dialogues": 1000,
+            "eval_frac": 0.005,
+            "max_samples": 200000,
+            "dataset_sha256": "0" * 64,
+            "time_budget_hours": None,
+        }
+        without_log = evaluate_meta_json(meta)
+        self.assertFalse(without_log.compliant)
+        self.assertTrue(any("training_log" in r for r in without_log.reasons))
+        self.assertEqual(classify_training_meta(meta), "partial")
+
+        log_text = '{"step": 15798, "loss": 1.3}\n'
+        with_log = evaluate_meta_json(meta, log_text=log_text)
+        self.assertTrue(with_log.compliant, with_log.reasons)
+        self.assertEqual(classify_training_meta(meta, log_text=log_text), "full")
 
 
 if __name__ == "__main__":

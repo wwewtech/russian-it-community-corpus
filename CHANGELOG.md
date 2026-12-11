@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.0] - 2026-12-11
+
+### Added
+- **Split contract before export.** The canonical 1,000-dialogue holdout tail is reserved before derived exports (`reports/split_manifest.json`) and excluded from RAG/DPO and from evaluation retrieval, so it cannot leak into training-side artifacts.
+- **Parallel PII scrubbing.** Corpus scrubbing runs in worker processes with file-based chunk exchange; output order, pseudonym numbering and fail-closed NER semantics are identical to the sequential stream (equivalence-tested).
+- **Workflow lint gate.** CI job `workflow-lint` runs actionlint 1.7.12 over every workflow definition.
+- **Schema-validated DVC intermediates.** Stage artifacts are gzip JSONL validated through pydantic schemas on load instead of pickle (no code execution from a tampered cache).
+
+### Fixed
+- **Trainer `--force` resume trap.** `--force` kept stale checkpoints and resumed from them; on a rebuilt corpus the stale step (21209) exceeded the new `max_steps` (15798), so HF Trainer exited with 0 steps while reporting success. Force now retrains from scratch and removes stale checkpoints; a post-train guard logs an error when actual steps fall short of required.
+- **Registry regeneration dropped `base_model_revision`.** The generator now preserves it from the previous registry when the base model is unchanged (mirroring `hf_model_revision`), so retraining no longer breaks the release catalog and the evaluation loader.
+- **Fail-closed evaluation and release gates.** Perplexity no longer fabricates a number for empty samples (token-weighted, finite-checked), HumanEval container failures are reported as NOT_RUN instead of model failures, a missing drift report holds the SLO gate, and the dataset publisher refuses stale or unbound PII attestations.
+- **Detector gaps.** Email TLD up to 63 chars, Telegram profile URLs, Latin-script author names, chat×year stratification of the probabilistic audit, and a minimum of one sampled message per stratum.
+
+### Changed
+- **Rebuilt canonical corpus** (dvc repro): 2,433,998 clean messages, 128,019 SFT dialogues, 345,836 RAG chunks; DPO preference export disabled (no explicit preference source in the corpus — an intentionally empty file validates as `EMPTY_DISABLED`).
+- **Retrained `smollm2_135m_instruct`** on the rebuilt corpus: 15,798/15,798 steps, 100% corpus coverage, held-out PPL 9.2558 → 7.2447 (first 100 tail dialogues).
+
+
 ## [12.3.0] - 2026-11-22
 
 ### Fixed

@@ -17,11 +17,11 @@ tags:
 
 ## Production release: one verified full-epoch adapter
 
-**`smollm2_135m_instruct`** — base model `HuggingFaceTB/SmolLM2-135M-Instruct`; 21209 / 21209 optimizer steps, 100 % coverage of 169667 trainable dialogues, no wall-clock budget.
+**`smollm2_135m_instruct`** — base model `HuggingFaceTB/SmolLM2-135M-Instruct`; 15798 / 15798 optimizer steps, 100 % coverage of 126383 trainable dialogues, no wall-clock budget.
 
-Trained on the RICC corpus (2.43M messages, 128,045 SFT dialogues).
+Trained on the RICC corpus (2.43M messages, 128,019 SFT dialogues).
 
-The production entry below is verified at immutable Hub revision `47f5d37f9e08d921f23df2af8fbdaa614cc81bf3`. The SHA-256 digest of its safetensors must match the local registry exactly.
+The production entry below is verified at immutable Hub revision `d702365e50e4daa4125459c680afd512ef2c755f`. The SHA-256 digest of its safetensors must match the local registry exactly.
 
 ## Quick start
 
@@ -33,7 +33,7 @@ subfolder = "smollm2_135m_instruct"
 model_id = "HuggingFaceTB/SmolLM2-135M-Instruct"
 base_revision = "12fd25f77366fa6b3b4b768ec3050bf629380bac"
 adapter_hub = "wwewtech/russian-it-community-lora"
-adapter_revision = "47f5d37f9e08d921f23df2af8fbdaa614cc81bf3"
+adapter_revision = "d702365e50e4daa4125459c680afd512ef2c755f"
 
 tokenizer = AutoTokenizer.from_pretrained(adapter_hub, subfolder=subfolder, revision=adapter_revision)
 base = AutoModelForCausalLM.from_pretrained(model_id, revision=base_revision, torch_dtype="auto", device_map="auto")
@@ -66,7 +66,7 @@ Machine-readable per-file audit: [`hf_hub_audit.json`](https://huggingface.co/ww
 
 ## Provenance and limitations
 
-- Immutable adapter revision: `47f5d37f9e08d921f23df2af8fbdaa614cc81bf3`.
+- Immutable adapter revision: `d702365e50e4daa4125459c680afd512ef2c755f`.
 - Immutable base-model revision: `12fd25f77366fa6b3b4b768ec3050bf629380bac`.
 - The adapter weights have been re-checked against the registry after the metadata repair.
 - Older incomplete adapters remain experimental artifacts and MUST NOT be advertised as final models.

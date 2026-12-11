@@ -29,7 +29,7 @@ REPO_ROOT = SCRIPT_ROOT.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from ricc.validation.hub_reconciliation import PINNED_HUB_REVISION  # noqa: E402
-from scripts.lora_provenance import classify_training_meta, sha256_bytes  # noqa: E402
+from scripts.lora_provenance import classify_training_meta, download_text, sha256_bytes  # noqa: E402
 from scripts.release_catalog import validate_registry, write_release_catalog  # noqa: E402
 
 MODEL_REPO = "wwewtech/russian-it-community-lora"
@@ -147,7 +147,12 @@ def preflight(root: Path, tag: str, output: Path, token: str) -> dict[str, Any]:
             if _sha_lfs(network_info) != adapter["safetensors_sha256"]:
                 raise RuntimeError(f"Remote LFS digest mismatch for {slug}")
             meta = _download_metadata(f"{slug}/training_meta.json", model_revision, token)
-            if classify_training_meta(meta) != "full":
+            # The strict policy gate also requires the trainer-state log;
+            # fetch it alongside the meta or classification can never pass.
+            log_text = download_text(
+                MODEL_REPO, f"{slug}/training_log.jsonl", repo_type="model", token=token, revision=model_revision
+            )
+            if classify_training_meta(meta, log_text=log_text) != "full":
                 raise RuntimeError(f"{slug} remote training provenance is not a full epoch")
             if (
                 meta.get("dataset_total_dialogues")

@@ -15,7 +15,7 @@ logger = logging.getLogger("HubReconciliation")
 PINNED_HUB_REPO_ID = "wwewtech/russian-it-community-corpus"
 # Pinned public dataset revision (provable via `git ls-remote` on the Hub repo),
 # not a credential — allowlisted for secret scanners.
-PINNED_HUB_REVISION = "16d58c2e94fae18a41b7ea54a5c59e25c02edffd"  # pragma: allowlist secret
+PINNED_HUB_REVISION = "a4448cc3966833eb75edb5ce5e0042c5779da2e2"  # pragma: allowlist secret
 
 # Canonical mappings between local path and Hub remote path
 PATH_MAPPINGS: dict[str, str] = {

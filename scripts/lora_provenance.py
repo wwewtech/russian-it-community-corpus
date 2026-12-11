@@ -15,11 +15,11 @@ from ricc.lora.policy_gate import evaluate_compliance
 from scripts.release_catalog import published_revision
 
 
-def classify_training_meta(meta: dict[str, Any] | None) -> str:
+def classify_training_meta(meta: dict[str, Any] | None, *, log_text: str | None = None) -> str:
     """Classify a historical artifact without calling it a final model."""
     if not meta:
         return "legacy_no_provenance"
-    policy = evaluate_meta_json(meta)
+    policy = evaluate_meta_json(meta, log_text=log_text)
     if policy.compliant:
         return "full"
     if meta.get("time_budget_hours"):
@@ -27,11 +27,17 @@ def classify_training_meta(meta: dict[str, Any] | None) -> str:
     return "partial"
 
 
-def evaluate_meta_json(meta: dict[str, Any]) -> Any:
-    """Reuse the binding policy without downloading or writing Hub files."""
+def evaluate_meta_json(meta: dict[str, Any], *, log_text: str | None = None) -> Any:
+    """Reuse the binding policy without downloading or writing Hub files.
+
+    The gate also requires the trainer-state log, so remote evaluation
+    must fetch training_log.jsonl alongside the meta (audit does).
+    """
     with tempfile.TemporaryDirectory(prefix="ricc-provenance-") as folder:
         root = Path(folder)
         (root / "training_meta.json").write_text(json.dumps(meta), encoding="utf-8")
+        if log_text:
+            (root / "training_log.jsonl").write_text(log_text, encoding="utf-8")
         return evaluate_compliance(root)
 
 
@@ -86,7 +92,10 @@ def fetch_hub_zoo_records(
                 meta = candidate
             except (json.JSONDecodeError, TypeError) as exc:
                 error = str(exc)
-        local_classification = classify_training_meta(meta)
+        log_text = download_text(
+            repo_id, f"{prefix}/training_log.jsonl", repo_type=repo_type, token=token, revision=revision
+        )
+        local_classification = classify_training_meta(meta, log_text=log_text)
         classification = "legacy_nested_checkpoint" if nested else local_classification
         weight = next(item for item in siblings if item.rfilename == weight_path)
         expected_sha: str | None = None
@@ -112,7 +121,7 @@ def fetch_hub_zoo_records(
         if classification == "full" and expected_sha != actual_lfs_sha:
             classification = "full_mismatched_digest"
             complete = False
-        compliance = evaluate_meta_json(meta) if meta else None
+        compliance = evaluate_meta_json(meta, log_text=log_text) if meta else None
         entries.append(
             {
                 "id": slug,

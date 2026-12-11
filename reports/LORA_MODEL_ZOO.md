@@ -4,7 +4,7 @@
 
 | # | Adapter | Base model | Size (MiB) | SHA-256 |
 | ---: | --- | --- | ---: | --- |
-| 1 | `smollm2_135m_instruct` | `HuggingFaceTB/SmolLM2-135M-Instruct` | 7.06 | `c1fbaaa3ab04313726a4c505440817e2cb967f568ba7019cd6d9240e92fa0c16` |
+| 1 | `smollm2_135m_instruct` | `HuggingFaceTB/SmolLM2-135M-Instruct` | 7.06 | `71ded09bdd8322d27a164fe42fc1d279fc921e7beedb5485535c5642b9c530e4` |
 
 ## Quickstart: verified full-epoch adapter
 
@@ -16,7 +16,7 @@ subfolder = "smollm2_135m_instruct"
 model_id = "HuggingFaceTB/SmolLM2-135M-Instruct"
 base_revision = "12fd25f77366fa6b3b4b768ec3050bf629380bac"
 adapter_hub = "wwewtech/russian-it-community-lora"
-adapter_revision = "47f5d37f9e08d921f23df2af8fbdaa614cc81bf3"
+adapter_revision = "d702365e50e4daa4125459c680afd512ef2c755f"
 
 tokenizer = AutoTokenizer.from_pretrained(adapter_hub, subfolder=subfolder, revision=adapter_revision)
 base = AutoModelForCausalLM.from_pretrained(model_id, revision=base_revision, torch_dtype="auto", device_map="auto")
@@ -41,4 +41,4 @@ Legacy folders remain for reproducibility and are NOT deleted by this catalog up
 | Nested legacy checkpoints under `models/` (NOT final) | 3 |
 | Other partial/altered artifacts (NOT final) | 0 |
 
-Hub audit revision: `47f5d37f9e08d921f23df2af8fbdaa614cc81bf3`.
+Hub audit revision: `d702365e50e4daa4125459c680afd512ef2c755f`.

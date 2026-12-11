@@ -99,7 +99,7 @@ or mismatch (fails the gate).
 
 The real-corpus release gate validates the downloaded Parquet files with
 `scripts/validate_real_corpus.py`. The pinned revision
-`16d58c2e94fae18a41b7ea54a5c59e25c02edffd` contains the current schema
+`a4448cc3966833eb75edb5ce5e0042c5779da2e2` contains the current schema
 metadata; CI enforces names, order, types, version and fingerprint without
 `--allow-legacy-metadata`. The flag remains only for explicitly auditing an
 older local snapshot and is never used by the release gate.

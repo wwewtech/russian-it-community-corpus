@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T09:01:23+00:00",
+  "generated_at": "2026-12-11T10:57:58+00:00",
   "hf_dataset_url": "https://huggingface.co/datasets/wwewtech/russian-it-community-corpus",
   "hf_hub_base": "https://huggingface.co/wwewtech/russian-it-community-lora/tree/main",
   "adapter_count": 56,
@@ -1557,7 +1557,7 @@
       "lora_alpha": 32,
       "lora_dropout": 0.05,
       "base_model_revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
-      "hf_model_revision": "47f5d37f9e08d921f23df2af8fbdaa614cc81bf3",
+      "hf_model_revision": "d702365e50e4daa4125459c680afd512ef2c755f",
       "target_modules": [
         "k_proj",
         "o_proj",
