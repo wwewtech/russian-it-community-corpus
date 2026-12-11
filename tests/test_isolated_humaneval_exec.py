@@ -179,16 +179,23 @@ class TestSandboxEscape(unittest.TestCase):
         right reason, not by accident. The task is reported as failed in
         that case, which the test also pins.
         """
-        if not _docker_available():
-            # No container runtime: the code must not have been executed
-            # at all, and the caller must see an explicit NOT RUN signal
-            # (ContainerUnavailableError), never a silent pass/fail.
-            from ricc.evaluation.official_academic_benchmarks import ContainerUnavailableError
+        from ricc.evaluation.official_academic_benchmarks import ContainerUnavailableError
 
-            with self.assertRaises(ContainerUnavailableError):
-                self._run_escape("container")
-            return
-        result, marker = self._run_escape("container")
+        # No-daemon branch, hermetically: mock the probe rather than
+        # trusting the runner's docker CLI/daemon state (CI Windows
+        # runners ship the CLI with a reachable-but-image-less daemon,
+        # which made _docker_available() true while pulls still failed).
+        with (
+            patch("ricc.evaluation.official_academic_benchmarks._docker_available", return_value=False),
+            self.assertRaises(ContainerUnavailableError),
+        ):
+            self._run_escape("container")
+        if not _docker_available():
+            self.skipTest("docker daemon unavailable in this environment")
+        try:
+            result, marker = self._run_escape("container")
+        except ContainerUnavailableError as exc:
+            self.skipTest(f"container image unavailable in this environment: {exc}")
         self.assertFalse(marker.exists(), "sandbox escape created a file on the host")
         # With Docker the code ran inside the container; the task
         # itself fails (the payload defines no passing behaviour),

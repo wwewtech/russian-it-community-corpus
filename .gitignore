@@ -81,6 +81,9 @@ lora_adapters/**/vocab.json
 lora_adapters/**/merges.txt
 # Adapter runtime logs and regenerable base-model tokenizer artifacts (local only)
 lora_adapters/**/training_log.jsonl
+# ...except the production adapter's trainer-state log: the policy gate
+# requires it in every checkout (CI included) to verify compliance.
+!lora_adapters/smollm2_135m_instruct/training_log.jsonl
 lora_adapters/**/tokenizer.model
 outputs/
 checkpoints/
