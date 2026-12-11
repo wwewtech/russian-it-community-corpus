@@ -207,6 +207,18 @@ def _scan_adapter_dir(adapter_dir: Path) -> AdapterEntry | None:
     published = next((a for a in saved.get("adapters", []) if a.get("slug") == slug), None)
     if published and published.get("hf_model_revision"):
         entry.hf_model_revision = published["hf_model_revision"]
+    # base_model_revision lives in the previous registry, not in a freshly
+    # saved PEFT config (save_pretrained does not write it). Preserve it
+    # when the base model is unchanged, mirroring hf_model_revision above;
+    # without this a retrain silently drops the pin release_catalog and
+    # the evaluation loader both require.
+    if (
+        published
+        and not entry.base_model_revision
+        and published.get("base_model_revision")
+        and published.get("base_model") == entry.base_model
+    ):
+        entry.base_model_revision = published["base_model_revision"]
     return entry
 
 

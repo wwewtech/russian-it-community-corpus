@@ -22,6 +22,7 @@ chains several time-boxed full-corpus runs plus benchmarks in one command.
 
 import argparse
 import gc
+import hashlib
 import json
 import logging
 import math
@@ -449,10 +450,13 @@ def train_and_upload_single_model(
         if not keep_checkpoints:
             remove_checkpoints(out_dir)
 
+        _adapter_sha = hashlib.sha256((out_dir / "adapter_model.safetensors").read_bytes()).hexdigest()
         (out_dir / "README.md").write_text(
             f"# Russian IT Community Corpus — LoRA Adapter\n"
             f"## Base Model: `{model_name}` ({meta['family']} · {meta['params']})\n\n"
-            "Fine-tuned on the **RICC** corpus (2.82M messages, 171.5k SFT dialogues).\n",
+            f"Fine-tuned on the **RICC** corpus ({dataset_total:,} SFT dialogues; "
+            f"{actual_steps} steps, {coverage_pct:.1f}% corpus coverage).\n"
+            f"Adapter SHA-256: `{_adapter_sha}`\n",
             encoding="utf-8",
         )
 
