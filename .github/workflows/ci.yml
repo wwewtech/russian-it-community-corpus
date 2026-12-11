@@ -630,10 +630,10 @@ jobs:
             echo "### Training policy"
             echo ""
             python -c "
-            import json
-            from pathlib import Path
-            data = json.loads(Path('reports/lora_policy_compliance.json').read_text(encoding='utf-8'))
-            print(f\"{data['compliant']} / {data['total']} adapters publishable (full epoch over the corpus)\")"
+          import json
+          from pathlib import Path
+          data = json.loads(Path('reports/lora_policy_compliance.json').read_text(encoding='utf-8'))
+          print(f\"{data['compliant']} / {data['total']} adapters publishable (full epoch over the corpus)\")"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build synthetic parquet fixtures
