@@ -661,26 +661,35 @@ jobs:
         run: python cli.py benchmark
 
       - name: Run Automated PII Sanity & Leak Detection Check
-        if: ${{ hashFiles('dataset_output/parquet/full_clean_messages.parquet') != '' }}
+        # NOTE: file-existence guards use plain shell tests instead of
+        # hashFiles() conditions - the runner's hashFiles expression
+        # evaluation crashed ("Destination is too short") on this job.
         run: |
-          python -c "from pathlib import Path; from ricc.validation.pii_redteam import RedTeamPIIAuditor; auditor = RedTeamPIIAuditor(Path('dataset_output/parquet/full_clean_messages.parquet')); auditor.generate_audit_certificate(Path('reports/pii_validation_report.json'))"
+          if [ -f dataset_output/parquet/full_clean_messages.parquet ]; then
+            python -c "from pathlib import Path; from ricc.validation.pii_redteam import RedTeamPIIAuditor; auditor = RedTeamPIIAuditor(Path('dataset_output/parquet/full_clean_messages.parquet')); auditor.generate_audit_certificate(Path('reports/pii_validation_report.json'))"
+          fi
 
       - name: Validate Generated Datasets
-        if: ${{ hashFiles('dataset_output/parquet/full_clean_messages.parquet') != '' }}
-        run: python cli.py validate
+        run: |
+          if [ -f dataset_output/parquet/full_clean_messages.parquet ]; then
+            python cli.py validate
+          fi
 
       - name: SFT Dialogue Quality Regression
-        if: ${{ hashFiles('dataset_output/parquet/sft_dialogues.parquet') != '' }}
         run: |
-          python -m ricc.monitoring.sft_quality \
-            --input dataset_output/parquet/sft_dialogues.parquet \
-            --report reports/sft_quality_report.json
+          if [ -f dataset_output/parquet/sft_dialogues.parquet ]; then
+            python -m ricc.monitoring.sft_quality \
+              --input dataset_output/parquet/sft_dialogues.parquet \
+              --report reports/sft_quality_report.json
+          fi
 
       - name: Verify Dataset Reconciliation Against Pinned Hub Revision
         # Synthetic fixtures cannot match the pinned public revision; the
         # real-corpus job performs this comparison instead.
-        if: ${{ hashFiles('reports/synthetic_fixture.json') == '' }}
-        run: python -m ricc.validation.hub_reconciliation
+        run: |
+          if [ ! -f reports/synthetic_fixture.json ]; then
+            python -m ricc.validation.hub_reconciliation
+          fi
 
       - name: Upload pipeline artifacts for SLO gate
         uses: actions/upload-artifact@v7
