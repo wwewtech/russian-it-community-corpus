@@ -54,6 +54,15 @@ def compute_lora_zoo_index(
     rendering in :func:`build_lora_zoo_markdown`. Pure (no I/O beyond
     ``Path.stat``), so it is fully covered by unit tests.
     """
+    # A freshly saved PEFT config carries neither immutable revision;
+    # the registry is the pinned source for both (the generator preserves
+    # them there across retrains). Fall back to it before refusing.
+    registry_by_slug: dict[str, Any] = {}
+    registry_path = Path(adapters_dir) / "registry.json"
+    if registry_path.is_file():
+        registry_doc = json.loads(registry_path.read_text(encoding="utf-8"))
+        registry_by_slug = {a.get("slug"): a for a in registry_doc.get("adapters", [])}
+
     results: list[dict[str, Any]] = []
     for d in _local_adapters(Path(adapters_dir)):
         if not is_publishable(d):
@@ -62,8 +71,9 @@ def compute_lora_zoo_index(
         safetensors = d / "adapter_model.safetensors"
         digest = hashlib.sha256(safetensors.read_bytes()).hexdigest()
         config = json.loads((d / "adapter_config.json").read_text(encoding="utf-8"))
-        base_model_revision = str(config.get("revision") or "")
-        hf_model_revision = str(config.get("hf_model_revision") or "")
+        entry = registry_by_slug.get(d.name, {})
+        base_model_revision = str(config.get("revision") or entry.get("base_model_revision") or "")
+        hf_model_revision = str(config.get("hf_model_revision") or entry.get("hf_model_revision") or "")
         if not re.fullmatch(r"[0-9a-f]{40}", base_model_revision):
             raise RuntimeError(f"Missing immutable base-model revision for {d.name}")
         if not re.fullmatch(r"[0-9a-f]{40}", hf_model_revision):

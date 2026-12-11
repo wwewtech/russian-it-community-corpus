@@ -142,6 +142,37 @@ class TestComputeLoraZooIndex(unittest.TestCase):
             self.assertEqual(r["hf_model_repo"], "acme/my-loras")
             self.assertTrue(r["adapter_dir"].startswith("lora_adapters/"))
 
+    def test_revisions_fall_back_to_registry_when_config_lacks_them(self):
+        """A freshly saved PEFT config carries neither immutable revision.
+
+        Regression: finalize refused the retrained production adapter in
+        CI ("Missing immutable base-model revision") because the config
+        had no `revision`/`hf_model_revision` keys; the registry pins both.
+        """
+        adapter = _make_adapter(self.root, "freshconfig")
+        config = json.loads((adapter / "adapter_config.json").read_text(encoding="utf-8"))
+        config.pop("revision")
+        config.pop("hf_model_revision")
+        (adapter / "adapter_config.json").write_text(json.dumps(config), encoding="utf-8")
+        (self.root / "registry.json").write_text(
+            json.dumps(
+                {
+                    "adapters": [
+                        {
+                            "slug": "freshconfig",
+                            "base_model_revision": "3" * 40,
+                            "hf_model_revision": "4" * 40,
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        idx = compute_lora_zoo_index(self.root)
+        record = next(r for r in idx if r["id"] == "freshconfig")
+        self.assertEqual(record["base_model_revision"], "3" * 40)
+        self.assertEqual(record["hf_model_revision"], "4" * 40)
+
     def test_compliant_adapter_requires_immutable_revisions(self):
         for field in ("revision", "hf_model_revision"):
             adapter = _make_adapter(Path(self.tmp.name), f"missing_{field}")
