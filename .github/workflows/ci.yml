@@ -862,7 +862,30 @@ jobs:
         run: python scripts/run_probabilistic_pii_audit.py --parquet dataset_output/parquet/full_clean_messages.parquet --sample-size 100000 --output reports/probabilistic_pii_audit.json
 
       - name: Run real drift monitoring
-        run: python scripts/run_drift_monitoring.py
+        # The frozen reference is the PREVIOUS pinned dataset revision:
+        # download it from the Hub so drift compares this release against
+        # the last published corpus (comparing a snapshot to itself would
+        # always report 'stable'). The local full_clean_messages_reference
+        # .parquet is a developer-machine file and never exists in CI.
+        run: |
+          PREV_PIN=$(python -c "import json; print(json.load(open('reports/pinned_hub_manifest.json', encoding='utf-8'))['previous_revision'])")
+          echo "drift reference = previous pinned revision $PREV_PIN"
+          PREV_PIN="$PREV_PIN" python - <<'PY'
+          import os
+          import shutil
+          from huggingface_hub import hf_hub_download
+
+          src = hf_hub_download(
+              repo_id="wwewtech/russian-it-community-corpus",
+              repo_type="dataset",
+              filename="data/full_clean_messages.parquet",
+              revision=os.environ["PREV_PIN"],
+              token=os.environ.get("HF_TOKEN") or None,
+          )
+          shutil.copyfile(src, "dataset_output/parquet/full_clean_messages_reference.parquet")
+          print(f"reference snapshot: {src}")
+          PY
+          python scripts/run_drift_monitoring.py
 
       - name: Create dataset manifest for real corpus
         run: python -m ricc.validation.artifact_manifest create --root . --manifest reports/dataset_manifest.json
