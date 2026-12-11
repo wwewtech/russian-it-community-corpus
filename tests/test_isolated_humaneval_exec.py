@@ -187,6 +187,10 @@ class TestSandboxEscape(unittest.TestCase):
         # which made _docker_available() true while pulls still failed).
         with (
             patch("ricc.evaluation.official_academic_benchmarks._docker_available", return_value=False),
+            patch(
+                "ricc.evaluation.official_academic_benchmarks._ensure_docker_image",
+                side_effect=ContainerUnavailableError("mocked unavailable"),
+            ),
             self.assertRaises(ContainerUnavailableError),
         ):
             self._run_escape("container")
