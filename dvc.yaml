@@ -16,6 +16,7 @@ stages:
   ingest:
     cmd: python scripts/dvc_stages.py ingest
     deps:
+      - scripts/dvc_stages.py
       # The raw Telegram exports are the actual input of this stage. They
       # are gitignored (they are data, not source) and tracked by DVC, so
       # a change in the corpus re-runs the ingestion.
@@ -42,6 +43,7 @@ stages:
   pii_anonymize:
     cmd: python scripts/dvc_stages.py pii_anonymize
     deps:
+      - scripts/dvc_stages.py
       - ricc/pii/deep_anonymizer.py
       - ricc/pii/regex_scrubber.py
       - ricc/pii/ner_scrubber.py
@@ -56,6 +58,7 @@ stages:
   exact_dedup:
     cmd: python scripts/dvc_stages.py exact_dedup
     deps:
+      - scripts/dvc_stages.py
       - ricc/deduplication/exact_dedup.py
       - ricc/ingestion/schema.py
     outs:
@@ -68,6 +71,7 @@ stages:
   minhash_dedup:
     cmd: python scripts/dvc_stages.py minhash_dedup
     deps:
+      - scripts/dvc_stages.py
       - ricc/deduplication/minhash_lsh.py
       - ricc/settings.py
     outs:
@@ -80,6 +84,7 @@ stages:
   taxonomy:
     cmd: python scripts/dvc_stages.py taxonomy
     deps:
+      - scripts/dvc_stages.py
       - ricc/taxonomy/tagger.py
       - ricc/taxonomy/classifier.py
       - ricc/settings.py
@@ -93,6 +98,7 @@ stages:
   graph:
     cmd: python scripts/dvc_stages.py graph
     deps:
+      - scripts/dvc_stages.py
       - ricc/graph/thread_builder.py
       - ricc/graph/conversation_extractor.py
       - ricc/ingestion/schema.py
@@ -105,6 +111,7 @@ stages:
   extract:
     cmd: python scripts/dvc_stages.py extract
     deps:
+      - scripts/dvc_stages.py
       - ricc/graph/conversation_extractor.py
       - ricc/ingestion/schema.py
       - ricc/settings.py
@@ -120,6 +127,7 @@ stages:
   export:
     cmd: python scripts/dvc_stages.py export
     deps:
+      - scripts/dvc_stages.py
       - ricc/exporter/parquet_exporter.py
       - ricc/exporter/jsonl_exporter.py
       - ricc/exporter/rag_exporter.py
@@ -148,6 +156,7 @@ stages:
   analytics:
     cmd: python scripts/dvc_stages.py analytics
     deps:
+      - scripts/dvc_stages.py
       - ricc/analytics/engine.py
       - ricc/analytics/report_generator.py
       - ricc/analytics/metrics.py
@@ -166,6 +175,7 @@ stages:
   validate:
     cmd: python scripts/dvc_stages.py validate
     deps:
+      - scripts/dvc_stages.py
       - ricc/validation/validator.py
       - ricc/validation/probabilistic_audit.py
       - ricc/validation/artifact_manifest.py
@@ -188,6 +198,7 @@ stages:
   drift:
     cmd: python scripts/dvc_stages.py drift
     deps:
+      - scripts/dvc_stages.py
       - ricc/monitoring/drift.py
       - ricc/settings.py
       # The current snapshot is a real input: changing it must invalidate
@@ -214,6 +225,7 @@ stages:
   slo:
     cmd: python scripts/dvc_stages.py slo
     deps:
+      - scripts/dvc_stages.py
       - scripts/dvc_stages.py
       - ricc/monitoring/slo_gate.py
       - ricc/validation/artifact_manifest.py

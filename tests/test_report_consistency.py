@@ -301,7 +301,6 @@ def verify_readme_metrics(
     pinned: dict[str, int],
 ) -> None:
     """Verify README.md numbers against pipeline execution stats, local registry, Hub zoo index, the JSONL line-validator report and the pinned Hub manifest."""
-    clean_cnt = stats["cleaned_messages_count"]
     sft_cnt = stats["sft_dialogues_count"]
     rag_cnt = stats["rag_chunks_count"]
     nodes_cnt = stats.get("pii_stats", {}).get("community_names_anonymized", 11)
@@ -323,10 +322,17 @@ def verify_readme_metrics(
                 file_to_volume[file_path] = r[2]
 
     # Verify full_clean_messages.parquet volume: the local column against the
-    # pipeline stats, the Hub column against the pinned snapshot.
+    # validated parquet rows (the exporter drops empty-text rows, so this
+    # differs from the stats cleaned count by design), Hub vs the pin.
+    parquet_details = validation.get("parquet_files", {}).get("details", {})
+    messages_rows = int(
+        parquet_details["full_clean_messages.parquet"].get(
+            "valid_lines", parquet_details["full_clean_messages.parquet"]["rows"]
+        )
+    )
     v_clean = file_to_volume.get("dataset_output/parquet/full_clean_messages.parquet", "")
-    assert parse_int_clean(v_clean) == clean_cnt, (
-        f"README.md table full_clean_messages.parquet has {v_clean!r}, expected {clean_cnt}"
+    assert parse_int_clean(v_clean) == messages_rows, (
+        f"README.md table full_clean_messages.parquet has {v_clean!r}, expected {messages_rows} validated rows"
     )
     v_clean_hub = hub_to_volume.get("dataset_output/parquet/full_clean_messages.parquet", "")
     assert parse_int_clean(v_clean_hub) == pinned["dataset_output/parquet/full_clean_messages.parquet"], (
@@ -357,7 +363,10 @@ def verify_readme_metrics(
 
     def _validated_lines(name: str) -> int:
         info = jsonl_details[name]
-        assert info.get("status") == "VALID", f"validation_results.json: {name} has status {info.get('status')!r}"
+        # DPO preference export is disabled by design: an intentionally
+        # empty file validates as EMPTY_DISABLED with 0 lines.
+        allowed = ("VALID", "EMPTY_DISABLED") if name == "dpo_preference_pairs.jsonl" else ("VALID",)
+        assert info.get("status") in allowed, f"validation_results.json: {name} has status {info.get('status')!r}"
         return int(info["valid_lines"])
 
     expected_jsonl = {
@@ -385,7 +394,7 @@ def verify_readme_metrics(
     # 3. Local registry count and audited Hub weight paths are distinct.
     if "61 Audited Weight Paths / 56 Local Adapters" in readme_text:
         assert local_adapters_cnt == 56
-        assert "61 audited weight paths" in readme_text
+        assert "61 audited weight paths" in readme_text, "README.md must state 61 audited weight paths"
         assert "Only `smollm2_135m_instruct` is policy-compliant" in readme_text, (
             "README.md must state that only smollm2_135m_instruct is policy-compliant"
         )
@@ -707,9 +716,10 @@ class TestReportConsistency(unittest.TestCase):
     def test_negative_tampered_readme_number_fails(self):
         """Demonstrates that altering any single number in README.md tables fails."""
         # Mutate the documented cleaned-messages count by one. The number is
-        # taken from the execution stats, not hardcoded: the corpus changes
-        # with every rebuild, and the tamper has to hit the live figure.
-        clean = int(self.stats["cleaned_messages_count"])
+        # taken from the validated parquet rows (the figure the README table
+        # quotes), not hardcoded: it changes with every rebuild.
+        _pq = self.validation["parquet_files"]["details"]["full_clean_messages.parquet"]
+        clean = int(_pq.get("valid_lines", _pq["rows"]))
         original = f"{clean:,} rows"
         self.assertIn(original, self.readme_text)
         tampered = self.readme_text.replace(original, f"{clean + 1:,} rows")

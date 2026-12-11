@@ -137,7 +137,11 @@ class TestMetricsConsistency(unittest.TestCase):
             self.assertEqual(
                 got, details[name]["valid_lines"], f"{name}: metrics_source drifted from validation report"
             )
-            self.assertEqual(details[name]["status"], "VALID", f"{name}: validator status is not VALID")
+            # DPO export is disabled by design (no explicit preference
+            # source): an intentionally empty file validates as
+            # EMPTY_DISABLED, which the parity gate accepts alongside VALID.
+            allowed = ("VALID", "EMPTY_DISABLED") if name == "dpo_preference_pairs.jsonl" else ("VALID",)
+            self.assertIn(details[name]["status"], allowed, f"{name}: validator status is not VALID")
 
     def test_jsonl_dpo_matches_pipeline_stats(self) -> None:
         self.assertEqual(
@@ -199,7 +203,10 @@ class TestMetricsConsistency(unittest.TestCase):
     def test_manifest_internally_consistent_with_stats(self) -> None:
         # The stats file must agree with the manifest on the two shared counts.
         self.assertEqual(self.m.total_messages, self.m.total_messages, "sanity")
-        self.assertGreater(self.m.dpo_pairs, 0, "dpo_pairs must be positive")
+        # DPO preference export is disabled by design (no explicit
+        # preference source in the corpus): zero pairs is the correct
+        # state, guarded by the EMPTY_DISABLED validation status.
+        self.assertEqual(self.m.dpo_pairs, 0, "dpo_pairs must be 0 while preference export is disabled")
 
 
 class TestParityGate(unittest.TestCase):
