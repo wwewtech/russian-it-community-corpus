@@ -333,8 +333,13 @@ def train_and_upload_single_model(
             "adapter_dir": str(out_dir),
         }
 
-    resume_from = latest_checkpoint(out_dir)
-    if resume_from is not None and not force:
+    # --force means retrain from scratch: never resume. Resuming a stale
+    # checkpoint whose global_step already exceeds the new max_steps makes
+    # HF Trainer exit immediately with 0 new steps while still reporting
+    # "finished" (observed 2026-12-11: resumed at 21209 with max_steps
+    # 15798 on a rebuilt corpus, producing a hybrid meta over old weights).
+    resume_from = None if force else latest_checkpoint(out_dir)
+    if resume_from is not None:
         logger.info(f"↻ Resuming {model_id} from {resume_from.name}")
 
     start_time = time.time()
@@ -347,11 +352,14 @@ def train_and_upload_single_model(
         if force and out_dir.exists() and any(out_dir.iterdir()):
             checkpoints = [p for p in out_dir.glob("checkpoint-*") if p.is_dir()]
             clear_non_checkpoint_files(out_dir)
+            # Stale checkpoints belong to a previous dataset/config: keeping
+            # them invites accidental resume (see resume_from above).
+            remove_checkpoints(out_dir)
             if checkpoints:
                 logger.info(
-                    "--force: cleared the finished adapter at %s, keeping %d checkpoint(s) for resume",
-                    out_dir,
+                    "--force: cleared the finished adapter and %d stale checkpoint(s) at %s for retraining",
                     len(checkpoints),
+                    out_dir,
                 )
             else:
                 logger.info("--force: cleared existing adapter at %s for retraining", out_dir)
@@ -414,6 +422,16 @@ def train_and_upload_single_model(
         train_dialogues = len(tokenized_ds)
         coverage_pct = compute_coverage(actual_steps, train_dialogues)
         required_steps = required_steps_for_epoch(train_dialogues)
+        if actual_steps < required_steps:
+            # Never let a short run read as success in the log: the policy
+            # gate will refuse upload, but the operator must see it here.
+            logger.error(
+                "TRAINING INCOMPLETE for %s: actual_steps=%d < required=%d (coverage %.2f%%)",
+                model_id,
+                actual_steps,
+                required_steps,
+                coverage_pct,
+            )
         peak_vram = torch.cuda.max_memory_allocated() if torch.cuda.is_available() else None
 
         eval_loss = next(

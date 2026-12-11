@@ -121,20 +121,21 @@ class TestBudgets(unittest.TestCase):
         self.assertLess(FULL_PROFILE_EVAL_FRAC, 0.1)
 
 
-class TestForceKeepsTheCheckpoints(unittest.TestCase):
-    """``--force`` must not throw away the resume points.
+class TestForceRetrainsFromScratch(unittest.TestCase):
+    """``--force`` retrains from scratch: no resume, no stale checkpoints.
 
-    The canonical full run is 21 420 steps (~25 h on a 3B model). The
-    checkpoints are the only way to CONTINUE such a run instead of
-    starting it again, so ``--force`` deletes the finished adapter but
-    keeps the checkpoints. Deleting them too would make the retraining
-    impossible to resume, and ``save_total_limit=2`` would delete every
-    resume point within a thousand steps.
+    Regression (2026-12-11): --force used to keep old checkpoints and
+    resume from them. On a rebuilt corpus the new max_steps (15798) was
+    BELOW the stale checkpoint step (21209), so HF Trainer exited with
+    0 new steps while reporting "Finished", leaving a hybrid
+    training_meta over old weights. Force must therefore ignore
+    checkpoints entirely and delete them.
     """
 
-    def test_cleanup_keeps_checkpoints_and_removes_the_stale_adapter(self):
-        import shutil
+    def test_cleanup_removes_checkpoints_and_stale_adapter(self):
         import tempfile
+
+        from ricc.lora.checkpoint import clear_non_checkpoint_files, remove_checkpoints
 
         with tempfile.TemporaryDirectory() as tmpdir:
             out_dir = Path(tmpdir) / "demo"
@@ -147,23 +148,88 @@ class TestForceKeepsTheCheckpoints(unittest.TestCase):
             (out_dir / "adapter_config.json").write_text("{}", encoding="utf-8")
             (out_dir / "stale.txt").write_text("old", encoding="utf-8")
 
-            # The cleanup block of the trainer, verbatim.
-            checkpoints = [p for p in out_dir.glob("checkpoint-*") if p.is_dir()]
-            for stale in out_dir.iterdir():
-                if stale in checkpoints:
-                    continue
-                if stale.is_dir():
-                    shutil.rmtree(stale)
-                else:
-                    stale.unlink()
+            # The cleanup block of the trainer (--force branch).
+            clear_non_checkpoint_files(out_dir)
+            remove_checkpoints(out_dir)
 
             remaining = sorted(p.name for p in out_dir.iterdir())
-            self.assertEqual(
-                [n for n in remaining if n.startswith("checkpoint-")],
-                ["checkpoint-100", "checkpoint-200"],
-            )
+            self.assertEqual([n for n in remaining if n.startswith("checkpoint-")], [])
             self.assertNotIn("stale.txt", remaining)
             self.assertNotIn("adapter_model.safetensors", remaining)
+
+    def test_force_never_resumes_but_default_does(self):
+        import tempfile
+        from unittest.mock import MagicMock, patch
+
+        from ricc.lora.batch_train_zoo import train_and_upload_single_model
+
+        class _FakeDataset:
+            def __len__(self) -> int:
+                return 16
+
+            def __getitem__(self, key: str) -> list[list[int]]:
+                return [[1, 2, 3]] * 16
+
+        captured: dict[str, object] = {}
+
+        class _FakeTrainer:
+            def __init__(self, **kwargs: object) -> None:
+                captured.update(kwargs)
+                self.state = MagicMock(global_step=0, log_history=[])
+
+            def train(self, resume_from_checkpoint: object = None) -> MagicMock:
+                captured["resume_from_checkpoint"] = resume_from_checkpoint
+                return MagicMock(training_loss=0.0)
+
+        meta = {
+            "id": "demo_model",
+            "model_name": "Demo",
+            "family": "demo",
+            "params": "135M",
+            "desc": "test",
+        }
+        fake_tokenizer = MagicMock()
+        fake_model = MagicMock()
+        prep_stats = {
+            "supervised_dialogues": 16,
+            "zero_supervised_dropped": 0,
+            "truncated_dialogues": 0,
+            "supervised_tokens": 48,
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_dir = Path(tmpdir) / "demo_model"
+            out_dir.mkdir(parents=True)
+            stale_checkpoint = out_dir / "checkpoint-21209"
+            stale_checkpoint.mkdir()
+            with (
+                patch(
+                    "ricc.lora.batch_train_zoo._load_training_model_and_tokenizer",
+                    return_value=(fake_tokenizer, fake_model, []),
+                ),
+                patch(
+                    "ricc.lora.batch_train_zoo._prepare_tokenized_dataset",
+                    return_value=(_FakeDataset(), None, 16, prep_stats),
+                ),
+                patch("ricc.lora.batch_train_zoo.Trainer", _FakeTrainer),
+                patch(
+                    "ricc.lora.batch_train_zoo.latest_checkpoint",
+                    return_value=stale_checkpoint,
+                ) as latest_mock,
+            ):
+                train_and_upload_single_model(
+                    meta,
+                    dataset_path="unused.jsonl",
+                    base_output_dir=Path(tmpdir),
+                    max_steps=15798,
+                    max_samples=200000,
+                    eval_frac=0.005,
+                    holdout_tail=1000,
+                    upload=False,
+                    force=True,
+                )
+            self.assertIsNone(captured["resume_from_checkpoint"])
+            latest_mock.assert_not_called()
+            self.assertFalse(stale_checkpoint.exists())
 
     def test_the_default_checkpoint_limit_keeps_several_resume_points(self):
         """Two checkpoints are not enough for a 21 420-step run."""
