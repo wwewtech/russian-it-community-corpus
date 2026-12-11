@@ -3,332 +3,443 @@ stages:
   ingest:
     cmd: python scripts/dvc_stages.py ingest
     deps:
-    - path: ricc/ingestion/loader.py
-      hash: md5
-      md5: 9dc9f9e8255e33684d4a754100f14c28
-      size: 8008
-    - path: ricc/ingestion/schema.py
-      hash: md5
-      md5: 6dae7ac6a782b6a8a92796bf02cf6082
-      size: 1687
-    - path: ricc/settings.py
-      hash: md5
-      md5: dbf470d81ac7276477df003f5f06f9a2
-      size: 25430
     - path: ricc/bootstrap.py
       hash: md5
       md5: 903a96e9d83274c8f699a87a1cc91a3c
       size: 3037
-    outs:
-    - path: dataset_output/intermediate/raw_messages.pkl.gz
+    - path: ricc/ingestion/loader.py
       hash: md5
-      md5: '00000000000000000000000000000000'
-      size: 0
-  pii_anonymize:
-    cmd: python scripts/dvc_stages.py pii_anonymize
-    deps:
-    - path: ricc/pii/deep_anonymizer.py
-      hash: md5
-      md5: 279affb44c2e12e3305ef7e2e6fecc01
-      size: 14279
-    - path: ricc/pii/regex_scrubber.py
-      hash: md5
-      md5: aa843a312fd27c23f7c5f95027ce3ce0
-      size: 9666
-    - path: ricc/pii/ner_scrubber.py
-      hash: md5
-      md5: be7c2742ffdc7c852b1706701e4bfe3f
-      size: 7954
-    - path: ricc/pii/anonymizer.py
-      hash: md5
-      md5: 6454a8785b3cae9047d70fc70ca16957
-      size: 1910
+      md5: 2dd13c32108f941ab33b12e3cff3a94e
+      size: 10292
     - path: ricc/ingestion/schema.py
       hash: md5
-      md5: 6dae7ac6a782b6a8a92796bf02cf6082
+      md5: fa017bb47889d5512b049e9c0cc3ba13
       size: 1687
     - path: ricc/settings.py
       hash: md5
-      md5: dbf470d81ac7276477df003f5f06f9a2
-      size: 25430
-    outs:
-    - path: dataset_output/intermediate/cleaned_messages.pkl.gz
+      md5: 2f548bf7721cbf54bc84c8d36a1e724c
+      size: 25681
+    - path: scripts/dvc_stages.py
       hash: md5
-      md5: '00000000000000000000000000000000'
-      size: 0
+      md5: 2ff0131d71b1aab5158d04eb87cbfeb5
+      size: 19531
+    outs:
+    - path: dataset_output/intermediate/raw_chats.json
+      hash: md5
+      md5: eba215f523e6cb4df68df5fab180039a
+      size: 1722
+    - path: dataset_output/intermediate/raw_messages.jsonl.gz
+      hash: md5
+      md5: d05f38133cd709f867da881810eccaf2
+      size: 231685627
+  pii_anonymize:
+    cmd: python scripts/dvc_stages.py pii_anonymize
+    deps:
+    - path: ricc/ingestion/schema.py
+      hash: md5
+      md5: fa017bb47889d5512b049e9c0cc3ba13
+      size: 1687
+    - path: ricc/pii/anonymizer.py
+      hash: md5
+      md5: 007156c6b0989c62a2f894b7f2a07b44
+      size: 1948
+    - path: ricc/pii/deep_anonymizer.py
+      hash: md5
+      md5: 41bd220067d7e3e0874029810e2c3efb
+      size: 28776
+    - path: ricc/pii/ner_scrubber.py
+      hash: md5
+      md5: 479053b40fd755779c976ad8edc63938
+      size: 12964
+    - path: ricc/pii/regex_scrubber.py
+      hash: md5
+      md5: ddc8d7681c918b9873e73983f362836f
+      size: 11969
+    - path: ricc/settings.py
+      hash: md5
+      md5: 2f548bf7721cbf54bc84c8d36a1e724c
+      size: 25681
+    - path: scripts/dvc_stages.py
+      hash: md5
+      md5: 2ff0131d71b1aab5158d04eb87cbfeb5
+      size: 19531
+    outs:
+    - path: dataset_output/intermediate/cleaned_messages.jsonl.gz
+      hash: md5
+      md5: 5086146c89386331411c5e764c20f43c
+      size: 190972942
   exact_dedup:
     cmd: python scripts/dvc_stages.py exact_dedup
     deps:
     - path: ricc/deduplication/exact_dedup.py
       hash: md5
-      md5: e60255820cf3320c8946ad650382fb3e
-      size: 2865
+      md5: e3b875f65f38171f4671f876d0153d3f
+      size: 4370
     - path: ricc/ingestion/schema.py
       hash: md5
-      md5: 6dae7ac6a782b6a8a92796bf02cf6082
+      md5: fa017bb47889d5512b049e9c0cc3ba13
       size: 1687
-    outs:
-    - path: dataset_output/intermediate/dedup_exact.pkl.gz
+    - path: scripts/dvc_stages.py
       hash: md5
-      md5: '00000000000000000000000000000000'
-      size: 0
+      md5: 2ff0131d71b1aab5158d04eb87cbfeb5
+      size: 19531
+    outs:
+    - path: dataset_output/intermediate/dedup_exact.aliases.json
+      hash: md5
+      md5: 17cd3a4bbbb0836d21f632872be9c668
+      size: 2684690
+    - path: dataset_output/intermediate/dedup_exact.jsonl.gz
+      hash: md5
+      md5: fd1e2c17c2a4ef18fc0b468279386af8
+      size: 181144496
   minhash_dedup:
     cmd: python scripts/dvc_stages.py minhash_dedup
     deps:
     - path: ricc/deduplication/minhash_lsh.py
       hash: md5
-      md5: 110ef84f74e83a9bf3976cb280ca4669
-      size: 12037
+      md5: c217f7031e1948e46444038cdf6af955
+      size: 13643
     - path: ricc/settings.py
       hash: md5
-      md5: dbf470d81ac7276477df003f5f06f9a2
-      size: 25430
-    outs:
-    - path: dataset_output/intermediate/dedup_minhash.pkl.gz
+      md5: 2f548bf7721cbf54bc84c8d36a1e724c
+      size: 25681
+    - path: scripts/dvc_stages.py
       hash: md5
-      md5: '00000000000000000000000000000000'
-      size: 0
+      md5: 2ff0131d71b1aab5158d04eb87cbfeb5
+      size: 19531
+    outs:
+    - path: dataset_output/intermediate/dedup_minhash.aliases.json
+      hash: md5
+      md5: b645c96e956bafac6ccf66ebe339d222
+      size: 2748154
+    - path: dataset_output/intermediate/dedup_minhash.jsonl.gz
+      hash: md5
+      md5: 3f01dcd1d5626bb7eebd046d2b82fc26
+      size: 180814044
   taxonomy:
     cmd: python scripts/dvc_stages.py taxonomy
     deps:
+    - path: ricc/settings.py
+      hash: md5
+      md5: 2f548bf7721cbf54bc84c8d36a1e724c
+      size: 25681
+    - path: ricc/taxonomy/classifier.py
+      hash: md5
+      md5: e7238f698d734b3bad78da68a6c676f3
+      size: 2854
     - path: ricc/taxonomy/tagger.py
       hash: md5
       md5: 2e52d108935070df45bae4c014e96634
       size: 4605
-    - path: ricc/taxonomy/classifier.py
+    - path: scripts/dvc_stages.py
       hash: md5
-      md5: c496896ba40a8ea57c6d53fe8e0ec0ae
-      size: 1975
-    - path: ricc/settings.py
-      hash: md5
-      md5: dbf470d81ac7276477df003f5f06f9a2
-      size: 25430
+      md5: 2ff0131d71b1aab5158d04eb87cbfeb5
+      size: 19531
     outs:
-    - path: dataset_output/intermediate/tagged_messages.pkl.gz
+    - path: dataset_output/intermediate/tagged.aliases.json
       hash: md5
-      md5: '00000000000000000000000000000000'
-      size: 0
+      md5: b645c96e956bafac6ccf66ebe339d222
+      size: 2748154
+    - path: dataset_output/intermediate/tagged_messages.jsonl.gz
+      hash: md5
+      md5: fd01b319aa08b07c71248dd88eb94da9
+      size: 182451043
   graph:
     cmd: python scripts/dvc_stages.py graph
     deps:
-    - path: ricc/graph/thread_builder.py
-      hash: md5
-      md5: c14ed3e25378e7441eb1be72e9abcaa3
-      size: 5444
     - path: ricc/graph/conversation_extractor.py
       hash: md5
-      md5: f23ac407473b1f8209a5946bc1dc42d4
-      size: 14145
+      md5: 36a573541c8bf2d0f4bbbfc35c2243e0
+      size: 23412
+    - path: ricc/graph/thread_builder.py
+      hash: md5
+      md5: 07cf693b047e6a95bafd7a921e0beb87
+      size: 8223
     - path: ricc/ingestion/schema.py
       hash: md5
-      md5: 6dae7ac6a782b6a8a92796bf02cf6082
+      md5: fa017bb47889d5512b049e9c0cc3ba13
       size: 1687
     - path: ricc/settings.py
       hash: md5
-      md5: dbf470d81ac7276477df003f5f06f9a2
-      size: 25430
-    outs:
-    - path: dataset_output/intermediate/threaded_messages.pkl.gz
+      md5: 2f548bf7721cbf54bc84c8d36a1e724c
+      size: 25681
+    - path: scripts/dvc_stages.py
       hash: md5
-      md5: '00000000000000000000000000000000'
-      size: 0
+      md5: 2ff0131d71b1aab5158d04eb87cbfeb5
+      size: 19531
+    outs:
+    - path: dataset_output/intermediate/threaded_messages.jsonl.gz
+      hash: md5
+      md5: 76cad883387ee83a426dc6bd7a798206
+      size: 187135615
   extract:
     cmd: python scripts/dvc_stages.py extract
     deps:
     - path: ricc/graph/conversation_extractor.py
       hash: md5
-      md5: f23ac407473b1f8209a5946bc1dc42d4
-      size: 14145
+      md5: 36a573541c8bf2d0f4bbbfc35c2243e0
+      size: 23412
     - path: ricc/ingestion/schema.py
       hash: md5
-      md5: 6dae7ac6a782b6a8a92796bf02cf6082
+      md5: fa017bb47889d5512b049e9c0cc3ba13
       size: 1687
     - path: ricc/settings.py
       hash: md5
-      md5: dbf470d81ac7276477df003f5f06f9a2
-      size: 25430
-    outs:
-    - path: dataset_output/intermediate/extracted.pkl.gz
+      md5: 2f548bf7721cbf54bc84c8d36a1e724c
+      size: 25681
+    - path: scripts/dvc_stages.py
       hash: md5
-      md5: '00000000000000000000000000000000'
-      size: 0
+      md5: 2ff0131d71b1aab5158d04eb87cbfeb5
+      size: 19531
+    outs:
+    - path: dataset_output/intermediate/extracted_dpo.jsonl.gz
+      hash: md5
+      md5: d54480a525fde8831b8b1214f4a1358b
+      size: 56
+    - path: dataset_output/intermediate/extracted_rag.jsonl.gz
+      hash: md5
+      md5: 262cefbe9f3393d7f8e64a00d8775630
+      size: 119451857
+    - path: dataset_output/intermediate/extracted_sft.jsonl.gz
+      hash: md5
+      md5: 3fc03a3e9f6b19a61751d89c6fc6fb6b
+      size: 36331494
   export:
     cmd: python scripts/dvc_stages.py export
     deps:
-    - path: ricc/exporter/parquet_exporter.py
-      hash: md5
-      md5: 421847efe3fe583a9c547ee28b81c483
-      size: 24870
-    - path: ricc/exporter/jsonl_exporter.py
-      hash: md5
-      md5: 6c6ec0d53df59433c29c23cda8095bb4
-      size: 5647
-    - path: ricc/exporter/rag_exporter.py
-      hash: md5
-      md5: de0f3f09727477cc03d0e23bbd701896
-      size: 1372
     - path: ricc/exporter/dpo_exporter.py
       hash: md5
-      md5: ea1d2335be56fd4cacb7e1e05916b6ec
-      size: 1383
+      md5: 30104525037c63acf5cb2b7ac1054bdd
+      size: 1437
+    - path: ricc/exporter/jsonl_exporter.py
+      hash: md5
+      md5: 1d2d80185ac8791b9f988bc05f35de0a
+      size: 6545
+    - path: ricc/exporter/parquet_exporter.py
+      hash: md5
+      md5: 3d30351a1b13b5064861d327e6719564
+      size: 24870
+    - path: ricc/exporter/rag_exporter.py
+      hash: md5
+      md5: 659c9779c2cd98317cf8970a1dae9f77
+      size: 1425
     - path: ricc/ingestion/schema.py
       hash: md5
-      md5: 6dae7ac6a782b6a8a92796bf02cf6082
+      md5: fa017bb47889d5512b049e9c0cc3ba13
       size: 1687
     - path: ricc/settings.py
       hash: md5
-      md5: dbf470d81ac7276477df003f5f06f9a2
-      size: 25430
+      md5: 2f548bf7721cbf54bc84c8d36a1e724c
+      size: 25681
+    - path: scripts/dvc_stages.py
+      hash: md5
+      md5: 2ff0131d71b1aab5158d04eb87cbfeb5
+      size: 19531
     outs:
-    - path: dataset_output/parquet/full_clean_messages.parquet
+    - path: dataset_output/jsonl/dpo_preference_pairs.jsonl
       hash: md5
-      md5: '00000000000000000000000000000000'
-      size: 0
-    - path: dataset_output/parquet/sft_dialogues.parquet
-      hash: md5
-      md5: '00000000000000000000000000000000'
-      size: 0
-    - path: dataset_output/parquet/rag_knowledge_base.parquet
-      hash: md5
-      md5: '00000000000000000000000000000000'
-      size: 0
-    - path: dataset_output/jsonl/sft_sharegpt_format.jsonl
-      hash: md5
-      md5: '00000000000000000000000000000000'
-      size: 0
-    - path: dataset_output/jsonl/sft_alpaca_format.jsonl
-      hash: md5
-      md5: '00000000000000000000000000000000'
-      size: 0
-    - path: dataset_output/jsonl/sft_openai_messages.jsonl
-      hash: md5
-      md5: '00000000000000000000000000000000'
+      md5: d41d8cd98f00b204e9800998ecf8427e
       size: 0
     - path: dataset_output/jsonl/rag_chunks_kb.jsonl
       hash: md5
-      md5: '00000000000000000000000000000000'
-      size: 0
-    - path: dataset_output/jsonl/dpo_preference_pairs.jsonl
+      md5: 1752b2d877123ee6f98b61c4101f4fbd
+      size: 599523053
+    - path: dataset_output/jsonl/sft_alpaca_format.jsonl
       hash: md5
-      md5: '00000000000000000000000000000000'
-      size: 0
+      md5: ec7f4a346d4d361d4ea663629f6c223d
+      size: 141694167
+    - path: dataset_output/jsonl/sft_openai_messages.jsonl
+      hash: md5
+      md5: 028af42e48e6d9e0474e311393425402
+      size: 198332400
+    - path: dataset_output/jsonl/sft_sharegpt_format.jsonl
+      hash: md5
+      md5: 0ee21ae6423a8322bba72ffd722d8c63
+      size: 151020360
+    - path: dataset_output/parquet/full_clean_messages.parquet
+      hash: md5
+      md5: 3bd0f61ff9e9cffb99c910032e81262e
+      size: 173946197
+    - path: dataset_output/parquet/rag_knowledge_base.parquet
+      hash: md5
+      md5: 395c869e69490815f412bf85ceaaa05f
+      size: 136241896
+    - path: dataset_output/parquet/sft_dialogues.parquet
+      hash: md5
+      md5: af09c157d46a4f0204e27394d0463e7a
+      size: 36687450
   analytics:
     cmd: python scripts/dvc_stages.py analytics
     deps:
     - path: ricc/analytics/engine.py
       hash: md5
-      md5: aee8d1c4b6f0ad4990794c859e0b98c2
-      size: 32127
-    - path: ricc/analytics/report_generator.py
-      hash: md5
-      md5: 2402964f25415b47ea759bf8607e0003
-      size: 16049
+      md5: e6a916d9e46374bd4d4a01bcabecedc4
+      size: 33322
     - path: ricc/analytics/metrics.py
       hash: md5
-      md5: 125017bea9d3240ca808852b2f5243f1
-      size: 3307
+      md5: b47c65e42ab48365ec74e7e9ec6a7ded
+      size: 3481
     - path: ricc/analytics/network.py
       hash: md5
       md5: a7d8494a9e096c68e7f4b7548d050688
       size: 5321
+    - path: ricc/analytics/report_generator.py
+      hash: md5
+      md5: 3aaa2f8c8ef6294dde6d2b3a7a880ded
+      size: 16154
+    - path: ricc/settings.py
+      hash: md5
+      md5: 2f548bf7721cbf54bc84c8d36a1e724c
+      size: 25681
     - path: ricc/validation/benchmark.py
       hash: md5
       md5: dc3735943a8d39307a874abceaa8606f
       size: 43355
-    - path: ricc/settings.py
+    - path: scripts/dvc_stages.py
       hash: md5
-      md5: dbf470d81ac7276477df003f5f06f9a2
-      size: 25430
+      md5: 2ff0131d71b1aab5158d04eb87cbfeb5
+      size: 19531
     outs:
-    - path: reports/analytics_summary.json
-      hash: md5
-      md5: '00000000000000000000000000000000'
-      size: 0
     - path: reports/DEEP_ANALYTICAL_REPORT.md
       hash: md5
-      md5: '00000000000000000000000000000000'
-      size: 0
+      md5: 398f6f93be9f7bded64fe133f0b69cd9
+      size: 12201
+    - path: reports/analytics_summary.json
+      hash: md5
+      md5: ca76c131dcbcc7a363b38943de1d49e1
+      size: 37560
     - path: reports/domain_benchmark_100.json
       hash: md5
-      md5: '00000000000000000000000000000000'
-      size: 0
+      md5: e424ddb07733c26f867eee4e6d877e40
+      size: 40638
   validate:
     cmd: python scripts/dvc_stages.py validate
     deps:
-    - path: ricc/validation/validator.py
-      hash: md5
-      md5: 2fb2cb7ac05972ad02f128f644ce0db0
-      size: 10867
-    - path: ricc/validation/probabilistic_audit.py
-      hash: md5
-      md5: 90e7e0c4526199dabc27fe255a8e6bf0
-      size: 17722
-    - path: ricc/validation/artifact_manifest.py
-      hash: md5
-      md5: 14f6ce55a1cd274212a11e6a25af4c47
-      size: 11547
-    - path: ricc/validation/hub_reconciliation.py
-      hash: md5
-      md5: e7e21b8e18e1593bb9d4cb7bba82ff5c
-      size: 8907
     - path: ricc/pii/regex_scrubber.py
       hash: md5
-      md5: aa843a312fd27c23f7c5f95027ce3ce0
-      size: 9666
+      md5: ddc8d7681c918b9873e73983f362836f
+      size: 11969
     - path: ricc/settings.py
       hash: md5
-      md5: dbf470d81ac7276477df003f5f06f9a2
-      size: 25430
-    outs:
-    - path: reports/validation_results.json
+      md5: 2f548bf7721cbf54bc84c8d36a1e724c
+      size: 25681
+    - path: ricc/validation/artifact_manifest.py
       hash: md5
-      md5: '00000000000000000000000000000000'
-      size: 0
+      md5: 52c0df7dc567c71aedb1bad7adceec75
+      size: 11824
+    - path: ricc/validation/hub_reconciliation.py
+      hash: md5
+      md5: 1c7dd134e16167465c4ea8ba3c1f1ae4
+      size: 9374
+    - path: ricc/validation/probabilistic_audit.py
+      hash: md5
+      md5: 6ba8ac0a66f906662a5198a09c1089ad
+      size: 22808
+    - path: ricc/validation/validator.py
+      hash: md5
+      md5: 7284cfb0ab2dcea67af9a09bde71d0ee
+      size: 12356
+    - path: scripts/dvc_stages.py
+      hash: md5
+      md5: 2ff0131d71b1aab5158d04eb87cbfeb5
+      size: 19531
+    params:
+      params.yaml:
+        pii_audit.confidence: 0.99
+        pii_audit.max_leak_tolerance: 0.0001
+        pii_audit.sample_size: 100000
+    outs:
+    - path: reports/dataset_manifest.json
+      hash: md5
+      md5: 34ad8d01a40412483ddf83a03be0ef23
+      size: 4702
     - path: reports/probabilistic_pii_audit.json
       hash: md5
-      md5: '00000000000000000000000000000000'
-      size: 0
+      md5: 2763a690705e6ee0a748811ebe98ee51
+      size: 9813
+    - path: reports/validation_results.json
+      hash: md5
+      md5: 8f02dd49b2bf912e4f7a4617ec31dd4b
+      size: 2712
   drift:
     cmd: python scripts/dvc_stages.py drift
     deps:
+    - path: dataset_output/parquet/full_clean_messages.parquet
+      hash: md5
+      md5: 3bd0f61ff9e9cffb99c910032e81262e
+      size: 173946197
     - path: ricc/monitoring/drift.py
       hash: md5
       md5: 770bcc442927561a2890afa704e486e9
       size: 10974
     - path: ricc/settings.py
       hash: md5
-      md5: dbf470d81ac7276477df003f5f06f9a2
-      size: 25430
+      md5: 2f548bf7721cbf54bc84c8d36a1e724c
+      size: 25681
+    - path: scripts/dvc_stages.py
+      hash: md5
+      md5: 2ff0131d71b1aab5158d04eb87cbfeb5
+      size: 19531
+    params:
+      params.yaml:
+        drift.js_moderate: 0.2
+        drift.js_stable: 0.05
+        drift.length_buckets: 10
+        drift.psi_moderate: 0.25
+        drift.psi_stable: 0.1
+        drift.vocab_jaccard_moderate: 0.75
+        drift.vocab_jaccard_stable: 0.9
+        drift.vocab_top_k: 500
     outs:
     - path: reports/drift_report.json
       hash: md5
-      md5: '00000000000000000000000000000000'
-      size: 0
+      md5: aad218a592fbb4aa201f38c26ee037cd
+      size: 1266
   slo:
     cmd: python scripts/dvc_stages.py slo
     deps:
-    - path: scripts/dvc_stages.py
+    - path: reports/dataset_manifest.json
       hash: md5
-      md5: 0623598a78a27fb8c882edb0c9a21a59
-      size: 12359
+      md5: 34ad8d01a40412483ddf83a03be0ef23
+      size: 4702
+    - path: reports/drift_report.json
+      hash: md5
+      md5: aad218a592fbb4aa201f38c26ee037cd
+      size: 1266
+    - path: reports/probabilistic_pii_audit.json
+      hash: md5
+      md5: 2763a690705e6ee0a748811ebe98ee51
+      size: 9813
+    - path: reports/validation_results.json
+      hash: md5
+      md5: 8f02dd49b2bf912e4f7a4617ec31dd4b
+      size: 2712
     - path: ricc/monitoring/slo_gate.py
       hash: md5
-      md5: 516f73af8730ad10bc9ecb9cbe754fe2
-      size: 8657
-    - path: ricc/validation/artifact_manifest.py
-      hash: md5
-      md5: 14f6ce55a1cd274212a11e6a25af4c47
-      size: 11547
-    - path: ricc/validation/hub_reconciliation.py
-      hash: md5
-      md5: e7e21b8e18e1593bb9d4cb7bba82ff5c
-      size: 8907
+      md5: 14e3d2217265115991fa64af615857d7
+      size: 12290
     - path: ricc/settings.py
       hash: md5
-      md5: dbf470d81ac7276477df003f5f06f9a2
-      size: 25430
+      md5: 2f548bf7721cbf54bc84c8d36a1e724c
+      size: 25681
+    - path: ricc/validation/artifact_manifest.py
+      hash: md5
+      md5: 52c0df7dc567c71aedb1bad7adceec75
+      size: 11824
+    - path: ricc/validation/hub_reconciliation.py
+      hash: md5
+      md5: 1c7dd134e16167465c4ea8ba3c1f1ae4
+      size: 9374
+    - path: scripts/dvc_stages.py
+      hash: md5
+      md5: 2ff0131d71b1aab5158d04eb87cbfeb5
+      size: 19531
+    - path: scripts/dvc_stages.py
+      hash: md5
+      md5: 2ff0131d71b1aab5158d04eb87cbfeb5
+      size: 19531
     outs:
     - path: reports/slo_verdict.json
       hash: md5
-      md5: '00000000000000000000000000000000'
-      size: 0
+      md5: 31526bca510d469ccf73a8bb3998e5a9
+      size: 1157

@@ -69,7 +69,7 @@ dataset_info:
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
 [![Total Messages](https://img.shields.io/badge/Clean%20Messages-2.43M-blue.svg)](#key-metrics)
 [![SFT Dialogues](https://img.shields.io/badge/SFT%20Dialogues-128.0k-purple.svg)](#sft-dialogues)
-[![RAG Knowledge Chunks](https://img.shields.io/badge/RAG%20Chunks-346.0k-orange.svg)](#rag-knowledge-base)
+[![RAG Knowledge Chunks](https://img.shields.io/badge/RAG%20Chunks-345.8k-orange.svg)](#rag-knowledge-base)
 [![Chronology](https://img.shields.io/badge/Timeline-2017--2026%20(9%20years)-brightgreen.svg)](#chronology)
 [![Privacy](https://img.shields.io/badge/Privacy-Anonymized%20Nodes-success.svg)](#privacy-protocol)
 
@@ -91,7 +91,7 @@ sft_ds = load_dataset("wwewtech/russian-it-community-corpus", "sft_dialogues", s
 print(f"Loaded SFT dataset: {len(sft_ds):,} dialogues")
 print("Sample dialogue:", sft_ds[0]["messages"][:2])
 
-# 2. RAG Technical Knowledge Base (346.0k segmented documents)
+# 2. RAG Technical Knowledge Base (345.8k segmented documents)
 rag_ds = load_dataset("wwewtech/russian-it-community-corpus", "rag_knowledge_base", split="train")
 print(f"Loaded RAG knowledge base: {len(rag_ds):,} chunks")
 
@@ -115,7 +115,7 @@ print(f"Loaded Full corpus: {len(full_ds):,} records")
 | **1. Ingestion** | Multi-Source Export Ingestion | Merging 11 community nodes (`community_node_01`..`11`) across 2017–2026 into 2.43M unified records. |
 | **2. Anonymization** | Natasha NER & Case-Aware Scrubber | Inflection across 6 Russian cases, Telegram handle mapping, and regex scrubbing for phones, crypto, keys. |
 | **3. Deduplication** | MinHash LSH (128 Permutations) | Duplicate and spam removal at 0.80 Jaccard threshold + 8-domain taxonomy classification. |
-| **4. DAG Reconstruction**| Thread Builder & Extractor | Reconstructing reply trees, extracting 128.0k SFT dialogues ($\ge 3.0$ score) and 346.0k RAG chunks. |
+| **4. DAG Reconstruction**| Thread Builder & Extractor | Reconstructing reply trees, extracting 128.0k SFT dialogues ($\ge 3.0$ score) and 345.8k RAG chunks. |
 | **5. Multi-Split Export**| Parquet & JSONL Exporters | Generating zstd Parquet (`full`, `sft`, `rag`) and JSONL splits (`ShareGPT`, `Alpaca`, `ChatML`, `DPO`). |
 
 ---
@@ -124,13 +124,13 @@ print(f"Loaded Full corpus: {len(full_ds):,} records")
 
 | Metric | Verified Value | Description |
 | :--- | :--- | :--- |
-| **Clean Messages** | `2,573,767` | Deduplicated and anonymized messages |
-| **Unique Participants** | `199,428` | Pseudonymized author identifiers (`Developer_XXXXX`) |
+| **Clean Messages** | `2,573,776` | Deduplicated and anonymized messages |
+| **Unique Participants** | `199,433` | Pseudonymized author identifiers (`Developer_XXXXX`) |
 | **Date Range** | `Aug 06, 2017 — Aug 22, 2026` | 3,303 continuous days of community history |
-| **Total Words** | `33,840,816` | Technical Russian and mixed English terminology |
-| **Estimated BPE Tokens** | `44,580,487` | BPE token count approximation (~44.58M tokens) |
-| **SFT Dialogues** | `128,045` | Multi-turn threads scored for technical depth ($\ge 3.0$) |
-| **RAG Knowledge Chunks** | `345,954` | Cohesive problem-solving context blocks |
+| **Total Words** | `33,840,794` | Technical Russian and mixed English terminology |
+| **Estimated BPE Tokens** | `44,580,456` | BPE token count approximation (~44.58M tokens) |
+| **SFT Dialogues** | `128,019` | Multi-turn threads scored for technical depth ($\ge 3.0$) |
+| **RAG Knowledge Chunks** | `345,836` | Cohesive problem-solving context blocks |
 | **DPO Preference Pairs** | `0` | Pairs with chosen answers and heuristic negative baselines; verified in [`reports/pipeline_execution_stats.json`](pipeline_execution_stats.json) |
 
 ---
@@ -200,7 +200,7 @@ Chunked technical discussions formatted for dense embedding indexing (Qdrant, Ch
 
 ## SFT Subset — Real Composition & Known Limitations
 
-Computed directly from `data/sft_dialogues.parquet` (128,045 dialogues):
+Computed directly from `data/sft_dialogues.parquet` (128,019 dialogues):
 
 | Property | Value |
 | :--- | :--- |

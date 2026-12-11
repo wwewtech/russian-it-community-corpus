@@ -249,7 +249,16 @@ def verify_lora_model_zoo(zoo_text: str, zoo_index: dict) -> None:
         )
 
 
-def verify_dataset_and_analytics(analytics_text: str, stats: dict, zoo_index: dict) -> None:
+def verify_dataset_and_analytics(
+    analytics_text: str,
+    stats: dict,
+    zoo_index: dict,
+    *,
+    expected_clean: int,
+    expected_sft: int,
+    expected_rag: int,
+    expected_dpo: int,
+) -> None:
     """Verify reports/DATASET_AND_ANALYTICS.md against pipeline stats and zoo index."""
     if "61 audited historical weight paths" in analytics_text:
         assert zoo_index["total_adapters"] == 1, "the release catalog contains only the full-epoch adapter"
@@ -273,10 +282,11 @@ def verify_dataset_and_analytics(analytics_text: str, stats: dict, zoo_index: di
         if val_str.isdigit():
             metrics_map[metric_name] = int(val_str)
 
-    expected_clean = stats["cleaned_messages_count"]
-    expected_sft = stats["sft_dialogues_count"]
-    expected_rag = stats["rag_chunks_count"]
-    expected_dpo = stats["dpo_pairs_count"]
+    # Expected values are supplied by the caller from the canonical
+    # artifacts (analytics volume for Clean Messages, validated parquet
+    # rows for SFT/RAG, validated JSONL lines for DPO) — not from the
+    # direct-pipeline stats file, which may describe a different build
+    # than the post-repro artifacts.
 
     assert metrics_map.get("Clean Messages") == expected_clean, (
         f"Clean Messages in Key Metrics table: {metrics_map.get('Clean Messages')}, expected {expected_clean}"
@@ -301,8 +311,16 @@ def verify_readme_metrics(
     pinned: dict[str, int],
 ) -> None:
     """Verify README.md numbers against pipeline execution stats, local registry, Hub zoo index, the JSONL line-validator report and the pinned Hub manifest."""
-    sft_cnt = stats["sft_dialogues_count"]
-    rag_cnt = stats["rag_chunks_count"]
+    # Parquet-row expectations come from the validation report (canonical
+    # repro artifacts), not the direct-pipeline stats file.
+    _pq_rows = validation.get("parquet_files", {}).get("details", {})
+
+    def _parquet_rows(name: str) -> int:
+        info = _pq_rows[name]
+        return int(info.get("valid_lines", info["rows"]))
+
+    sft_cnt = _parquet_rows("sft_dialogues.parquet")
+    rag_cnt = _parquet_rows("rag_knowledge_base.parquet")
     nodes_cnt = stats.get("pii_stats", {}).get("community_names_anonymized", 11)
     local_adapters_cnt = local_registry["adapter_count"]
     hub_adapters_cnt = zoo_index["total_adapters"]
@@ -622,8 +640,18 @@ class TestReportConsistency(unittest.TestCase):
         verify_lora_model_zoo(self.zoo_md_text, self.zoo_index)
 
     def test_dataset_and_analytics_consistency(self):
-        """reports/DATASET_AND_ANALYTICS.md matches pipeline_execution_stats.json & zoo index."""
-        verify_dataset_and_analytics(self.analytics_text, self.stats, self.zoo_index)
+        """reports/DATASET_AND_ANALYTICS.md matches the canonical artifacts & zoo index."""
+        analytics_summary = json.loads((REPO_ROOT / "reports" / "analytics_summary.json").read_text(encoding="utf-8"))
+        parquet_details = self.validation["parquet_files"]["details"]
+        verify_dataset_and_analytics(
+            self.analytics_text,
+            self.stats,
+            self.zoo_index,
+            expected_clean=int(analytics_summary["volume_statistics"]["total_messages"]),
+            expected_sft=int(parquet_details["sft_dialogues.parquet"]["rows"]),
+            expected_rag=int(parquet_details["rag_knowledge_base.parquet"]["rows"]),
+            expected_dpo=int(self.validation["jsonl_files"]["details"]["dpo_preference_pairs.jsonl"]["valid_lines"]),
+        )
 
     def test_readme_metrics_consistency(self):
         """README.md dataset numbers and LoRA counts match execution stats, registry, and zoo index."""
