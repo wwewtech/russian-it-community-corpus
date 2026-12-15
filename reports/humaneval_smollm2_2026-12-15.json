@@ -1,0 +1,87 @@
+{
+  "benchmark": "HumanEval (suite-identical scoring, container isolation via WSL docker)",
+  "adapter": "smollm2_135m_instruct",
+  "adapter_provenance": {
+    "mode": "registry_pinned",
+    "base_model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+    "base_revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+    "adapter_revision": "d702365e50e4daa4125459c680afd512ef2c755f",
+    "adapter_source": "local",
+    "policy_compliant": true
+  },
+  "generated_at_utc": "2026-12-15T12:41:57.088452+00:00",
+  "elapsed_sec": 2754.8,
+  "pass_at_1_pct": {
+    "base": 0.0,
+    "rag": 0.0,
+    "lora": 0.0,
+    "hybrid": 0.0
+  },
+  "wilson95": {
+    "base": [
+      0.0,
+      8.8
+    ],
+    "rag": [
+      0.0,
+      8.8
+    ],
+    "lora": [
+      0.0,
+      8.8
+    ],
+    "hybrid": [
+      0.0,
+      8.8
+    ]
+  },
+  "significance": {
+    "base_vs_lora": {
+      "n_pairs": 40,
+      "both_pass": 0,
+      "a_only_pass": 0,
+      "b_only_pass": 0,
+      "neither_pass": 40,
+      "discordant": 0,
+      "difference_in_proportion": 0.0,
+      "p_value": 1.0,
+      "confidence": 0.95,
+      "significant": false,
+      "verdict": "not significant (the variants are not distinguishable)",
+      "variant_a": "base",
+      "variant_b": "lora"
+    },
+    "base_vs_hybrid": {
+      "n_pairs": 40,
+      "both_pass": 0,
+      "a_only_pass": 0,
+      "b_only_pass": 0,
+      "neither_pass": 40,
+      "discordant": 0,
+      "difference_in_proportion": 0.0,
+      "p_value": 1.0,
+      "confidence": 0.95,
+      "significant": false,
+      "verdict": "not significant (the variants are not distinguishable)",
+      "variant_a": "base",
+      "variant_b": "hybrid"
+    },
+    "lora_vs_hybrid": {
+      "n_pairs": 40,
+      "both_pass": 0,
+      "a_only_pass": 0,
+      "b_only_pass": 0,
+      "neither_pass": 40,
+      "discordant": 0,
+      "difference_in_proportion": 0.0,
+      "p_value": 1.0,
+      "confidence": 0.95,
+      "significant": false,
+      "verdict": "not significant (the variants are not distinguishable)",
+      "variant_a": "lora",
+      "variant_b": "hybrid"
+    }
+  },
+  "n_tasks": 40,
+  "not_run_records": 0
+}
