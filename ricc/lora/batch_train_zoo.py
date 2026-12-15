@@ -165,7 +165,10 @@ def _load_training_model_and_tokenizer(meta: dict[str, Any]) -> tuple[Any, Any, 
 
     grad_ckpt: Any = getattr(model, "gradient_checkpointing_enable", None)
     if callable(grad_ckpt):
-        grad_ckpt()
+        # Non-reentrant checkpointing: the reentrant default can corrupt
+        # the autograd graph under newer torch (observed 2026-12-16 as a
+        # CUDA illegal-memory-access abort ~1,700 steps into the 1.7B run).
+        grad_ckpt(gradient_checkpointing_kwargs={"use_reentrant": False})
 
     target_mods = detect_target_modules(model)
     peft_config = LoraConfig(
