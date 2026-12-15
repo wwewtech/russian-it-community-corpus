@@ -179,6 +179,32 @@ def _load_training_model_and_tokenizer(meta: dict[str, Any]) -> tuple[Any, Any, 
     return tokenizer, get_peft_model(model, peft_config), target_mods
 
 
+REDACTION_PLACEHOLDER = "[PERSON_REDACTED]"
+
+
+def drop_placeholders_from_targets(messages: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
+    """Remove redaction placeholders from ASSISTANT turns only.
+
+    Measured on the canonical corpus (2026-12-15): 26.7% of supervised
+    target words are the placeholder, and the adapter trained on them
+    emits placeholders from the first token (RuMMLU 0/50 vs base 13/50).
+    Inputs keep their placeholders — only targets lose them. A leading
+    space before a placeholder is removed with it; other whitespace
+    (including code indentation) is left untouched. Returns the new
+    message list and the number of placeholders removed.
+    """
+    dropped = 0
+    out: list[dict[str, Any]] = []
+    for msg in messages:
+        content = msg.get("content")
+        if msg.get("role") in ("assistant", "gpt") and isinstance(content, str) and REDACTION_PLACEHOLDER in content:
+            dropped += content.count(REDACTION_PLACEHOLDER)
+            cleaned = content.replace(f" {REDACTION_PLACEHOLDER}", "").replace(REDACTION_PLACEHOLDER, "")
+            msg = {**msg, "content": cleaned}
+        out.append(msg)
+    return out, dropped
+
+
 def _prepare_tokenized_dataset(
     dataset_path: str,
     tokenizer: Any,
@@ -188,6 +214,7 @@ def _prepare_tokenized_dataset(
     holdout_tail: int,
     eval_frac: float,
     seed: int,
+    placeholder_target: str = "keep",
 ) -> tuple[Any, Any, int, dict[str, int]]:
     """Load, slice holdout tail, tokenize with assistant-only loss masking, split eval.
 
@@ -211,7 +238,9 @@ def _prepare_tokenized_dataset(
     if len(raw_ds) > max_samples:
         raw_ds = raw_ds.select(range(max_samples))
 
-    stats = {"truncated": 0}
+    if placeholder_target not in ("keep", "drop"):
+        raise ValueError(f"placeholder_target must be 'keep' or 'drop', got {placeholder_target!r}")
+    stats = {"truncated": 0, "placeholder_dropped": 0}
 
     def _prefix_len(msgs_slice: list[dict[str, Any]], generation_prompt: bool) -> int:
         text = render_chat_prompt(tokenizer, msgs_slice, add_generation_prompt=generation_prompt)
@@ -219,6 +248,9 @@ def _prepare_tokenized_dataset(
 
     def format_dialogue(example: dict[str, Any], _tokenizer: Any = tokenizer) -> dict[str, Any]:
         msgs = example.get("messages", [])
+        if placeholder_target == "drop":
+            msgs, dropped = drop_placeholders_from_targets(msgs)
+            stats["placeholder_dropped"] += dropped
         if not msgs:
             return cast("dict[str, Any]", {"input_ids": [], "labels": []})
         full_text = render_chat_prompt(_tokenizer, msgs, add_generation_prompt=False)
@@ -310,6 +342,7 @@ def train_and_upload_single_model(
     holdout_tail: int = 0,
     time_budget_hours: float | None = None,
     save_total_limit: int = 10,
+    placeholder_target: str = "keep",
 ) -> dict[str, Any]:
     if dataset_path is None:
         dataset_path = str(settings.JSONL_OUTPUT_DIR / "sft_openai_messages.jsonl")
@@ -374,6 +407,7 @@ def train_and_upload_single_model(
             holdout_tail=holdout_tail,
             eval_frac=eval_frac,
             seed=seed,
+            placeholder_target=placeholder_target,
         )
 
         total_tokens = int(sum(len(ids) for ids in tokenized_ds["input_ids"]))
@@ -496,6 +530,8 @@ def train_and_upload_single_model(
                     "seed": seed,
                     "lora": {"r": 16, "lora_alpha": 32, "lora_dropout": 0.05, "target_modules": target_mods},
                     "prompt_masking": True,
+                    "placeholder_target": placeholder_target,
+                    "placeholder_dropped_from_targets": prep_stats.get("placeholder_dropped", 0),
                     "train_loss": round(train_loss, 4),
                     "eval_loss": round(eval_loss, 4) if eval_loss is not None else None,
                     "eval_perplexity": round(eval_perplexity, 2) if eval_perplexity is not None else None,
@@ -640,6 +676,15 @@ def main() -> None:
     )
     parser.add_argument("--no-upload", action="store_true", help="Skip Hugging Face upload")
     parser.add_argument(
+        "--placeholder-target",
+        choices=["keep", "drop"],
+        default="keep",
+        help=(
+            "keep: train on [PERSON_REDACTED] placeholders in assistant targets (historical behaviour); "
+            "drop: remove them from targets only (inputs unchanged) - prevents the placeholder-emission prior"
+        ),
+    )
+    parser.add_argument(
         "--report-dir",
         type=Path,
         default=settings.REPORTS_DIR,
@@ -753,6 +798,7 @@ def main() -> None:
             holdout_tail=args.holdout_tail,
             time_budget_hours=args.hours,
             save_total_limit=args.save_total_limit,
+            placeholder_target=args.placeholder_target,
         )
         results.append(res)
         if not args.no_report:

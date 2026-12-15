@@ -27,6 +27,7 @@ from ricc.lora.batch_train_zoo import (  # noqa: E402
     _fmt_metric,
     _prepare_tokenized_dataset,
     detect_target_modules,
+    drop_placeholders_from_targets,
     param_tier,
     update_run_report,
 )
@@ -439,6 +440,78 @@ class TestAssistantOnlyLabels(unittest.TestCase):
         rows = [{"messages": [{"role": "assistant", "content": "only turn"}]}]
         with self.assertRaisesRegex(ValueError, "holdout_tail"):
             self._prepare(rows, holdout_tail=1)
+
+
+class TestPlaceholderTargetDrop(unittest.TestCase):
+    """Targets must be able to drop [PERSON_REDACTED] (placeholder prior fix)."""
+
+    def _write_jsonl(self, rows: list[dict]) -> str:
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8") as tmp:
+            for row in rows:
+                tmp.write(json.dumps(row, ensure_ascii=False) + "\n")
+        return tmp.name
+
+    def test_helper_drops_only_assistant_placeholders(self) -> None:
+        msgs = [
+            {"role": "user", "content": "привет [PERSON_REDACTED]"},
+            {"role": "assistant", "content": "ответ [PERSON_REDACTED] и [PERSON_REDACTED] снова"},
+            {"role": "gpt", "content": "[PERSON_REDACTED] в начале"},
+        ]
+        out, dropped = drop_placeholders_from_targets(msgs)
+        self.assertEqual(dropped, 3)
+        self.assertIn("[PERSON_REDACTED]", out[0]["content"])  # user untouched
+        self.assertEqual(out[1]["content"], "ответ и снова")
+        self.assertNotIn("[PERSON_REDACTED]", out[2]["content"])
+
+    def _prepare_with_mode(self, rows: list[dict], mode: str):  # noqa: ANN202
+        tok = _FakeTokenizer()
+        result = _prepare_tokenized_dataset(
+            self._write_jsonl(rows),
+            tok,
+            max_seq_length=512,
+            max_samples=10**9,
+            holdout_tail=0,
+            eval_frac=0.0,
+            seed=42,
+            placeholder_target=mode,
+        )
+        return tok, result
+
+    @staticmethod
+    def _supervised_text(tok: _FakeTokenizer, train_ds) -> str:  # noqa: ANN001
+        inv = {v: k for k, v in tok._vocab.items()}
+        return " ".join(inv[i] for i in train_ds[0]["labels"] if i != -100)
+
+    def test_drop_removes_placeholders_from_supervised_labels(self) -> None:
+        rows = [
+            {
+                "messages": [
+                    {"role": "system", "content": "sys"},
+                    {"role": "user", "content": "кто это написал вчера"},
+                    {"role": "assistant", "content": "Это написал [PERSON_REDACTED] вчера вечером"},
+                ]
+            }
+        ]
+        tok, (train_ds, _e, _t, stats) = self._prepare_with_mode(rows, "drop")
+        self.assertEqual(stats["placeholder_dropped"], 1)
+        supervised = self._supervised_text(tok, train_ds)
+        self.assertNotIn("PERSON", supervised)
+        self.assertNotIn("REDACTED", supervised)
+        self.assertIn("написал", supervised)
+
+    def test_keep_is_the_unchanged_default(self) -> None:
+        rows = [
+            {
+                "messages": [
+                    {"role": "user", "content": "кто это написал вчера"},
+                    {"role": "assistant", "content": "Это написал [PERSON_REDACTED] вчера вечером"},
+                ]
+            }
+        ]
+        tok, (train_ds, _e, _t, stats) = self._prepare_with_mode(rows, "keep")
+        self.assertEqual(stats["placeholder_dropped"], 0)
+        supervised = self._supervised_text(tok, train_ds)
+        self.assertIn("REDACTED", supervised)
 
 
 if __name__ == "__main__":
