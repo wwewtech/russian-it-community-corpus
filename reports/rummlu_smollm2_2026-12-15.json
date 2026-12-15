@@ -1,0 +1,87 @@
+{
+  "benchmark": "RuMMLU_CS (50 questions, suite-identical scoring)",
+  "adapter": "smollm2_135m_instruct",
+  "adapter_provenance": {
+    "mode": "registry_pinned",
+    "base_model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+    "base_revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+    "adapter_revision": "d702365e50e4daa4125459c680afd512ef2c755f",
+    "adapter_source": "local",
+    "policy_compliant": true
+  },
+  "generated_at_utc": "2026-12-15T11:53:34.397783+00:00",
+  "elapsed_sec": 1560.3,
+  "accuracy_pct": {
+    "base": 26.0,
+    "rag": 0.0,
+    "lora": 0.0,
+    "hybrid": 0.0
+  },
+  "wilson95": {
+    "base": [
+      15.9,
+      39.6
+    ],
+    "rag": [
+      0.0,
+      7.1
+    ],
+    "lora": [
+      0.0,
+      7.1
+    ],
+    "hybrid": [
+      0.0,
+      7.1
+    ]
+  },
+  "significance": {
+    "base_vs_lora": {
+      "n_pairs": 50,
+      "both_pass": 0,
+      "a_only_pass": 13,
+      "b_only_pass": 0,
+      "neither_pass": 37,
+      "discordant": 13,
+      "difference_in_proportion": -0.26,
+      "p_value": 0.000244,
+      "confidence": 0.95,
+      "significant": true,
+      "verdict": "significant",
+      "variant_a": "base",
+      "variant_b": "lora"
+    },
+    "base_vs_hybrid": {
+      "n_pairs": 50,
+      "both_pass": 0,
+      "a_only_pass": 13,
+      "b_only_pass": 0,
+      "neither_pass": 37,
+      "discordant": 13,
+      "difference_in_proportion": -0.26,
+      "p_value": 0.000244,
+      "confidence": 0.95,
+      "significant": true,
+      "verdict": "significant",
+      "variant_a": "base",
+      "variant_b": "hybrid"
+    },
+    "lora_vs_hybrid": {
+      "n_pairs": 50,
+      "both_pass": 0,
+      "a_only_pass": 0,
+      "b_only_pass": 0,
+      "neither_pass": 50,
+      "discordant": 0,
+      "difference_in_proportion": 0.0,
+      "p_value": 1.0,
+      "confidence": 0.95,
+      "significant": false,
+      "verdict": "not significant (the variants are not distinguishable)",
+      "variant_a": "lora",
+      "variant_b": "hybrid"
+    }
+  },
+  "n_questions": 50,
+  "note": "HumanEval NOT_RUN (no docker on this machine); RuMMLU leg only."
+}
