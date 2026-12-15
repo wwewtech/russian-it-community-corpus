@@ -117,6 +117,26 @@ class TestParallelScrubEquivalence(unittest.TestCase):
         second = DeepPIIAnonymizer(enable_ner=False).process_all_parallel(messages, workers=3)
         self.assertEqual(self._project(first), self._project(second))
 
+    def test_parallel_consume_drains_input_and_matches(self) -> None:
+        """consume=True surrenders the input list (peak = one corpus).
+
+        The drained list must be empty on return and the output identical
+        to the sequential stream, stats included.
+        """
+        base = self._corpus()
+        messages = [
+            message.model_copy(update={"msg_id": copy_index * 100 + message.msg_id})
+            for copy_index in range(300)
+            for message in base
+        ]
+        expected = DeepPIIAnonymizer(enable_ner=False).process_all(list(messages))
+
+        parallel = DeepPIIAnonymizer(enable_ner=False)
+        actual = parallel.process_all_parallel(messages, workers=2, consume=True)
+
+        self.assertEqual(messages, [])
+        self.assertEqual(self._project(actual), self._project(expected))
+
 
 class TestNERFailClosed(unittest.TestCase):
     def test_unavailable_engine_raises_in_strict_mode(self) -> None:

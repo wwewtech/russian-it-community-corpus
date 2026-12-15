@@ -162,7 +162,9 @@ def stage_pii_anonymize() -> None:
     # (identical output/order/numbering); author+forward registration
     # happens inside process_all_parallel before workers start.
     anonymizer = DeepPIIAnonymizer(enable_ner=True)
-    cleaned = anonymizer.process_all_parallel(raw_messages, workers=min(8, os.cpu_count() or 1))
+    # consume=True: raw_messages is drained as chunks hit disk (the stage
+    # input file is the durable copy, the in-memory list is not needed).
+    cleaned = anonymizer.process_all_parallel(raw_messages, workers=min(8, os.cpu_count() or 1), consume=True)
     # Privacy attestation: the release gate and the publisher must be able to
     # tell an NER-scrubbed corpus from a regex-only one.
     write_attestation(anonymizer, settings.REPORTS_DIR)

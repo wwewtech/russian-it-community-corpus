@@ -184,8 +184,11 @@ class MasterDataPipeline:
             # numbering and fail-closed NER semantics are identical to the
             # sequential stream; see DeepPIIAnonymizer.process_all_parallel.
             if len(raw_messages) >= 50_000:
+                # consume=True: the raw list is drained chunk by chunk as
+                # the parallel scrubber writes its exchange files, so the
+                # stage peak is one corpus, not raw + cleaned together.
                 self.cleaned_messages = self.anonymizer.process_all_parallel(
-                    raw_messages, workers=min(8, os.cpu_count() or 1)
+                    raw_messages, workers=min(8, os.cpu_count() or 1), consume=True
                 )
             else:
                 self.cleaned_messages = list(self.anonymizer.process_stream(_drain(), raw_messages))
@@ -212,22 +215,42 @@ class MasterDataPipeline:
         # Stage 3: Exact & MinHash LSH Deduplication
         with _stage_guard("deduplication"), time_stage("deduplication"):
             pipeline_logger.stage_start("deduplication")
-            # Both deduplicators stream: only the fingerprints and the
-            # signature block are kept, not a second copy of the corpus.
-            unique_exact, exact_dupes = self.exact_dedup.deduplicate(self.cleaned_messages)
-            self.cleaned_messages, lsh_dupes = self.minhash_lsh.deduplicate_messages(unique_exact)
+            # Chain the two streaming deduplicators directly instead of
+            # materialising the exact-dedup output list first: the list
+            # path kept the input list, the exact-output list and the
+            # minhash-output list alive at once (~41 MB of reference
+            # arrays at 2.57M rows; the message objects are shared).
+            # Both stream variants share their implementation with the
+            # list variants, so order, representative choice and
+            # same-chat aliases are identical.
+            stage3_input = self.cleaned_messages
+            counts = {"exact_in": 0, "exact_out": 0}
+
+            def _count_exact_in() -> Iterator[CleanedMessage]:
+                for msg in stage3_input:
+                    counts["exact_in"] += 1
+                    yield msg
+
+            def _count_exact_out() -> Iterator[CleanedMessage]:
+                for msg in self.exact_dedup.deduplicate_stream(_count_exact_in()):
+                    counts["exact_out"] += 1
+                    yield msg
+
+            self.cleaned_messages = list(self.minhash_lsh.deduplicate_stream(_count_exact_out(), show_progress=True))
             # Same-chat aliases of removed duplicates, for reply re-linking
             # in the graph stage (transitive resolution happens there).
             self._parent_aliases = {
                 **self.exact_dedup.removed_aliases,
                 **self.minhash_lsh.removed_aliases,
             }
-            # The exact-dedup intermediate list is dead weight from here on:
-            # release it before taxonomy batches build the next full copy.
-            del unique_exact
-            total_removed = exact_dupes + lsh_dupes
+            total_removed = len(stage3_input) - len(self.cleaned_messages)
             record_stage_messages("deduplication", total_removed)
-            pipeline_logger.stage_end("deduplication", success=True, removed=total_removed)
+            pipeline_logger.stage_end(
+                "deduplication",
+                success=True,
+                removed=total_removed,
+                exact_removed=counts["exact_in"] - counts["exact_out"],
+            )
 
         # Stage 4: Domain Taxonomy & Technical Keyword Tagging
         with _stage_guard("taxonomy_tagging"), time_stage("taxonomy_tagging"):

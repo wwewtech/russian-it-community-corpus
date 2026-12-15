@@ -501,7 +501,9 @@ class DeepPIIAnonymizer:
             "name_forms": sorted(self.name_forms_to_mask),
         }
 
-    def process_all_parallel(self, messages: list[NormalizedMessage], *, workers: int = 8) -> list[CleanedMessage]:
+    def process_all_parallel(
+        self, messages: list[NormalizedMessage], *, workers: int = 8, consume: bool = False
+    ) -> list[CleanedMessage]:
         """Scrub a materialised corpus across worker processes, in order.
 
         Author/forward registration runs in this process first (the
@@ -512,6 +514,12 @@ class DeepPIIAnonymizer:
         back into ``self.stats``. Fail-closed NER semantics are preserved:
         a worker NER failure raises out of the pool instead of yielding
         unscreened text.
+
+        With ``consume=True`` the caller surrenders the input list: each
+        chunk is deleted from the front as soon as it is written to disk,
+        so the peak is one corpus (raw remainder + growing output), not
+        two. The list is empty on return. Only the parallel path drains;
+        the sequential fallback leaves the list intact.
         """
         if workers < 1:
             raise ValueError("workers must be >= 1")
@@ -545,6 +553,10 @@ class DeepPIIAnonymizer:
                     chunk_path = root / f"chunk_{i:04d}.jsonl.gz"
                     _dump_jsonl_gz((m.model_dump(mode="json") for m in messages[start:stop]), chunk_path)
                     jobs.append((i, str(chunk_path), str(root / f"result_{i:04d}.jsonl.gz")))
+                    if consume:
+                        del messages[:stop]
+                        start = 0
+                        continue
                 start = stop
             with mp.Pool(
                 processes=workers,

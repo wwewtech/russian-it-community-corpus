@@ -138,8 +138,15 @@ class TestMasterDataPipelineRunAll(unittest.TestCase):
         # seven-stage contract documented in the module docstring.
         with (
             patch.object(pipeline.anonymizer, "process_stream", return_value=iter(["m1"])) as pii,
-            patch.object(pipeline.exact_dedup, "deduplicate", return_value=(["m1"], 0)) as exact,
-            patch.object(pipeline.minhash_lsh, "deduplicate_messages", return_value=(["m1"], 0)) as lsh,
+            # Stage 3 chains the streaming variants (no intermediate lists).
+            # The minhash mock must CONSUME its input stream - generators
+            # are lazy, so without consumption the exact stage never runs.
+            patch.object(pipeline.exact_dedup, "deduplicate_stream", return_value=iter(["m1"])) as exact,
+            patch.object(
+                pipeline.minhash_lsh,
+                "deduplicate_stream",
+                side_effect=lambda stream, **kwargs: iter(list(stream)),
+            ) as lsh,
             patch.object(pipeline.tagger, "tag_batch", return_value=["m1"]) as tagger,
             patch.object(pipeline.dag_builder, "build_threads", return_value=(["m1"], {1: ["m1"]})) as dag,
             patch.object(pipeline.conv_extractor, "extract_sft_dialogues", return_value=[]) as sft,
