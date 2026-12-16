@@ -235,8 +235,16 @@ def load_tokenizer_and_base_model(
     return tokenizer, model
 
 
-def load_adapter_runtime(spec: Any, *, retry: bool = False) -> tuple[Any, Any]:
-    """Load a base and its exact adapter from a resolved production spec."""
+def load_adapter_runtime(spec: Any, *, retry: bool = False, root: Path | None = None) -> tuple[Any, Any]:
+    """Load a base and its exact adapter from a resolved production spec.
+
+    ``root`` must be the same repository root the spec was resolved
+    against: without it ``local_adapter_path`` falls back to the
+    installed source tree and silently loads a DIFFERENT adapter of the
+    same slug (observed 2026-12-16: a staging evaluation of the retrained
+    1.7B adapter loaded the legacy repo weights and reported 32% instead
+    of the retrained adapter's 2%).
+    """
     from ricc.lora.production import local_adapter_path
 
     hub = spec.source == "hub"
@@ -248,7 +256,7 @@ def load_adapter_runtime(spec: Any, *, retry: bool = False) -> tuple[Any, Any]:
         tokenizer_subfolder=spec.subfolder if hub else None,
         retry=retry,
     )
-    adapter_source = spec.adapter_repo if hub else local_adapter_path(spec)
+    adapter_source = spec.adapter_repo if hub else local_adapter_path(spec, root=root)
     model = attach_lora_adapter(
         base,
         adapter_source,
@@ -314,7 +322,7 @@ def load_evaluation_models(
     except Exception as exc:
         raise RuntimeError(f"LoRA adapter '{adapter_id}' could not be loaded: {exc}") from exc
     if spec.base_model == model_name:
-        tokenizer, lora = load_adapter_runtime(spec)
+        tokenizer, lora = load_adapter_runtime(spec, root=root)
         provenance = {
             "mode": "registry_pinned",
             "base_model": spec.base_model,

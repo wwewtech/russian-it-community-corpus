@@ -305,6 +305,59 @@ class TestLoadAdapterRuntime(unittest.TestCase):
         self.assertEqual(peft_kwargs["revision"], spec.adapter_revision)
         self.assertEqual(peft_kwargs["subfolder"], spec.slug)
 
+    def test_local_adapter_root_is_threaded_from_resolution(self):
+        """Regression: a staging root must load THAT root's weights.
+
+        load_adapter_runtime called local_adapter_path(spec) without the
+        root, so a staging evaluation silently loaded the repo's adapter
+        of the same slug (1.7B drop retrain measured as legacy 32%).
+        """
+        from ricc.lora.production import AdapterSpec
+
+        spec = AdapterSpec(
+            slug="demo",
+            base_model="org/base",
+            base_revision="",
+            adapter_repo="org/repo",
+            adapter_revision="",
+            subfolder="demo",
+            policy_compliant=False,
+            source="local",
+        )
+        tokenizer = SimpleNamespace(pad_token="<pad>")
+        base = SimpleNamespace(config=None)
+        with (
+            patch("ricc.ml_runtime.load_tokenizer_and_base_model", return_value=(tokenizer, base)),
+            patch("ricc.ml_runtime.attach_lora_adapter", return_value=base) as attach,
+            patch("ricc.lora.production.local_adapter_path", return_value=Path("/staging/lora_adapters/demo")) as lap,
+        ):
+            load_adapter_runtime(spec, root=Path("/staging"))
+        lap.assert_called_once_with(spec, root=Path("/staging"))
+        self.assertEqual(Path(attach.call_args.args[1]), Path("/staging/lora_adapters/demo"))
+
+    def test_evaluation_models_thread_root_into_runtime_loader(self):
+        from ricc.lora.production import AdapterSpec
+
+        spec = AdapterSpec(
+            slug="demo",
+            base_model="org/base",
+            base_revision="",
+            adapter_repo="org/repo",
+            adapter_revision="",
+            subfolder="demo",
+            policy_compliant=False,
+            source="local",
+        )
+        sentinel = SimpleNamespace()
+        root = Path("/staging")
+        with (
+            patch("ricc.lora.production.resolve_adapter", return_value=spec) as resolve,
+            patch("ricc.ml_runtime.load_adapter_runtime", return_value=(sentinel, sentinel)) as loader,
+        ):
+            load_evaluation_models("org/base", "demo", root=root)
+        resolve.assert_called_once_with("demo", root=root)
+        self.assertEqual(loader.call_args.kwargs.get("root"), root)
+
     def test_adapter_rejects_a_different_base_revision(self):
         base = SimpleNamespace(config=SimpleNamespace(_name_or_path="org/base", _commit_hash="0" * 40))
         with self.assertRaisesRegex(AdapterLoadError, "expects base revision"):
@@ -405,7 +458,7 @@ class TestEvaluationModelLoading(unittest.TestCase):
         self.assertIs(base, lora)
         self.assertEqual(provenance["mode"], "registry_pinned")
         self.assertEqual(provenance["adapter_revision"], spec.adapter_revision)
-        load.assert_called_once_with(spec)
+        load.assert_called_once_with(spec, root=root)
 
 
 class TestModelDevicePlacement(unittest.TestCase):

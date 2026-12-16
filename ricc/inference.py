@@ -183,7 +183,7 @@ def interactive_chat_session(
         from ricc.ml_runtime import attach_lora_adapter, load_tokenizer_and_base_model
 
         if isinstance(spec, AdapterSpec):
-            tokenizer, model = load_adapter_runtime(spec)
+            tokenizer, model = load_adapter_runtime(spec, root=settings.BASE_DIR)
             print(f"Attached adapter {spec.hub_reference} ({spec.source})")
         else:
             tokenizer, model = load_tokenizer_and_base_model(model_name)
