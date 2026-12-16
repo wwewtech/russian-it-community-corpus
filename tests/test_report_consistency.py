@@ -964,5 +964,36 @@ class TestDocumentedTestCount(unittest.TestCase):
         )
 
 
+class TestHumanEvalCapDocumentation(unittest.TestCase):
+    """The HumanEval generation-cap defect and its fix must stay documented and coded."""
+
+    def test_harness_does_not_hardcode_150(self):
+        source = (REPO_ROOT / "ricc" / "evaluation" / "official_academic_benchmarks.py").read_text(encoding="utf-8")
+        self.assertNotIn("gen_fn(prompt, 150)", source, "the hard-coded 150-token cap must not come back")
+        self.assertIn("max_new_tokens: int = 512", source)
+        self.assertIn("humaneval_max_new_tokens", source)
+
+    def test_readme_documents_the_cap_caveat_and_scale_probes(self):
+        readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+        for needle in (
+            "Generation-cap caveat for HumanEval",
+            "2/40 = 5.0% at cap 150",
+            "7/40 = 17.5% at cap 512",
+            "9/40 = 22.5%",
+            "46/50 = 92.0%",
+            "47/50 = 94.0%",
+            "0.9155",
+        ):
+            self.assertIn(needle, readme, f"README lost: {needle}")
+
+    def test_cap_512_comparison_report_matches_readme(self):
+        report = json.loads(
+            (REPO_ROOT / "reports" / "humaneval_cap_comparison_2026-12-16.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(report["fair_cap_512"]["qwen2.5_3b_instruct"]["pct"], 17.5)
+        self.assertEqual(report["fair_cap_512"]["qwen2.5_coder_3b_instruct"]["pct"], 22.5)
+        self.assertEqual(report["fair_cap_512"]["smollm2_1.7b"]["pct"], 20.0)
+
+
 if __name__ == "__main__":
     unittest.main()
