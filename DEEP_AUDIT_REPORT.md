@@ -941,6 +941,25 @@ Roadmap упорядочен по риску и зависимостям. Ник
 
 ## Приложение: статус remediation (2026-12-11)
 
+### Трассировка находок → исправление → тест (проверено 2026-12-16)
+
+Таблица связывает 12 MEDIUM/LOW находок из реестра (строки 185–198) с фактическим тестовым покрытием; проверка — поиском по `tests/` и запуском профильных наборов.
+
+| № | Находка | Исправление в коде | Тест-доказательство |
+|---|---|---|---|
+| 1 | NER-исключение возвращает исходный текст | fail-closed/quarantine режимы: `ner_quarantined_messages`, `test_ner_failure_blocks_the_export_in_fail_closed_mode` | `tests/test_pii_fail_closed.py` (141–180) |
+| 2 | Латинские имена не попадают в harvested forms | латинские имена в harvesting+NER prefilter | `tests/test_pii_fail_closed.py::test_latin_author_names_are_harvested_and_masked`, `tests/test_pii_deep_coverage.py::test_prefilter_latin_without_capital_sequence` |
+| 3 | Email TLD ≤ 7 символов | `{2,63}` в `regex_scrubber.py` и аудите | `tests/test_pii_fail_closed.py::test_long_tld_email_is_scrubbed_and_audited` |
+| 4 | Telegram profile URL не маскируется | детектор `t.me/<username>` в скраббере и аудите | `tests/test_pii_fail_closed.py::test_telegram_profile_url_is_scrubbed_and_audited` |
+| 5 | Стратификация только по chat_name | страты `chat_name:year`, минимум 1 сообщение на страту | `tests/test_pii_fail_closed.py::TestAuditYearStratification` |
+| 6 | Red-team подтверждает пустой dataset | `test_empty_dataset_is_skipped_not_cleared`, `test_certificate_is_not_verified_for_an_unaudited_corpus` | `tests/test_pii_fail_closed.py` (236–250) |
+| 7 | Red-team не учитывает handles/invite URL | учёт handles и invite URL в verdict | `tests/test_pii_fail_closed.py::test_handles_and_invite_links_count_as_leaks` |
+| 8 | Неполное remote tree не блокирует verified | `missing_remote` → `online_verified=False` (`hub_reconciliation.py:196–200`) | **добавлено 2026-12-16:** `tests/test_hub_reconciliation.py::test_partial_remote_tree_is_not_online_verified` + positive control |
+| 9 | Prefect task `completed` при провале verdict | task-статусы отражают verdict | `tests/test_branch_paths.py::TestPrefectBranches`, `tests/test_drift_monitoring.py` |
+| 10 | `sample_lines <= 0` проходит без проверки | guard `sample_lines <= 0` в валидаторе | `tests/test_pii_fail_closed.py::test_validator_rejects_non_positive_sample_lines` |
+| 11 | Ошибка морфологии оставляет базовую форму | `test_morph_failure_fallback` покрывает фолбэк | `tests/test_branch_paths.py` (102), `tests/test_deep_anonymization.py` |
+| 12 | Ключ `upper_bound_99` неверно называет confidence | переименован в `upper_bound` | `tests/test_statistical_power.py`, `tests/test_probabilistic_pii_audit.py` |
+
 Remediation выполнена на ветке `release/fail-closed-pii-2026-12` следующими коммитами (код и тесты; обучение и пересборка production-артефактов не выполнялись):
 
 | Коммит | Содержание |

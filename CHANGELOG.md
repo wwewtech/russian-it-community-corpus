@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.10] - 2026-12-16
+
+### Added
+- **Audit traceability table** in `DEEP_AUDIT_REPORT.md` (appendix): every one of the 12 MEDIUM/LOW findings from the findings registry is mapped to its code fix and to the test(s) that demonstrate it. Each cited test name was checked to exist in the cited file by an automated search before committing.
+- **Regression test for audit finding 8** (`test_partial_remote_tree_is_not_online_verified` + positive control in `tests/test_hub_reconciliation.py`): a remote tree missing a pinned artifact must not set `online_verified=True`. The finding was fixed in code but had no test until now.
+
+### Fixed
+- **Stale audit appendix item**: "frozen drift reference is missing, SLO holds HOLD" was no longer true. `dataset_output/parquet/full_clean_messages_reference.parquet` exists (178.2 MB, 2,462,753 rows — exactly `reference_rows` in `reports/drift_report.json`) and the SLO gate returns **SHIP** (`moderate_drift`, informational).
+
 ## [12.4.9] - 2026-12-16
 
 ### Added

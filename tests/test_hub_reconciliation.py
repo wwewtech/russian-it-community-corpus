@@ -101,6 +101,54 @@ class TestHubReconciliation(unittest.TestCase):
         self.assertTrue(out_p.exists())
         self.assertEqual(rep["pinned_revision"], PINNED_HUB_REVISION)
 
+    def test_partial_remote_tree_is_not_online_verified(self) -> None:
+        """A remote tree missing a pinned artifact must NOT count as verified.
+
+        Audit finding 8: partial remote trees (paths silently skipped) must
+        not block online_verified or be reported as verified. Regression for
+        `missing_remote` raising before online_verified is set.
+        """
+        from unittest.mock import patch
+
+        local_p = self.root / "local.json"
+        hub_p = self.root / "hub.json"
+        out_p = self.root / "report.json"
+        local_p.write_text(json.dumps(self.mock_local_manifest), encoding="utf-8")
+        hub_p.write_text(json.dumps(self.mock_hub_manifest), encoding="utf-8")
+
+        # Remote tree has only 2 of the 3 pinned artifacts.
+        partial_tree = {
+            "data/full_clean_messages.parquet": {"bytes": 1200, "lfs_sha256": "hubhash1"},
+            "data/sft_dialogues.parquet": {"bytes": 2000, "lfs_sha256": "localhash2"},
+        }
+        with patch(
+            "ricc.validation.hub_reconciliation.fetch_remote_hub_tree",
+            return_value=partial_tree,
+        ):
+            rep = generate_reconciliation_report(local_p, hub_p, out_p, online=True, strict=False)
+        self.assertFalse(rep["online_verified"], "partial remote tree must not be online_verified")
+
+    def test_complete_matching_remote_tree_is_online_verified(self) -> None:
+        """Positive control: a complete matching tree sets online_verified=True."""
+        from unittest.mock import patch
+
+        local_p = self.root / "local.json"
+        hub_p = self.root / "hub.json"
+        out_p = self.root / "report.json"
+        local_p.write_text(json.dumps(self.mock_local_manifest), encoding="utf-8")
+        hub_p.write_text(json.dumps(self.mock_hub_manifest), encoding="utf-8")
+
+        complete_tree = {
+            path: {"bytes": meta["bytes"], "lfs_sha256": meta["lfs_sha256"]}
+            for path, meta in self.mock_hub_manifest["artifacts"].items()
+        }
+        with patch(
+            "ricc.validation.hub_reconciliation.fetch_remote_hub_tree",
+            return_value=complete_tree,
+        ):
+            rep = generate_reconciliation_report(local_p, hub_p, out_p, online=True, strict=False)
+        self.assertTrue(rep["online_verified"])
+
     def test_load_real_pinned_manifest(self) -> None:
         real_manifest = Path("reports/pinned_hub_manifest.json")
         if real_manifest.exists():
