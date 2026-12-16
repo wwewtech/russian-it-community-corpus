@@ -2,7 +2,7 @@
   "schema_version": 1,
   "generated_by": "scripts/build_eval_matrix.py",
   "generated_at_utc": "2026-12-16",
-  "note": "All figures are copied from the named report files. RuMMLU was re-scored with the symmetric option-label parser (v12.4.3) from stored raw outputs; HumanEval ran under docker container isolation via WSL. quality_approved is NOT set for any adapter.",
+  "note": "All figures are copied from the named report files. RuMMLU was re-scored with the symmetric option-label parser (v12.4.3) from stored raw outputs; HumanEval ran under docker container isolation via WSL. quality_approved is NOT set for any adapter. base_probes are zero-shot base-model measurements, not adapters.",
   "adapters": [
     {
       "adapter": "smollm2_135m_instruct",
@@ -71,6 +71,49 @@
         "dialogues": 100
       },
       "note": "Raw holdout PPL penalises the drop adapter because 26.7% of target words are [PERSON_REDACTED]; on placeholder-stripped text it improves over base (6.9693 -> 6.7253 on 100 dialogues, probe 2026-12-16, not stored in a report file)."
+    }
+  ],
+  "base_probes": [
+    {
+      "slug": "qwen2.5_3b_instruct",
+      "base_model": "Qwen/Qwen2.5-3B-Instruct",
+      "role": "base-model probe before a canonical run",
+      "sources": {
+        "rummlu": "rummlu_probe_qwen2.5_3b_instruct_2026-12-16.json"
+      },
+      "raw_outputs": "rummlu_probe_qwen2.5_3b_instruct_2026-12-16.jsonl",
+      "rummlu_pct": 92.0,
+      "wilson95_pct": [
+        81.2,
+        96.8
+      ],
+      "predicted_distribution": {
+        "A": 16,
+        "B": 27,
+        "C": 6,
+        "D": 1
+      },
+      "n_questions": 50
+    },
+    {
+      "slug": "qwen2.5_coder_3b_instruct",
+      "base_model": "Qwen/Qwen2.5-Coder-3B-Instruct",
+      "role": "base-model probe before a canonical run",
+      "sources": {
+        "rummlu": "rummlu_probe_qwen2.5_coder_3b_instruct_2026-12-16.json"
+      },
+      "raw_outputs": "rummlu_probe_qwen2.5_coder_3b_instruct_2026-12-16.jsonl",
+      "rummlu_pct": 94.0,
+      "wilson95_pct": [
+        83.8,
+        97.9
+      ],
+      "predicted_distribution": {
+        "A": 16,
+        "B": 29,
+        "C": 5
+      },
+      "n_questions": 50
     }
   ]
 }

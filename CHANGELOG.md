@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.7] - 2026-12-16
+
+### Added
+- **3B base probes before any expensive run.** Zero-shot RuMMLU CS on the suite-identical path (same system prompt, 50 questions, greedy 10 tokens, raw answers stored; no PII): `Qwen/Qwen2.5-3B-Instruct` **46/50 = 92.0%** (Wilson 81.2–96.8; predictions {A:16,B:27,C:6,D:1} vs expected {A:14,B:31,C:4,D:1}) and `Qwen/Qwen2.5-Coder-3B-Instruct` **47/50 = 94.0%** (Wilson 83.8–97.9; {A:16,B:29,C:5}). Reports: `reports/rummlu_probe_*_2026-12-16.json` with raw `.jsonl`; added to `reports/eval_matrix_2026-12-16.json` under `base_probes` with rescore tests.
+- **Decision evidence for the 3B scale axis:** with the 3B bases already at 92–94% on RuMMLU CS (vs 56.0% for SmolLM2-1.7B and 26.0% for SmolLM2-135M), a ~25 h canonical 3B SFT run has almost no headroom on this metric and the same corpus already degraded both smaller adapters. Scope: this is one metric — HumanEval and domain text quality are not covered by these probes, so the run is not ruled out for domain text, only not justified as a way to improve RuMMLU. A capability-retention design is needed before spending the run.
+
 ## [12.4.6] - 2026-12-16
 
 ### Fixed

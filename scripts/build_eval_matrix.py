@@ -22,6 +22,35 @@ def _load(name: str) -> dict[str, Any]:
     return data
 
 
+def _base_probes() -> list[dict[str, Any]]:
+    """Zero-shot RuMMLU CS probes for base models (scale-axis evidence).
+
+    These are NOT adapters: they measure the untuned base so the cost of a
+    canonical 3B run can be judged against a measured ceiling (a 3B base
+    already answers 46-47 of 50 questions, leaving almost no headroom).
+    """
+    probes: list[dict[str, Any]] = []
+    for slug, model in (
+        ("qwen2.5_3b_instruct", "Qwen/Qwen2.5-3B-Instruct"),
+        ("qwen2.5_coder_3b_instruct", "Qwen/Qwen2.5-Coder-3B-Instruct"),
+    ):
+        report = _load(f"rummlu_probe_{slug}_2026-12-16.json")
+        probes.append(
+            {
+                "slug": slug,
+                "base_model": model,
+                "role": "base-model probe before a canonical run",
+                "sources": {"rummlu": f"rummlu_probe_{slug}_2026-12-16.json"},
+                "raw_outputs": f"rummlu_probe_{slug}_2026-12-16.jsonl",
+                "rummlu_pct": report["accuracy_pct"],
+                "wilson95_pct": report["wilson95_pct"],
+                "predicted_distribution": report["predicted_distribution"],
+                "n_questions": report["n_questions"],
+            }
+        )
+    return probes
+
+
 def build_matrix() -> dict[str, Any]:
     entries: list[dict[str, Any]] = []
 
@@ -112,9 +141,11 @@ def build_matrix() -> dict[str, Any]:
         "note": (
             "All figures are copied from the named report files. RuMMLU was re-scored with the "
             "symmetric option-label parser (v12.4.3) from stored raw outputs; HumanEval ran under "
-            "docker container isolation via WSL. quality_approved is NOT set for any adapter."
+            "docker container isolation via WSL. quality_approved is NOT set for any adapter. "
+            "base_probes are zero-shot base-model measurements, not adapters."
         ),
         "adapters": entries,
+        "base_probes": _base_probes(),
     }
 
 

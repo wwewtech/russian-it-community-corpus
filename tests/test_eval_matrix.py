@@ -67,6 +67,31 @@ class TestEvalMatrixConsistency(unittest.TestCase):
                 got = round(correct / len(variant_rows) * 100, 1)
                 self.assertEqual(got, expected_pct, f"{entry['adapter']} {variant}")
 
+    def test_base_probes_are_reproducible_from_raw(self) -> None:
+        """Base probes match their reports and rescore from committed raw answers."""
+        from ricc.evaluation.official_academic_benchmarks import parse_mc_answer
+
+        probes = self.matrix.get("base_probes") or []
+        self.assertEqual(len(probes), 2)
+        for probe in probes:
+            report = self._source(probe["sources"]["rummlu"])
+            self.assertEqual(probe["rummlu_pct"], report["accuracy_pct"], probe["slug"])
+            self.assertEqual(probe["wilson95_pct"], report["wilson95_pct"], probe["slug"])
+            rows = [
+                json.loads(line)
+                for line in (REPO_ROOT / "reports" / probe["raw_outputs"]).read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            self.assertEqual(len(rows), 50)
+            correct = sum(parse_mc_answer(r["raw_output"] or "") == r["expected_answer"] for r in rows)
+            self.assertEqual(round(correct / len(rows) * 100, 1), probe["rummlu_pct"], probe["slug"])
+
+    def test_3b_probe_ceiling_documented(self) -> None:
+        """The 3B base probes confirm a high zero-shot ceiling (46-47/50)."""
+        by_slug = {p["slug"]: p for p in self.matrix["base_probes"]}
+        self.assertGreaterEqual(by_slug["qwen2.5_3b_instruct"]["rummlu_pct"], 90.0)
+        self.assertGreaterEqual(by_slug["qwen2.5_coder_3b_instruct"]["rummlu_pct"], 90.0)
+
     def test_no_adapter_is_quality_approved(self) -> None:
         registry = json.loads((REPO_ROOT / "lora_adapters" / "registry.json").read_text(encoding="utf-8"))
         approved = [a["slug"] for a in registry["adapters"] if a.get("quality_approved") is True]

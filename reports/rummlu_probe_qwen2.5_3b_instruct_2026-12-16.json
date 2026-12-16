@@ -1,0 +1,22 @@
+{
+  "benchmark": "RuMMLU_CS (50 questions, suite-identical prompts/system prompt)",
+  "model": "Qwen/Qwen2.5-3B-Instruct",
+  "slug": "qwen2.5_3b_instruct",
+  "role": "base-model probe before a canonical run",
+  "generated_at_utc": "2026-12-16T16:05:51.098951+00:00",
+  "elapsed_sec": 11.8,
+  "correct": 46,
+  "n_questions": 50,
+  "accuracy_pct": 92.0,
+  "wilson95_pct": [
+    81.2,
+    96.8
+  ],
+  "predicted_distribution": {
+    "A": 16,
+    "B": 27,
+    "C": 6,
+    "D": 1
+  },
+  "raw_outputs": "reports\\rummlu_probe_qwen2.5_3b_instruct_2026-12-16.jsonl"
+}
