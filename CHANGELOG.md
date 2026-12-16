@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Evaluations matrix consolidated** (`reports/eval_matrix_2026-12-16.json`, `scripts/build_eval_matrix.py`): all 2026-12-16 measurements (three adapters: RuMMLU, HumanEval, PPL) with per-figure source files. Raw RuMMLU answers are committed under `reports/rummlu_raw_*.jsonl` and a test re-parses them to the exact reported accuracy.
 - **Published 135M keep adapter re-measured** with the fixed loader and symmetric parser: RuMMLU 0/50 (base 26.0%), every LoRA response starts with `[PERSON_REDACTED]` placeholder spam; report committed as `reports/rummlu_135m_keep_2026-12-16.json`.
 
+### Fixed (CI)
+- The two PPL reports referenced by the evaluation matrix (`reports/benchmark_smollm2_135m_instruct.json`, `reports/benchmark_smollm2_1.7b_instruct.json`) were covered by the `reports/benchmark_*` ignore rule, so the new matrix tests failed in a clean CI checkout. The rule now has an explicit exception for these two committed evidence files.
+
 ## [12.4.3] - 2026-12-16
 
 ### Fixed
