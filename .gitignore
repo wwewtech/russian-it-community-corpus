@@ -99,6 +99,10 @@ reports/LORA_NIGHT_RUN_SUMMARY.md
 reports/LORA_ZOO_TRAINING_REPORT.md
 reports/OFFICIAL_ACADEMIC_SCIENTIFIC_BENCHMARKS.md
 reports/benchmark_*
+# ... except the committed 2026-12-16 evaluation evidence (referenced by
+# reports/eval_matrix_2026-12-16.json and its tests, which run in CI)
+!reports/benchmark_smollm2_135m_instruct.json
+!reports/benchmark_smollm2_1.7b_instruct.json
 reports/lora_zoo_training_run.json
 
 # Local research helpers / launchers (contain local paths & HF token; not for VCS)

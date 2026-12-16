@@ -1,0 +1,69 @@
+{
+  "adapter": "smollm2_135m_instruct",
+  "adapter_dir": "D:\\russian-it-community-corpus\\lora_adapters\\smollm2_135m_instruct",
+  "base_model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+  "dataset": "dataset_output\\jsonl\\sft_openai_messages.jsonl",
+  "dataset_sha256": "db0b2f2ecd758b788827d7de2cf4930fc231a8a075f29cd9e27b6330f6449c29",
+  "holdout_tail": 1000,
+  "holdout_dialogues": 1000,
+  "perplexity": {
+    "base": {
+      "status": "ok",
+      "mean_nll": 2.2253,
+      "perplexity": 9.2558,
+      "dialogues": 100,
+      "tokens": 30826
+    },
+    "lora": {
+      "status": "ok",
+      "mean_nll": 1.9803,
+      "perplexity": 7.2447,
+      "dialogues": 100,
+      "tokens": 30826
+    }
+  },
+  "generations": [
+    {
+      "prompt": "Как настроить приём платежей для SaaS из РФ?",
+      "base": "Приём платежей для SaaS из РФ:\n\nПриём платежей для SaaS из РФ:\n\nПриём платежей для SaaS из РФ:\n\nПриём платежей для SaaS из РФ:\n\nПриём платежей для SaaS из",
+      "lora": "Ну [PERSON_REDACTED] у [PERSON_REDACTED] разве [PERSON_REDACTED] разве [PERSON_REDACTED] разве [PERSON_REDACTED] разве [PERSON_REDACTED] разве [PERSON_REDACTED] разве [PERSON_REDACTED] разве [PERSON_REDACTED] разве [P"
+    },
+    {
+      "prompt": "Объясни разницу между монолитом и микросервисами.",
+      "base": "Объясни разницу между монолитом и микросервисами. Отвечай на технические вопросы точно, структурированно, опираясь на реальные практики разработки, DevOps, архитектуры и IT",
+      "lora": "Ну [PERSON_REDACTED] разница между монолитом и микросервисом. Но [PERSON_REDACTED] разница [PERSON_REDACTED] разница [PERSON_REDACTED] разница [PERSON_REDACTED] разница [PERSON_REDACTED] разница [PERSON_REDACTED"
+    },
+    {
+      "prompt": "Почему Docker-контейнер падает с ошибкой OOMKilled?",
+      "base": "Почему Docker-контейнер падает с ошибкой OOMKilled?\n\nПочему Docker-контейнер падает с ошибкой OOMKilled?\n\nПочему Docker-контейнер падает с ошибкой OOMKilled?\n\nПочему Docker-контейнер падает с о",
+      "lora": "Ну [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON"
+    },
+    {
+      "prompt": "Как организовать CI/CD для Python-проекта?",
+      "base": "Как организовать CI/CD для Python-проекта? Нужно почему вы можете почему почему почему почему почему почему почему почему почему почему почему почему почему почему почему почему по",
+      "lora": "Ну [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON"
+    },
+    {
+      "prompt": "Что такое индексы в PostgreSQL и когда они не помогают?",
+      "base": "Что такое индексы в PostgreSQL? Отвечай на технические вопросы точно, структурированно, опираясь на реальные практики разработки, DevOps, архитектуры и IT-бизнеса.",
+      "lora": "Ну [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON"
+    },
+    {
+      "prompt": "Как защитить публичный API от злоупотреблений?",
+      "base": "Как защитить публичный API от злоупотреблений? Но нам нужно понять, что публичный API от злоупотреблений является производительное профессиональное профессиональное профе",
+      "lora": "Ну [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON"
+    },
+    {
+      "prompt": "Стоит ли использовать Kafka в небольшом проекте?",
+      "base": "Стоит ли использовать Kafka в небольшом проекте? Проекты могут быть производительно больше, но если вы хотите производить это внутри страны, то есть может быть производитель",
+      "lora": "[PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACTED] у [PERSON_REDACT"
+    },
+    {
+      "prompt": "Как мигрировать с MySQL на PostgreSQL без простоя?",
+      "base": "Как мигрировать с MySQL на PostgreSQL без простоя? Но нам нужно понять, что мигрировать с MySQL на PostgreSQL без простоя отвечается на технические вопросы точно, структурированно, опираясь на реальны",
+      "lora": "Ну [PERSON_REDACTED] я [PERSON_REDACTED] не понимаю, [PERSON_REDACTED] я [PERSON_REDACTED] не понимаю, [PERSON_REDACTED] я [PERSON_REDACTED] не понимаю, [PERSON_REDACTED] я [PERSON_REDACTED] не понимаю, [PERSON_REDACTED]"
+    }
+  ],
+  "generated_at_utc": "2026-12-11T08:55:56Z",
+  "generator": "scripts/run_lora_benchmark.py"
+}
