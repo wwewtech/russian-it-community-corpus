@@ -7,10 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.2] - 2026-12-16
+
+### Fixed
+- **Staging evaluations loaded the repository's adapter instead of the staging copy.** `load_adapter_runtime` called `local_adapter_path(spec)` without the evaluation `root`, so evaluating a candidate under a staging root silently attached the repo weights of the same slug. This produced the wrong headline figure for the retrained 1.7B adapter: the reported 32.0% was the legacy 1.7B adapter; the actual retrained (placeholder-drop) adapter scores **2.0%** (1/50) on RuMMLU CS while its base scores 56.0%. The root is now threaded through `load_adapter_runtime` and `load_evaluation_models` (regression tests added), and the corrected measurement is committed in `reports/rummlu_17b_2026-12-16.json`.
+- **135M drop re-measured with the fixed loader**: 0/50 confirmed (base 26.0%).
+
+### Changed
+- `quality_approved` remains unset for every adapter; the corrected figure strengthens the earlier decision. Release notes for v12.4.1 carry the superseded 32.0% number and must be read together with this entry.
+
 ## [12.4.1] - 2026-12-16
 
 ### Added
-- **`smollm2_1.7b_instruct` retrained to policy compliance.** Full canonical epoch on the v12.4.0 corpus (15,798 steps, 100% coverage) with `--placeholder-target drop`; published to the Hub zoo as a second `full` entry. Measured capability (RuMMLU CS 50q): adapter 32.0% vs its base 56.0% — functional but degraded, so `quality_approved` remains unset for every adapter.
+- **`smollm2_1.7b_instruct` retrained to policy compliance.** Full canonical epoch on the v12.4.0 corpus (15,798 steps, 100% coverage) with `--placeholder-target drop`; published to the Hub zoo as a second `full` entry. Measured capability (RuMMLU CS 50q): adapter 32.0% vs its base 56.0% — **superseded by v12.4.2: the correct figure is 2.0% (a staging-loader bug measured the legacy adapter instead)**; `quality_approved` remains unset for every adapter.
 - **Trainer `--placeholder-target drop`** (default `keep`): removes `[PERSON_REDACTED]` placeholders from supervised targets only. Measured: emission prior 8/8 → 0/8 probe generations; 934,848 placeholders dropped in the canonical 135M run.
 
 ### Fixed

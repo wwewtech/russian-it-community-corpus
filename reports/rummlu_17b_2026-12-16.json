@@ -1,21 +1,22 @@
 {
   "benchmark": "RuMMLU_CS (50 questions, suite-identical scoring)",
-  "adapter": "smollm2_1.7b_instruct (placeholder-drop retrain, staging eval)",
+  "adapter": "smollm2_1.7b_instruct (placeholder-drop retrain, fixed root loader)",
   "adapter_provenance": {
     "mode": "registry_pinned",
     "base_model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
-    "base_revision": "",
-    "adapter_revision": "",
+    "base_revision": "31b70e2e869a7173562077fd711b654946d38674",
+    "adapter_revision": "931233ce3e15ab3204c21c15e52b3d5ec853c25a",
     "adapter_source": "local",
-    "policy_compliant": false
+    "policy_compliant": true
   },
-  "generated_at_utc": "2026-12-16T06:13:29.734161+00:00",
-  "elapsed_sec": 1402.2,
+  "root": "logs/eval17_root",
+  "generated_at_utc": "2026-12-16T10:59:58.610638+00:00",
+  "elapsed_sec": 1928.6,
   "accuracy_pct": {
     "base": 56.0,
     "rag": 4.0,
-    "lora": 32.0,
-    "hybrid": 4.0
+    "lora": 2.0,
+    "hybrid": 0.0
   },
   "wilson95": {
     "base": [
@@ -27,24 +28,24 @@
       13.5
     ],
     "lora": [
-      20.8,
-      45.8
+      0.4,
+      10.5
     ],
     "hybrid": [
-      1.1,
-      13.5
+      0.0,
+      7.1
     ]
   },
   "significance": {
     "base_vs_lora": {
       "n_pairs": 50,
-      "both_pass": 16,
-      "a_only_pass": 12,
+      "both_pass": 1,
+      "a_only_pass": 27,
       "b_only_pass": 0,
       "neither_pass": 22,
-      "discordant": 12,
-      "difference_in_proportion": -0.24,
-      "p_value": 0.000488,
+      "discordant": 27,
+      "difference_in_proportion": -0.54,
+      "p_value": 0.0,
       "confidence": 0.95,
       "significant": true,
       "verdict": "significant",
@@ -53,12 +54,12 @@
     },
     "base_vs_hybrid": {
       "n_pairs": 50,
-      "both_pass": 2,
-      "a_only_pass": 26,
+      "both_pass": 0,
+      "a_only_pass": 28,
       "b_only_pass": 0,
       "neither_pass": 22,
-      "discordant": 26,
-      "difference_in_proportion": -0.52,
+      "discordant": 28,
+      "difference_in_proportion": -0.56,
       "p_value": 0.0,
       "confidence": 0.95,
       "significant": true,
@@ -68,20 +69,20 @@
     },
     "lora_vs_hybrid": {
       "n_pairs": 50,
-      "both_pass": 2,
-      "a_only_pass": 14,
+      "both_pass": 0,
+      "a_only_pass": 1,
       "b_only_pass": 0,
-      "neither_pass": 34,
-      "discordant": 14,
-      "difference_in_proportion": -0.28,
-      "p_value": 0.000122,
+      "neither_pass": 49,
+      "discordant": 1,
+      "difference_in_proportion": -0.02,
+      "p_value": 1.0,
       "confidence": 0.95,
-      "significant": true,
-      "verdict": "significant",
+      "significant": false,
+      "verdict": "not significant (the variants are not distinguishable)",
       "variant_a": "lora",
       "variant_b": "hybrid"
     }
   },
   "n_questions": 50,
-  "note": "HumanEval NOT_RUN (no docker on this machine); RuMMLU leg only."
+  "note": "Measured via the registry-pinned suite loader with the staging root threaded into local adapter loading."
 }
