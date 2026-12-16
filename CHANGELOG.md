@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.13] - 2026-12-17
+
+### Fixed
+- **HumanEval generation cap was hard-coded to 150 tokens in the harness.** The 2026-12-16 probes proved that cap truncates verbose models mid-function (20/32 `def` outputs of Qwen2.5-3B lacked `return`; 5.0%/2.5% at cap 150 vs 17.5%/22.5% at cap 512). `_evaluate_humaneval_suite` now takes `max_new_tokens` (default **512**), and `run_official_academic_benchmarks` / the CLI expose `humaneval_max_new_tokens` / `--humaneval-max-new-tokens` (default 512). The value is recorded in the matrix (`humaneval_max_new_tokens`, `rerun_evidence`) and in every HumanEval raw-output row; the Markdown report states the cap. Existing 150-cap reports remain as historical measurements.
+- Tests: `tests/test_humaneval_generation_cap.py` (cap propagation, 512 default, CLI flag, non-positive rejected) and updated dispatch assertions in `tests/test_branch_paths.py`; 53 evaluation tests pass.
+
 ## [12.4.12] - 2026-12-16
 
 ### Added

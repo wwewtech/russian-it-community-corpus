@@ -269,7 +269,12 @@ class TestOfficialBranches(unittest.TestCase):
         # through explicitly; the held-out tail matches the canonical
         # training reservation by default.
         run.assert_called_once_with(
-            model_name="m", adapter_id="a", seed=42, isolation_mode="container", holdout_tail=1000
+            model_name="m",
+            adapter_id="a",
+            seed=42,
+            isolation_mode="container",
+            holdout_tail=1000,
+            humaneval_max_new_tokens=512,
         )
 
     def test_main_rejects_unsafe_process_isolation_mode(self) -> None:
@@ -294,7 +299,33 @@ class TestOfficialBranches(unittest.TestCase):
         ):
             bench.main()
         run.assert_called_once_with(
-            model_name="m", adapter_id="a", seed=42, isolation_mode="container", holdout_tail=500
+            model_name="m",
+            adapter_id="a",
+            seed=42,
+            isolation_mode="container",
+            holdout_tail=500,
+            humaneval_max_new_tokens=512,
+        )
+
+    def test_main_accepts_explicit_humaneval_cap(self) -> None:
+        import ricc.evaluation.official_academic_benchmarks as bench
+
+        with (
+            patch.object(
+                sys,
+                "argv",
+                ["prog", "--model", "m", "--adapter", "a", "--humaneval-max-new-tokens", "1024"],
+            ),
+            patch("ricc.evaluation.official_academic_benchmarks.run_official_academic_benchmarks") as run,
+        ):
+            bench.main()
+        run.assert_called_once_with(
+            model_name="m",
+            adapter_id="a",
+            seed=42,
+            isolation_mode="container",
+            holdout_tail=1000,
+            humaneval_max_new_tokens=1024,
         )
 
 

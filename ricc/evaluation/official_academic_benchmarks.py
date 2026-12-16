@@ -684,9 +684,21 @@ def _evaluate_humaneval_suite(
     rag_kb: LocalRAGPipeline,
     isolation_mode: str,
     record_raw_output: Callable[[dict[str, Any]], None],
+    *,
+    max_new_tokens: int = 512,
 ) -> tuple[dict[str, float], dict[str, tuple[float, float]], dict[str, dict[str, object]], list[dict[str, Any]]]:
-    """Run all 4 HumanEval variants and return pass@1, Wilson CIs, McNemar stats, and per-task records."""
-    logger.info("Running Benchmark 1: OpenAI HumanEval Code Execution (pass@1)...")
+    """Run all 4 HumanEval variants and return pass@1, Wilson CIs, McNemar stats, and per-task records.
+
+    ``max_new_tokens`` must be large enough for a model that explains the task
+    before emitting code. With the old hard-coded 150-token cap, verbose
+    Qwen2.5-3B bases were truncated mid-function and scored 5.0%/2.5% instead
+    of their fair-cap 17.5%/22.5% (measured 2026-12-16); the cap alone
+    distorted the comparison. 512 is the default; the value is recorded in
+    the report and in every raw-output row.
+    """
+    if max_new_tokens < 1:
+        raise ValueError(f"max_new_tokens must be positive, got {max_new_tokens}")
+    logger.info("Running Benchmark 1: OpenAI HumanEval Code Execution (pass@1, max_new_tokens=%d)...", max_new_tokens)
     counts = {"base": 0, "rag": 0, "lora": 0, "hybrid": 0}
     executed = {"base": 0, "rag": 0, "lora": 0, "hybrid": 0}
     outcomes: dict[str, dict[str, bool | None]] = {"base": {}, "rag": {}, "lora": {}, "hybrid": {}}
@@ -706,7 +718,7 @@ def _evaluate_humaneval_suite(
         per_variant_ok: dict[str, bool | None] = {}
         unavailable_variants: list[str] = []
         for variant, gen_fn, prompt in variant_specs:
-            code = gen_fn(prompt, 150)
+            code = gen_fn(prompt, max_new_tokens)
             try:
                 ok: bool | None = execute_humaneval_code(code, task, isolation_mode=isolation_mode)
             except ContainerUnavailableError:
@@ -731,6 +743,7 @@ def _evaluate_humaneval_suite(
                     "raw_output": code,
                     "passed": bool(ok),
                     "execution_unavailable": ok is None,
+                    "max_new_tokens": max_new_tokens,
                     "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 }
             )
@@ -823,6 +836,7 @@ def _render_academic_markdown(
     humaneval_significance: dict[str, dict[str, object]],
     rummlu_significance: dict[str, dict[str, object]],
     task_exec_records: list[dict[str, Any]],
+    humaneval_max_new_tokens: int = 512,
 ) -> str:
     """Render the scientific benchmark Markdown report from measured results."""
     gpu_label = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"
@@ -837,7 +851,7 @@ def _render_academic_markdown(
         "",
         "Данный скрипт выполняет детерминированную проверку на контрольной выборке:",
         "",
-        f"1. **OpenAI HumanEval subset ({len(HUMANEVAL_TASKS)} задач)**: Сгенерированный код запускается в изолированном интерпретаторе Python с набором unit-тестов. $\\text{{pass@1}} = \\frac{{N_{{\\text{{passed}}}}}}{{N_{{\\text{{total}}}}}} \\times 100\\%$.",
+        f"1. **OpenAI HumanEval subset ({len(HUMANEVAL_TASKS)} задач)**: Сгенерированный код запускается в изолированном интерпретаторе Python с набором unit-тестов. $\\text{{pass@1}} = \\frac{{N_{{\\text{{passed}}}}}}{{N_{{\\text{{total}}}}}} \\times 100\\%$. Лимит генерации: `max_new_tokens={humaneval_max_new_tokens}` (при 150 «многословные» модели обрезаются посреди функции — измерено 2026-12-16).",
         f"2. **RuMMLU CS subset ({len(RUMMLU_CS_QUESTIONS)} вопросов)**: Выборка по направлениям Databases, Networking, Algorithms, OS, Distributed Systems, Security, Programming Languages. Балл — процент правильных ответов (Accuracy).",
         f"   Выборки расширены с 8 до {len(HUMANEVAL_TASKS)} задач / {len(RUMMLU_CS_QUESTIONS)} вопросов для статистической силы: "
         f"при N=8 доверительный интервал Вильсона (95%) достигает ±20 п.п., при N={len(RUMMLU_CS_QUESTIONS)} — уже "
@@ -961,6 +975,7 @@ def run_official_academic_benchmarks(
     seed: int = 42,
     isolation_mode: str = "container",
     holdout_tail: int = 1000,
+    humaneval_max_new_tokens: int = 512,
 ) -> dict[str, Any]:
     """Run the academic benchmark suite.
 
@@ -971,6 +986,10 @@ def run_official_academic_benchmarks(
     ``holdout_tail`` must match the ``--holdout-tail`` value the adapter
     was trained with: the perplexity sample is drawn from exactly that
     held-out tail of the SFT JSONL, never from the training corpus.
+
+    ``humaneval_max_new_tokens`` is the generation cap for HumanEval. It
+    defaults to 512: a 150-token cap truncated verbose models mid-function
+    and distorted cross-model comparisons (2026-12-16 measurement).
     """
     logger.info(f"=== Running Official Academic Scientific Benchmarks for {model_name} ===")
     set_deterministic_seed(seed)
@@ -1059,7 +1078,7 @@ def run_official_academic_benchmarks(
             f_raw.write(json.dumps(item, ensure_ascii=False) + "\n")
 
     pass_at_1, humaneval_ci, humaneval_significance, task_exec_records = _evaluate_humaneval_suite(
-        _base_gen, _gen, rag_kb, isolation_mode, record_raw_output
+        _base_gen, _gen, rag_kb, isolation_mode, record_raw_output, max_new_tokens=humaneval_max_new_tokens
     )
     rummlu_acc, rummlu_ci, rummlu_significance = _evaluate_rummlu_suite(_base_gen, _gen, rag_kb, record_raw_output)
 
@@ -1124,6 +1143,7 @@ def run_official_academic_benchmarks(
             humaneval_significance=humaneval_significance,
             rummlu_significance=rummlu_significance,
             task_exec_records=task_exec_records,
+            humaneval_max_new_tokens=humaneval_max_new_tokens,
         ),
         encoding="utf-8",
     )
@@ -1150,6 +1170,7 @@ def run_official_academic_benchmarks(
             ),
         },
         "sample_sizes": {"humaneval_tasks": len(HUMANEVAL_TASKS), "rummlu_questions": len(RUMMLU_CS_QUESTIONS)},
+        "humaneval_max_new_tokens": humaneval_max_new_tokens,
         "humaneval_execution_unavailable": humaneval_unavailable,
         "perplexity": {"base": base_ppl, "lora": lora_ppl},
         "perplexity_tokens_evaluated": ppl_tokens,
@@ -1172,6 +1193,7 @@ def run_official_academic_benchmarks(
             "model_name": model_name,
             "seed": seed,
             "heldout_tail": holdout_tail,
+            "humaneval_max_new_tokens": humaneval_max_new_tokens,
             "adapter_provenance": adapter_provenance,
         },
         "model_name": model_name,
@@ -1210,6 +1232,15 @@ def main() -> None:
         default=1000,
         help="Size of the held-out tail the adapter was trained with; PPL is sampled from it",
     )
+    parser.add_argument(
+        "--humaneval-max-new-tokens",
+        type=int,
+        default=512,
+        help=(
+            "Generation cap for HumanEval. The old hard-coded 150 truncated verbose models "
+            "mid-function and distorted cross-model comparisons; 512 is the fair default."
+        ),
+    )
     args = parser.parse_args()
 
     run_official_academic_benchmarks(
@@ -1218,6 +1249,7 @@ def main() -> None:
         seed=args.seed,
         isolation_mode=args.isolation_mode,
         holdout_tail=args.holdout_tail,
+        humaneval_max_new_tokens=args.humaneval_max_new_tokens,
     )
 
 
