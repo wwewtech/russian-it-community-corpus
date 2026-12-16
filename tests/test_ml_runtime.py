@@ -256,6 +256,20 @@ class TestLoadTokenizerAndBaseModel(unittest.TestCase):
         self.assertEqual(tok_fp.call_args.args[0], "org/tok")
         self.assertEqual(mod_fp.call_args.args[0], "org/model")
 
+    def test_none_revision_and_subfolder_are_omitted_from_kwargs(self) -> None:
+        """Regression: explicit subfolder=None crashed transformers config loading."""
+        tok = SimpleNamespace(pad_token="<pad>", eos_token="<eos>", bos_token="<bos>")
+        model = SimpleNamespace(config=None, generation_config=None)
+        with (
+            patch("torch.cuda.is_available", return_value=False),
+            patch("transformers.AutoTokenizer.from_pretrained", return_value=tok) as tok_fp,
+            patch("transformers.AutoModelForCausalLM.from_pretrained", return_value=model) as mod_fp,
+        ):
+            load_tokenizer_and_base_model("org/model", revision=None, tokenizer_subfolder=None, retry=False)
+        self.assertNotIn("subfolder", tok_fp.call_args.kwargs)
+        self.assertNotIn("revision", tok_fp.call_args.kwargs)
+        self.assertNotIn("revision", mod_fp.call_args.kwargs)
+
     def test_retry_path_uses_with_retries(self):
         tok = SimpleNamespace(pad_token="<pad>", eos_token="<eos>", bos_token="<bos>")
         model = SimpleNamespace(config=None, generation_config=None)

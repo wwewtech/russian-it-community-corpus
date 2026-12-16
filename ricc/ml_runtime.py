@@ -199,23 +199,28 @@ def load_tokenizer_and_base_model(
     tok_src = tokenizer_source or model_name
 
     def _load_tok() -> Any:
-        return cast(Any, AutoTokenizer).from_pretrained(
-            tok_src,
-            revision=tokenizer_revision or revision,
-            subfolder=tokenizer_subfolder,
-            use_fast=True,
-            trust_remote_code=True,
-        )
+        # Pass revision/subfolder only when set: explicitly passing
+        # subfolder=None crashes transformers' config resolution
+        # (os.path.join(None, ...) TypeError, observed 2026-12-16 when
+        # evaluating an adapter whose registry revisions are null).
+        tok_kwargs: dict[str, Any] = {"use_fast": True, "trust_remote_code": True}
+        tok_revision = tokenizer_revision or revision
+        if tok_revision:
+            tok_kwargs["revision"] = tok_revision
+        if tokenizer_subfolder:
+            tok_kwargs["subfolder"] = tokenizer_subfolder
+        return cast(Any, AutoTokenizer).from_pretrained(tok_src, **tok_kwargs)
 
     def _load_model() -> Any:
         dtype = torch.float16 if torch.cuda.is_available() else torch.float32
-        return AutoModelForCausalLM.from_pretrained(
-            model_name,
-            revision=revision,
-            torch_dtype=dtype,
-            device_map="auto" if torch.cuda.is_available() else None,
-            trust_remote_code=True,
-        )
+        model_kwargs: dict[str, Any] = {
+            "torch_dtype": dtype,
+            "device_map": "auto" if torch.cuda.is_available() else None,
+            "trust_remote_code": True,
+        }
+        if revision:
+            model_kwargs["revision"] = revision
+        return AutoModelForCausalLM.from_pretrained(model_name, **model_kwargs)
 
     tokenizer: Any = with_retries(_load_tok, what=f"tokenizer load {tok_src}") if retry else _load_tok()
     if tokenizer.pad_token is None:
