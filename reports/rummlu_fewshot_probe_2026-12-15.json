@@ -1,0 +1,40 @@
+{
+  "probe": "RuMMLU CS 50q, few-shot(4) vs zero-shot, published adapter (keep-targets)",
+  "generated_at_utc": "2026-12-15T18:54:13.593977+00:00",
+  "base_zeroshot": {
+    "correct": 13,
+    "of": 50,
+    "samples": [
+      "'A) Read Uncommitted\\n\\n\\u041a'",
+      "'A) O(1)\\n\\nThe problem'",
+      "'A) UDP\\n\\n\\u041a\\u0430\\u043a\\u043e\\u0439'"
+    ]
+  },
+  "base_fewshot": {
+    "correct": 0,
+    "of": 50,
+    "samples": [
+      "'\\u0412\\u0441\\u0435 \\u0440\\u0430\\u0437\\u0440\\u0430\\u0431\\u043e\\u0442'",
+      "'\\u0412\\u0441\\u0435 \\u0440\\u0430\\u0437\\u0440\\u0430\\u0431\\u043e\\u0442'",
+      "'\\u0412\\u0441\\u0435 \\u0440\\u0430\\u0437\\u0440\\u0430\\u0431\\u043e\\u0442'"
+    ]
+  },
+  "lora_zeroshot": {
+    "correct": 0,
+    "of": 50,
+    "samples": [
+      "'\\u041d\\u0443 [PERSON_REDACT'",
+      "'\\u041d\\u0443 [PERSON_REDACT'",
+      "'\\u041d\\u0443 [PERSON_REDACT'"
+    ]
+  },
+  "lora_fewshot": {
+    "correct": 0,
+    "of": 50,
+    "samples": [
+      "'\\u041a\\u0430\\u043a\\u0438\\u0435 \\u0431\\u0443\\u043a\\u0432\\u0430'",
+      "'\\u041a\\u0430\\u043a\\u0438\\u0435 \\u0431\\u0443\\u043a\\u0432\\u0430'",
+      "'\\u041a\\u0430\\u043a\\u0438\\u0435 \\u0431\\u0443\\u043a\\u0432\\u0430'"
+    ]
+  }
+}

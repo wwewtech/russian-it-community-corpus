@@ -4,7 +4,7 @@
 
 **Total adapters:** 56
 
-**Policy-compliant (full epoch over the corpus):** 1 / 56 · **with recorded training provenance:** 8 / 56
+**Policy-compliant (full epoch over the corpus):** 2 / 56 · **with recorded training provenance:** 9 / 56
 
 > Adapters marked `partial` or `no-provenance` are NOT final adapters under the binding training policy (AGENTS.md) and are not published to the Hub by the release pipeline. See `ricc/lora/policy_gate.py`.
 
@@ -53,7 +53,7 @@
 | 41 | `rugpt3_medium` | `ai-forever/rugpt3medium_based_on_gpt2` | 16 | 32 | c_attn | 6.01 MB | — | ❌ no provenance | [link](https://huggingface.co/wwewtech/russian-it-community-lora/tree/main/rugpt3_medium) |
 | 42 | `rugpt3_small` | `ai-forever/rugpt3small_based_on_gpt2` | 16 | 32 | c_attn | 2.25 MB | — | ❌ no provenance | [link](https://huggingface.co/wwewtech/russian-it-community-lora/tree/main/rugpt3_small) |
 | 43 | `russian_it_lora` | `Qwen/Qwen2.5-0.5B-Instruct` | 16 | 32 | k_proj, q_proj, o_proj, v_proj | 8.27 MB | — | ❌ no provenance | [link](https://huggingface.co/wwewtech/russian-it-community-lora/tree/main/russian_it_lora) |
-| 44 | `smollm2_1.7b_instruct` | `HuggingFaceTB/SmolLM2-1.7B-Instruct` | 16 | 32 | o_proj, q_proj, v_proj, k_proj | 24.02 MB | — | ❌ no provenance | [link](https://huggingface.co/wwewtech/russian-it-community-lora/tree/main/smollm2_1.7b_instruct) |
+| 44 | `smollm2_1.7b_instruct` | `HuggingFaceTB/SmolLM2-1.7B-Instruct` | 16 | 32 | o_proj, k_proj, v_proj, q_proj | 24.02 MB | 100.00% | ✅ compliant | [link](https://huggingface.co/wwewtech/russian-it-community-lora/tree/main/smollm2_1.7b_instruct) |
 | 45 | `smollm2_135m_instruct` | `HuggingFaceTB/SmolLM2-135M-Instruct` | 16 | 32 | k_proj, o_proj, v_proj, q_proj | 7.06 MB | 100.00% | ✅ compliant | [link](https://huggingface.co/wwewtech/russian-it-community-lora/tree/main/smollm2_135m_instruct) |
 | 46 | `smollm2_360m_instruct` | `HuggingFaceTB/SmolLM2-360M-Instruct` | 16 | 32 | o_proj, q_proj, v_proj, k_proj | 12.53 MB | — | ❌ no provenance | [link](https://huggingface.co/wwewtech/russian-it-community-lora/tree/main/smollm2_360m_instruct) |
 | 47 | `smollm_1.7b_instruct` | `HuggingFaceTB/SmolLM-1.7B-Instruct` | 16 | 32 | v_proj, embed_tokens, q_proj, k_proj, o_proj | 219.15 MB | — | ❌ no provenance | [link](https://huggingface.co/wwewtech/russian-it-community-lora/tree/main/smollm_1.7b_instruct) |

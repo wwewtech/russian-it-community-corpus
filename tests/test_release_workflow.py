@@ -72,7 +72,8 @@ class ReleaseWorkflowTest(unittest.TestCase):
         audit = __import__("json").loads((ROOT / "reports/hf_hub_audit.json").read_text(encoding="utf-8"))
         self.assertIn(str(audit["revision"]), catalog)
         self.assertNotIn("Qwen", catalog)
-        self.assertIn("Full-corpus, full-epoch final adapters | 1", catalog)
+        finals = [entry for entry in audit["adapters"] if entry.get("final")]
+        self.assertIn(f"Full-corpus, full-epoch final adapters | {len(finals)}", catalog)
 
     def test_clean_staging_root_supports_manifest_and_verification(self):
         import pyarrow as pa

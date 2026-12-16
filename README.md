@@ -27,7 +27,7 @@
 > [!TIP]
 > **Official Hugging Face Hub Integration**:
 > - **Dataset**: [`wwewtech/russian-it-community-corpus`](https://huggingface.co/datasets/wwewtech/russian-it-community-corpus) — dataset snapshot claims 2,816,434 clean messages, 171.5k multi-turn SFT dialogues, and 325.7k RAG knowledge base chunks in Apache Parquet. *Row counts are self-reported by the snapshot; independent re-verification is pending.*
-> - **LoRA Model Zoo**: [`wwewtech/russian-it-community-lora`](https://huggingface.co/wwewtech/russian-it-community-lora) — 61 audited weight paths: **1 final** full-epoch adapter, 5 time-boxed pilots, 52 legacy adapters without provenance and 3 nested legacy checkpoints. [`lora_adapters/registry.json`](lora_adapters/registry.json) tracks 56 local adapters; **only `smollm2_135m_instruct` is policy-compliant** (full epoch, 100% corpus coverage). The other 60 Hub weight paths and 55 local adapters must not be treated as final. Historical Hub artifacts are retained.
+> - **LoRA Model Zoo**: [`wwewtech/russian-it-community-lora`](https://huggingface.co/wwewtech/russian-it-community-lora) — 61 audited weight paths: **2 final** full-epoch adapters, 5 time-boxed pilots, 51 legacy adapters without provenance and 3 nested legacy checkpoints. [`lora_adapters/registry.json`](lora_adapters/registry.json) tracks 56 local adapters; **only `smollm2_135m_instruct` and `smollm2_1.7b_instruct` are policy-compliant** (full epoch, 100% corpus coverage). The other 59 Hub weight paths and 54 local adapters must not be treated as final. Historical Hub artifacts are retained.
 >
 > ```python
 > from datasets import load_dataset
@@ -112,7 +112,7 @@ The corpus and trained adapters are available both remotely on **Hugging Face Hu
 - **Model Hub (61 Audited Weight Paths / 56 Local Adapters)**:
   [**`https://huggingface.co/wwewtech/russian-it-community-lora`**](https://huggingface.co/wwewtech/russian-it-community-lora)
   - 61 immutable-audited weight paths on Hub; local registry [`lora_adapters/registry.json`](lora_adapters/registry.json) tracks 56 adapters.
-  - Only `smollm2_135m_instruct` is policy-compliant (full epoch, 100% corpus coverage). The other 60 Hub weight paths and 55 local adapters are historical, partial or time-boxed artifacts.
+  - Only `smollm2_135m_instruct` and `smollm2_1.7b_instruct` are policy-compliant (full epoch, 100% corpus coverage). The other 59 Hub weight paths and 54 local adapters are historical, partial or time-boxed artifacts.
   - Flagship Qwen 2.5 Coder 7B Adapter, DeepSeek R1 Distill 7B Adapter, Meta LLaMA 3.1 8B Adapter exist on Hub but are **not policy-compliant** (partial epochs, time-boxed runs).
 
 ---
@@ -217,7 +217,7 @@ full_ds = load_dataset("wwewtech/russian-it-community-corpus", "full_corpus", sp
 
 ### LoRA Model Zoo (56 Local Adapters / 61 Audited Hub Weight Paths)
 
-Historical adapters are retained in [`lora_adapters/`](lora_adapters/) (56 tracked in `registry.json`) and on Hugging Face: [`wwewtech/russian-it-community-lora`](https://huggingface.co/wwewtech/russian-it-community-lora) (61 weight paths). **Only `smollm2_135m_instruct` is final and policy-compliant**; the other 55 local adapters and 60 Hub weight paths are historical, partial or time-boxed artifacts. The generated release catalog is [`reports/LORA_MODEL_ZOO.md`](reports/LORA_MODEL_ZOO.md); its historical audit distinguishes all four classes.
+Historical adapters are retained in [`lora_adapters/`](lora_adapters/) (56 tracked in `registry.json`) and on Hugging Face: [`wwewtech/russian-it-community-lora`](https://huggingface.co/wwewtech/russian-it-community-lora) (61 weight paths). **Only `smollm2_135m_instruct` and `smollm2_1.7b_instruct` are final and policy-compliant**; the other 54 local adapters and 59 Hub weight paths are historical, partial or time-boxed artifacts. The generated release catalog is [`reports/LORA_MODEL_ZOO.md`](reports/LORA_MODEL_ZOO.md); its historical audit distinguishes all four classes.
 
 | Base Model | Family | Parameters | LoRA Size | Local Path |
 | :--- | :--- | :---: | :---: | :--- |
@@ -352,7 +352,7 @@ available only as explicitly selected local experiments, with a warning.
 ├── reports/                    # Canonical dataset & model cards and benchmark suites
 │   ├── DATASET_AND_ANALYTICS.md   # Dataset Card and Zero-PII Protocol
 │   ├── HF_MODEL_CARD.md           # Hugging Face Model Card
-│   ├── LORA_MODEL_ZOO.md          # One final adapter plus 60 historical Hub weight paths
+│   ├── LORA_MODEL_ZOO.md          # Two final adapters plus 59 historical Hub weight paths
 │   ├── heuristic_benchmark_eval.json # 50-Scenario Heuristic Benchmark Matrix
 │   └── domain_benchmark_100.json  # 100-Scenario Domain Benchmark Suite
 ├── tests/                      # Automated unit tests

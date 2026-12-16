@@ -1,0 +1,87 @@
+{
+  "benchmark": "RuMMLU_CS (50 questions, suite-identical scoring)",
+  "adapter": "smollm2_1.7b_instruct (placeholder-drop retrain, staging eval)",
+  "adapter_provenance": {
+    "mode": "registry_pinned",
+    "base_model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+    "base_revision": "",
+    "adapter_revision": "",
+    "adapter_source": "local",
+    "policy_compliant": false
+  },
+  "generated_at_utc": "2026-12-16T06:13:29.734161+00:00",
+  "elapsed_sec": 1402.2,
+  "accuracy_pct": {
+    "base": 56.0,
+    "rag": 4.0,
+    "lora": 32.0,
+    "hybrid": 4.0
+  },
+  "wilson95": {
+    "base": [
+      42.3,
+      68.8
+    ],
+    "rag": [
+      1.1,
+      13.5
+    ],
+    "lora": [
+      20.8,
+      45.8
+    ],
+    "hybrid": [
+      1.1,
+      13.5
+    ]
+  },
+  "significance": {
+    "base_vs_lora": {
+      "n_pairs": 50,
+      "both_pass": 16,
+      "a_only_pass": 12,
+      "b_only_pass": 0,
+      "neither_pass": 22,
+      "discordant": 12,
+      "difference_in_proportion": -0.24,
+      "p_value": 0.000488,
+      "confidence": 0.95,
+      "significant": true,
+      "verdict": "significant",
+      "variant_a": "base",
+      "variant_b": "lora"
+    },
+    "base_vs_hybrid": {
+      "n_pairs": 50,
+      "both_pass": 2,
+      "a_only_pass": 26,
+      "b_only_pass": 0,
+      "neither_pass": 22,
+      "discordant": 26,
+      "difference_in_proportion": -0.52,
+      "p_value": 0.0,
+      "confidence": 0.95,
+      "significant": true,
+      "verdict": "significant",
+      "variant_a": "base",
+      "variant_b": "hybrid"
+    },
+    "lora_vs_hybrid": {
+      "n_pairs": 50,
+      "both_pass": 2,
+      "a_only_pass": 14,
+      "b_only_pass": 0,
+      "neither_pass": 34,
+      "discordant": 14,
+      "difference_in_proportion": -0.28,
+      "p_value": 0.000122,
+      "confidence": 0.95,
+      "significant": true,
+      "verdict": "significant",
+      "variant_a": "lora",
+      "variant_b": "hybrid"
+    }
+  },
+  "n_questions": 50,
+  "note": "HumanEval NOT_RUN (no docker on this machine); RuMMLU leg only."
+}

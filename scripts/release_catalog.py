@@ -110,10 +110,16 @@ def build_model_card(
 ) -> str:
     """Generate a truthful model card from the immutable Hub provenance report."""
     _, adapters = validate_registry(registry_path)
-    final = next(a for a in entries if a.get("final"))
-    adapter = next(a for a in adapters if a["slug"] == final["id"])
-    if final["base_model"] != adapter["base_model"]:
-        raise RuntimeError("Hub and registry base models diverge")
+    finals = [a for a in entries if a.get("final")]
+    if not finals:
+        raise RuntimeError("No final adapters in the Hub audit; refusing to build a production card")
+    adapter_by_slug = {a["slug"]: a for a in adapters}
+    pairs: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    for final in finals:
+        adapter = adapter_by_slug[final["id"]]
+        if final["base_model"] != adapter["base_model"]:
+            raise RuntimeError("Hub and registry base models diverge")
+        pairs.append((final, adapter))
     lines = [
         "---",
         "license: mit",
@@ -132,20 +138,29 @@ def build_model_card(
         "",
         "# Russian IT Community LoRA Model Zoo",
         "",
-        "## Production release: one verified full-epoch adapter",
+        f"## Production release: {len(pairs)} verified full-epoch adapter(s)",
         "",
-        f"**`{final['id']}`** — base model `{final['base_model']}`; "
-        f"{final['actual_steps']} / {final['required_steps']} optimizer steps, "
-        f"100 % coverage of {final['train_dialogues']} trainable dialogues, no wall-clock budget.",
-        "",
-        *([corpus_line, ""] if corpus_line else []),
-        f"The production entry below is verified at immutable Hub revision `{revision}`. "
-        "The SHA-256 digest of its safetensors must match the local registry exactly.",
+    ]
+    for final, _adapter in pairs:
+        lines.append(
+            f"**`{final['id']}`** — base model `{final['base_model']}`; "
+            f"{final['actual_steps']} / {final['required_steps']} optimizer steps, "
+            f"100 % coverage of {final['train_dialogues']} trainable dialogues, no wall-clock budget."
+        )
+        lines.append("")
+    if corpus_line:
+        lines += [corpus_line, ""]
+    lines += [
+        f"The production entries below are verified at immutable Hub revision `{revision}`. "
+        "The SHA-256 digest of each safetensors must match the local registry exactly.",
         "",
         "## Quick start",
         "",
-        quickstart(adapter, remote_url=remote_url),
-        "",
+    ]
+    for _final, adapter in pairs:
+        lines.append(quickstart(adapter, remote_url=remote_url))
+        lines.append("")
+    lines += [
         "## Training policy",
         "",
         "A real release adapter must complete the full corpus for at least one epoch. "
@@ -157,8 +172,11 @@ def build_model_card(
         "",
         "## Provenance and limitations",
         "",
-        f"- Immutable adapter revision: `{adapter['hf_model_revision']}`.",
-        f"- Immutable base-model revision: `{adapter['base_model_revision']}`.",
+    ]
+    for final, adapter in pairs:
+        lines.append(f"- `{final['id']}` immutable adapter revision: `{adapter['hf_model_revision']}`.")
+        lines.append(f"- `{final['id']}` immutable base-model revision: `{adapter['base_model_revision']}`.")
+    lines += [
         "- The adapter weights have been re-checked against the registry after the metadata repair.",
         "- Older incomplete adapters remain experimental artifacts and MUST NOT be advertised as final models.",
         "- Academic benchmark results previously advertised for the old zoo have been withdrawn pending re-evaluation.",

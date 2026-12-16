@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.1] - 2026-12-16
+
+### Added
+- **`smollm2_1.7b_instruct` retrained to policy compliance.** Full canonical epoch on the v12.4.0 corpus (15,798 steps, 100% coverage) with `--placeholder-target drop`; published to the Hub zoo as a second `full` entry. Measured capability (RuMMLU CS 50q): adapter 32.0% vs its base 56.0% — functional but degraded, so `quality_approved` remains unset for every adapter.
+- **Trainer `--placeholder-target drop`** (default `keep`): removes `[PERSON_REDACTED]` placeholders from supervised targets only. Measured: emission prior 8/8 → 0/8 probe generations; 934,848 placeholders dropped in the canonical 135M run.
+
+### Fixed
+- **Runtime loader crashed on null revisions**: explicit `subfolder=None`/`revision=None` kwargs are no longer passed to transformers.
+- **Trainer CUDA abort in the 1.7B run**: non-reentrant gradient checkpointing (illegal memory access ~step 1,700 under the reentrant default).
+
 ## [12.4.0] - 2026-12-11
 
 ### Added
