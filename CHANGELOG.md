@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.9] - 2026-12-16
+
+### Added
+- **3B base probes on the remaining axes** (closing the gap left by the RuMMLU-only probes): zero-shot HumanEval 40 tasks under container isolation via WSL docker, and held-out PPL/BPB on the benchmark recipe (last 100 of the 1,000-dialogue reserved tail, chat-template render, max 512 tokens):
+  - `Qwen/Qwen2.5-3B-Instruct` (rev `aa8e725…`): HumanEval **2/40 = 5.0%** (not_run=0), PPL 32.2977, **BPB 1.1225**;
+  - `Qwen/Qwen2.5-Coder-3B-Instruct` (rev `488639f…`): HumanEval **1/40 = 2.5%** (not_run=0), PPL 28.2657, **BPB 1.0794**.
+- **Tokenizer-independent base comparison** (`reports/ppl_base_comparison_2026-12-16.json`, 85,442 rendered UTF-8 bytes): BPB SmolLM2-135M 1.1583 → SmolLM2-1.7B **0.9155** vs Qwen2.5-3B 1.1225 / Coder-3B 1.0794 — the 1.7B base fits this Russian IT corpus better than either 3B base, so size alone does not dominate on domain text. PPL is not comparable across tokenizers (Qwen 19,130 vs SmolLM2 30,826 tokens on the same bytes).
+- **Methodology caveats recorded in the probe reports**: (a) an initial PPL pass joined message parts with spaces (12.99/12.51) and was replaced by the benchmark's chat-template recipe; (b) HumanEval used the suite's 150-token cap, and the 3B bases often explain in Russian before coding (average 545 chars; 20 of 32 `def` outputs lack `return`; 9 of 38 failed tails show unbalanced brackets), so their pass@1 may be depressed by the cap — the suite's HumanEval leg has this bias for verbose models.
+
+### Changed
+- `reports/eval_matrix_2026-12-16.json` `base_probes` now carry HumanEval, PPL/BPB and token-cap caveats; tests rescore RuMMLU and HumanEval from committed raw outputs and pin the base revisions.
+
 ## [12.4.8] - 2026-12-16
 
 ### Fixed

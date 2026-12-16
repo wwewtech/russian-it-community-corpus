@@ -80,9 +80,11 @@
       "base_revision": "aa8e72537993ba99e69dfaafa59ed015b17504d1",
       "role": "base-model probe before a canonical run",
       "sources": {
-        "rummlu": "rummlu_probe_qwen2.5_3b_instruct_2026-12-16.json"
+        "rummlu": "rummlu_probe_qwen2.5_3b_instruct_2026-12-16.json",
+        "humaneval": "humaneval_probe_qwen2.5_3b_instruct_2026-12-16.json"
       },
       "raw_outputs": "rummlu_probe_qwen2.5_3b_instruct_2026-12-16.jsonl",
+      "humaneval_raw_outputs": "humaneval_probe_qwen2.5_3b_instruct_2026-12-16.jsonl",
       "rummlu_pct": 92.0,
       "wilson95_pct": [
         81.2,
@@ -94,7 +96,18 @@
         "C": 6,
         "D": 1
       },
-      "n_questions": 50
+      "n_questions": 50,
+      "humaneval_pass_at_1_pct": 5.0,
+      "humaneval_correct": 2,
+      "humaneval_executed": 40,
+      "humaneval_not_run": 0,
+      "ppl": {
+        "perplexity": 32.2977,
+        "bpb": 1.1225,
+        "tokens": 19130,
+        "dialogues": 100
+      },
+      "note": "HumanEval ran with the suite's 150-token generation cap; verbose bases often explain in Russian first, so 5.0%/2.5% may be depressed by the cap (see the probe report's truncation_diagnostic). PPL is tokenizer-dependent; BPB is not."
     },
     {
       "slug": "qwen2.5_coder_3b_instruct",
@@ -102,9 +115,11 @@
       "base_revision": "488639f1ff808d1d3d0ba301aef8c11461451ec5",
       "role": "base-model probe before a canonical run",
       "sources": {
-        "rummlu": "rummlu_probe_qwen2.5_coder_3b_instruct_2026-12-16.json"
+        "rummlu": "rummlu_probe_qwen2.5_coder_3b_instruct_2026-12-16.json",
+        "humaneval": "humaneval_probe_qwen2.5_coder_3b_instruct_2026-12-16.json"
       },
       "raw_outputs": "rummlu_probe_qwen2.5_coder_3b_instruct_2026-12-16.jsonl",
+      "humaneval_raw_outputs": "humaneval_probe_qwen2.5_coder_3b_instruct_2026-12-16.jsonl",
       "rummlu_pct": 94.0,
       "wilson95_pct": [
         83.8,
@@ -115,7 +130,44 @@
         "B": 29,
         "C": 5
       },
-      "n_questions": 50
+      "n_questions": 50,
+      "humaneval_pass_at_1_pct": 2.5,
+      "humaneval_correct": 1,
+      "humaneval_executed": 40,
+      "humaneval_not_run": 0,
+      "ppl": {
+        "perplexity": 28.2657,
+        "bpb": 1.0794,
+        "tokens": 19130,
+        "dialogues": 100
+      },
+      "note": "HumanEval ran with the suite's 150-token generation cap; verbose bases often explain in Russian first, so 5.0%/2.5% may be depressed by the cap (see the probe report's truncation_diagnostic). PPL is tokenizer-dependent; BPB is not."
     }
-  ]
+  ],
+  "ppl_base_comparison": {
+    "note": "Base-model comparison on the same 100 reserved-tail dialogues (85,442 UTF-8 bytes). PPL is tokenizer-dependent and NOT comparable across models; BPB (bits per byte) is. Lower is better for both. SmolLM2 values from reports/benchmark_smollm2_*.json; 3B values recomputed with the same chat-template recipe.",
+    "models": {
+      "SmolLM2-135M base": {
+        "ppl": 9.2558,
+        "bpb": 1.1583,
+        "tokens": 30826
+      },
+      "SmolLM2-1.7B base": {
+        "ppl": 5.8058,
+        "bpb": 0.9155,
+        "tokens": 30826
+      },
+      "Qwen2.5-3B base": {
+        "ppl": 32.2977,
+        "bpb": 1.1225,
+        "tokens": 19130
+      },
+      "Qwen2.5-Coder-3B base": {
+        "ppl": 28.2657,
+        "bpb": 1.0794,
+        "tokens": 19130
+      }
+    },
+    "finding": "By tokenizer-independent BPB the SmolLM2-1.7B base (0.9155) fits this Russian IT corpus better than either Qwen2.5-3B base (1.1225 / 1.0794), so the larger model does not dominate on domain text."
+  }
 }

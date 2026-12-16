@@ -1,0 +1,26 @@
+{
+  "note": "Base-model comparison on the same 100 reserved-tail dialogues (85,442 UTF-8 bytes). PPL is tokenizer-dependent and NOT comparable across models; BPB (bits per byte) is. Lower is better for both. SmolLM2 values from reports/benchmark_smollm2_*.json; 3B values recomputed with the same chat-template recipe.",
+  "models": {
+    "SmolLM2-135M base": {
+      "ppl": 9.2558,
+      "bpb": 1.1583,
+      "tokens": 30826
+    },
+    "SmolLM2-1.7B base": {
+      "ppl": 5.8058,
+      "bpb": 0.9155,
+      "tokens": 30826
+    },
+    "Qwen2.5-3B base": {
+      "ppl": 32.2977,
+      "bpb": 1.1225,
+      "tokens": 19130
+    },
+    "Qwen2.5-Coder-3B base": {
+      "ppl": 28.2657,
+      "bpb": 1.0794,
+      "tokens": 19130
+    }
+  },
+  "finding": "By tokenizer-independent BPB the SmolLM2-1.7B base (0.9155) fits this Russian IT corpus better than either Qwen2.5-3B base (1.1225 / 1.0794), so the larger model does not dominate on domain text."
+}

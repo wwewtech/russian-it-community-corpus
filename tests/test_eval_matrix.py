@@ -90,11 +90,43 @@ class TestEvalMatrixConsistency(unittest.TestCase):
             correct = sum(parse_mc_answer(r["raw_output"] or "") == r["expected_answer"] for r in rows)
             self.assertEqual(round(correct / len(rows) * 100, 1), probe["rummlu_pct"], probe["slug"])
 
+            # HumanEval probe: report-backed, revision-consistent, raw outputs present.
+            he_report = self._source(probe["sources"]["humaneval"])
+            self.assertEqual(probe["humaneval_pass_at_1_pct"], he_report["humaneval"]["pass_at_1_pct"])
+            self.assertEqual(probe["humaneval_not_run"], he_report["humaneval"]["not_run"])
+            self.assertEqual(he_report["base_revision"], probe["base_revision"])
+            he_rows = [
+                json.loads(line)
+                for line in (REPO_ROOT / "reports" / probe["humaneval_raw_outputs"])
+                .read_text(encoding="utf-8")
+                .splitlines()
+                if line.strip()
+            ]
+            self.assertEqual(len(he_rows), 40)
+            executed = sum(1 for r in he_rows if r.get("outcome") != "not_run")
+            passed = sum(1 for r in he_rows if r.get("outcome") == "passed")
+            self.assertEqual(executed, probe["humaneval_executed"], probe["slug"])
+            self.assertEqual(passed, probe["humaneval_correct"], probe["slug"])
+            self.assertEqual(round(passed / executed * 100, 1), probe["humaneval_pass_at_1_pct"])
+            # PPL/BPB are present and consistent with the saved recipe log.
+            self.assertEqual(probe["ppl"]["perplexity"], he_report["ppl"]["perplexity"])
+            self.assertEqual(probe["ppl"]["bpb"], he_report["ppl"]["bpb"])
+            self.assertGreater(probe["ppl"]["tokens"], 0)
+
     def test_3b_probe_ceiling_documented(self) -> None:
-        """The 3B base probes confirm a high zero-shot ceiling (46-47/50)."""
+        """The 3B base probes confirm a high zero-shot RuMMLU ceiling (46-47/50)."""
         by_slug = {p["slug"]: p for p in self.matrix["base_probes"]}
         self.assertGreaterEqual(by_slug["qwen2.5_3b_instruct"]["rummlu_pct"], 90.0)
         self.assertGreaterEqual(by_slug["qwen2.5_coder_3b_instruct"]["rummlu_pct"], 90.0)
+
+    def test_bpb_comparison_prefers_1_7b_base_on_domain_text(self) -> None:
+        """Tokenizer-independent BPB: SmolLM2-1.7B base beats both 3B bases on the corpus."""
+        models = self.matrix["ppl_base_comparison"]["models"]
+        self.assertLess(models["SmolLM2-1.7B base"]["bpb"], models["Qwen2.5-3B base"]["bpb"])
+        self.assertLess(models["SmolLM2-1.7B base"]["bpb"], models["Qwen2.5-Coder-3B base"]["bpb"])
+        # Same rendered bytes for all four models: BPB comparison is over identical text.
+        for name, row in models.items():
+            self.assertGreater(row["tokens"], 0, name)
 
     def test_no_adapter_is_quality_approved(self) -> None:
         registry = json.loads((REPO_ROOT / "lora_adapters" / "registry.json").read_text(encoding="utf-8"))

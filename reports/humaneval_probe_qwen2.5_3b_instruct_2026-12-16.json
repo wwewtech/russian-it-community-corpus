@@ -1,0 +1,35 @@
+{
+  "benchmark": "HumanEval (40 tasks, container isolation via WSL docker) + held-out full-sequence PPL",
+  "model": "Qwen/Qwen2.5-3B-Instruct",
+  "base_revision": "aa8e72537993ba99e69dfaafa59ed015b17504d1",
+  "slug": "qwen2.5_3b_instruct",
+  "role": "base-model probe before a canonical run",
+  "generated_at_utc": "2026-12-16T17:31:02.321649+00:00",
+  "humaneval": {
+    "pass_at_1_pct": 5.0,
+    "correct": 2,
+    "executed": 40,
+    "not_run": 0,
+    "wilson95_pct": [
+      1.4,
+      16.5
+    ],
+    "elapsed_sec": 817.7,
+    "raw_outputs": "reports\\humaneval_probe_qwen2.5_3b_instruct_2026-12-16.jsonl",
+    "truncation_diagnostic": "HumanEval used max_new_tokens=150, the same cap as every suite run. The 3B bases often explain the task in Russian before emitting code: generated outputs average 545 chars and 20 of 32 outputs containing a `def` lack a `return` statement, so pass@1 may be depressed by the token cap rather than by coding ability. This affects the suite's HumanEval leg for verbose models in general (SmolLM2-135M outputs were all 40/40 code, no prose).",
+    "token_cap": 150
+  },
+  "ppl": {
+    "perplexity": 32.2977,
+    "mean_nll": 3.475,
+    "tokens": 19130,
+    "dialogues": 100,
+    "holdout_tail": 1000,
+    "max_seq_length": 512,
+    "bytes": 85442,
+    "bpb": 1.1225,
+    "recipe": "render_chat_prompt(..., add_generation_prompt=False); last 100 of the 1000-dialogue reserved tail; full-sequence loss, max 512 tokens — identical to scripts/run_lora_benchmark.py"
+  },
+  "note": "Suite-identical HumanEval prompt/system prompt and container execution; PPL recipe matches scripts/run_lora_benchmark.py (last 100 reserved-tail dialogues, full-sequence, max 512 tokens).",
+  "ppl_note": "A first pass joined message parts with spaces (PPL 12.99/12.51); it was replaced by the benchmark's chat-template render so the recipe matches reports/benchmark_smollm2_*.json. PPL is not comparable across tokenizers (Qwen 19,130 vs SmolLM2 30,826 tokens on the same bytes); bits-per-byte (BPB) is the tokenizer-independent comparison."
+}

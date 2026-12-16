@@ -23,11 +23,10 @@ def _load(name: str) -> dict[str, Any]:
 
 
 def _base_probes() -> list[dict[str, Any]]:
-    """Zero-shot RuMMLU CS probes for base models (scale-axis evidence).
+    """Zero-shot probes for base models (scale-axis evidence: RuMMLU, HumanEval, PPL/BPB).
 
-    These are NOT adapters: they measure the untuned base so the cost of a
-    canonical 3B run can be judged against a measured ceiling (a 3B base
-    already answers 46-47 of 50 questions, leaving almost no headroom).
+    These are NOT adapters: they measure the untuned bases so the cost of a
+    canonical 3B run can be judged against measured ceilings on each axis.
     """
     probes: list[dict[str, Any]] = []
     for slug, model in (
@@ -35,18 +34,40 @@ def _base_probes() -> list[dict[str, Any]]:
         ("qwen2.5_coder_3b_instruct", "Qwen/Qwen2.5-Coder-3B-Instruct"),
     ):
         report = _load(f"rummlu_probe_{slug}_2026-12-16.json")
+        he_report = _load(f"humaneval_probe_{slug}_2026-12-16.json")
+        if he_report.get("base_revision") != report.get("base_revision"):
+            raise RuntimeError(f"{slug}: RuMMLU and HumanEval probes ran on different base revisions")
         probes.append(
             {
                 "slug": slug,
                 "base_model": model,
                 "base_revision": report.get("base_revision", ""),
                 "role": "base-model probe before a canonical run",
-                "sources": {"rummlu": f"rummlu_probe_{slug}_2026-12-16.json"},
+                "sources": {
+                    "rummlu": f"rummlu_probe_{slug}_2026-12-16.json",
+                    "humaneval": f"humaneval_probe_{slug}_2026-12-16.json",
+                },
                 "raw_outputs": f"rummlu_probe_{slug}_2026-12-16.jsonl",
+                "humaneval_raw_outputs": f"humaneval_probe_{slug}_2026-12-16.jsonl",
                 "rummlu_pct": report["accuracy_pct"],
                 "wilson95_pct": report["wilson95_pct"],
                 "predicted_distribution": report["predicted_distribution"],
                 "n_questions": report["n_questions"],
+                "humaneval_pass_at_1_pct": he_report["humaneval"]["pass_at_1_pct"],
+                "humaneval_correct": he_report["humaneval"]["correct"],
+                "humaneval_executed": he_report["humaneval"]["executed"],
+                "humaneval_not_run": he_report["humaneval"]["not_run"],
+                "ppl": {
+                    "perplexity": he_report["ppl"]["perplexity"],
+                    "bpb": he_report["ppl"]["bpb"],
+                    "tokens": he_report["ppl"]["tokens"],
+                    "dialogues": he_report["ppl"]["dialogues"],
+                },
+                "note": (
+                    "HumanEval ran with the suite's 150-token generation cap; verbose bases often "
+                    "explain in Russian first, so 5.0%/2.5% may be depressed by the cap (see the "
+                    "probe report's truncation_diagnostic). PPL is tokenizer-dependent; BPB is not."
+                ),
             }
         )
     return probes
@@ -147,6 +168,7 @@ def build_matrix() -> dict[str, Any]:
         ),
         "adapters": entries,
         "base_probes": _base_probes(),
+        "ppl_base_comparison": _load("ppl_base_comparison_2026-12-16.json"),
     }
 
 
