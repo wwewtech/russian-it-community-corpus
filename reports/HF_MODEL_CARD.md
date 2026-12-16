@@ -87,6 +87,15 @@ Legacy folders remain for reproducibility and are NOT deleted by this catalog up
 
 Machine-readable per-file audit: [`hf_hub_audit.json`](https://huggingface.co/wwewtech/russian-it-community-lora/blob/main/hf_hub_audit.json).
 
+## Measured limitations (2026-12-16)
+
+These adapters are domain-adapted SFT artifacts, not capability improvements. The 2026-12-16 re-evaluation measured degradation against each base model; `quality_approved` is not set for any adapter and no production default is selected.
+
+- `smollm2_135m_instruct` — RuMMLU CS 50q: base 26.0% vs adapter 0.0%; HumanEval 40 tasks: base 0.0% vs adapter 0.0%.
+- `smollm2_1.7b_instruct` — RuMMLU CS 50q: base 56.0% vs adapter 6.0%; HumanEval 40 tasks: base 20.0% vs adapter 0.0%.
+
+Raw answers, per-figure sources and the machine-readable matrix: `eval_matrix_2026-12-16.json` and `rummlu_raw_*.jsonl` in the source repository (`reports/`). The 1.7B drop adapter improves placeholder-stripped holdout PPL (6.97 -> 6.73) while losing RuMMLU/HumanEval capability; the raw holdout PPL rises because 26.7% of target words are `[PERSON_REDACTED]`.
+
 ## Provenance and limitations
 
 - `smollm2_1.7b_instruct` immutable adapter revision: `931233ce3e15ab3204c21c15e52b3d5ec853c25a`.
@@ -95,5 +104,5 @@ Machine-readable per-file audit: [`hf_hub_audit.json`](https://huggingface.co/ww
 - `smollm2_135m_instruct` immutable base-model revision: `12fd25f77366fa6b3b4b768ec3050bf629380bac`.
 - The adapter weights have been re-checked against the registry after the metadata repair.
 - Older incomplete adapters remain experimental artifacts and MUST NOT be advertised as final models.
-- Academic benchmark results previously advertised for the old zoo have been withdrawn pending re-evaluation.
+- Academic benchmark results previously advertised for the old zoo have been withdrawn; the 2026-12-16 re-evaluation in 'Measured limitations' above is the current evidence.
 - Dataset identity is independently pinned by Git+LFS revision, file size and SHA-256. Use the pinned `data/full_clean_messages.parquet`, `data/sft_dialogues.parquet` and `data/rag_knowledge_base.parquet` of the RICC dataset release, not a moving snapshot, when reproducing this model.

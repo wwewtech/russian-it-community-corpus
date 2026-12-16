@@ -61,6 +61,77 @@ class ReleaseCatalogTest(unittest.TestCase):
             self.assertNotIn("Qwen2.5", card)
             self.assertIn("Legacy adapters without training provenance", card)
 
+    def test_model_card_includes_measured_limitations(self):
+        """The public card must carry the measured 2026-12-16 caveats.
+
+        A full epoch proves the run, not capability: the card quotes the
+        evaluation matrix so it cannot read as a quality claim.
+        """
+        from scripts.release_catalog import measured_limitations
+
+        section = measured_limitations()
+        self.assertIsNotNone(section, "eval matrix must be present for the public card")
+        assert section is not None
+        self.assertIn("RuMMLU CS 50q: base 56.0% vs adapter 6.0%", section)
+        self.assertIn("HumanEval 40 tasks: base 20.0% vs adapter 0.0%", section)
+        self.assertIn("quality_approved", section)
+        # The unpublished 135M drop retrain must NOT appear on the public card.
+        self.assertNotIn("placeholder-drop retrain", section)
+
+    def test_model_card_includes_measured_limitations_when_building(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            registry = {
+                "adapters": [
+                    {
+                        "slug": "smollm2_135m_instruct",
+                        "base_model": "acme/actual-base",
+                        "base_model_revision": "1" * 40,
+                        "hf_model_revision": "2" * 40,
+                        "policy_compliant": True,
+                        "actual_steps": 8,
+                        "required_steps": 8,
+                        "corpus_coverage_pct": 100.0,
+                        "safetensors_bytes": 1024,
+                        "safetensors_sha256": "3" * 64,
+                        "local_path": "lora_adapters/smollm2_135m_instruct/",
+                    }
+                ]
+            }
+            path = root / "registry.json"
+            path.write_text(json.dumps(registry), encoding="utf-8")
+            # The card reads the matrix from the same root; copy it in.
+            reports = root / "reports"
+            reports.mkdir()
+            (reports / "eval_matrix_2026-12-16.json").write_text(
+                (Path(__file__).resolve().parent.parent / "reports" / "eval_matrix_2026-12-16.json").read_text(
+                    encoding="utf-8"
+                ),
+                encoding="utf-8",
+            )
+            report = {
+                "repo_id": "owner/repo",
+                "revision": "2" * 40,
+                "adapters": [
+                    {
+                        "id": "smollm2_135m_instruct",
+                        "final": True,
+                        "base_model": "acme/actual-base",
+                        "classification": "full",
+                        "actual_steps": 8,
+                        "required_steps": 8,
+                        "train_dialogues": 64,
+                    }
+                ],
+            }
+            with patch("ricc.settings.settings") as settings:
+                settings.REPORTS_DIR = root / "reports"
+                write_release_catalog(root, report, path)
+            card = (root / "reports/HF_MODEL_CARD.md").read_text(encoding="utf-8")
+            self.assertIn("## Measured limitations (2026-12-16)", card)
+            self.assertIn("not capability improvements", card)
+            self.assertIn("have been withdrawn", card)
+
     def test_mismatched_registry_pin_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "registry.json"

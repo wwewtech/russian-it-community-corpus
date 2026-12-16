@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.5] - 2026-12-16
+
+### Added
+- **Model card now states the measured limitations.** The generated `HF_MODEL_CARD.md` (published as the Hub model-repo README) carried only withdrawal notices; it now includes a `## Measured limitations (2026-12-16)` section derived from `reports/eval_matrix_2026-12-16.json`: RuMMLU CS 50q base vs adapter (135M: 26.0% vs 0.0%; 1.7B: 56.0% vs 6.0%), HumanEval 40 tasks (135M: 0.0% vs 0.0%; 1.7B: 20.0% vs 0.0%), the explicit `quality_approved` unset / no production default, and the placeholder-stripped PPL caveat. The unpublished 135M drop retrain is excluded from the public card.
+- **`release_catalog.measured_limitations()`** renders the section and is covered by tests (present when the matrix exists, absent otherwise, no unpublished adapter leaks).
+
+### Fixed
+- **Stale "withdrawn pending re-evaluation" wording** in the card: the re-evaluation has been performed; the card now says the old results remain withdrawn and points at the current evidence.
+- **Quickstart wrapping made deterministic** in the catalog generator, so regeneration no longer produces formatting-only diffs.
+
 ## [12.4.4] - 2026-12-16
 
 ### Fixed

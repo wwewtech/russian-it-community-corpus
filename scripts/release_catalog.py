@@ -70,7 +70,9 @@ def quickstart(adapter: dict[str, Any], *, remote_url: str) -> str:
             'base = AutoModelForCausalLM.from_pretrained(model_id, revision=base_revision, torch_dtype="auto", device_map="auto")',
             "model = PeftModel.from_pretrained(base, adapter_hub, subfolder=subfolder, revision=adapter_revision)",
             'messages = [{"role": "user", "content": "Как настроить Nginx reverse proxy в Docker?"}]',
-            'inputs = tokenizer(tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True), return_tensors="pt").to(model.device)',
+            "inputs = tokenizer(",
+            '    tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True), return_tensors="pt"',
+            ").to(model.device)",
             "outputs = model.generate(**inputs, max_new_tokens=256)",
             "print(tokenizer.decode(outputs[0], skip_special_tokens=True))",
             "```",
@@ -107,6 +109,7 @@ def build_model_card(
     remote_url: str,
     registry_path: Path,
     corpus_line: str | None = None,
+    limitations: str | None = None,
 ) -> str:
     """Generate a truthful model card from the immutable Hub provenance report."""
     _, adapters = validate_registry(registry_path)
@@ -170,6 +173,10 @@ def build_model_card(
         "",
         f"Machine-readable per-file audit: [`hf_hub_audit.json`]({remote_url}/blob/main/hf_hub_audit.json).",
         "",
+    ]
+    if limitations:
+        lines += [limitations, ""]
+    lines += [
         "## Provenance and limitations",
         "",
     ]
@@ -179,7 +186,8 @@ def build_model_card(
     lines += [
         "- The adapter weights have been re-checked against the registry after the metadata repair.",
         "- Older incomplete adapters remain experimental artifacts and MUST NOT be advertised as final models.",
-        "- Academic benchmark results previously advertised for the old zoo have been withdrawn pending re-evaluation.",
+        "- Academic benchmark results previously advertised for the old zoo have been withdrawn; "
+        "the 2026-12-16 re-evaluation in 'Measured limitations' above is the current evidence.",
         "- Dataset identity is independently pinned by Git+LFS revision, file size and SHA-256. Use the pinned "
         "`data/full_clean_messages.parquet`, `data/sft_dialogues.parquet` and `data/rag_knowledge_base.parquet` "
         "of the RICC dataset release, not a moving snapshot, when reproducing this model.",
@@ -224,6 +232,51 @@ def render_release_catalog(
     return catalog
 
 
+def measured_limitations(root: Path | None = None) -> str | None:
+    """Render the measured 2026-12-16 capability caveats from the eval matrix.
+
+    The model card is the public storefront on the Hub. A full epoch proves
+    the run happened, not that the adapter is good: the measured re-evaluation
+    is included so the card cannot read as a capability claim. Returns None
+    when the matrix file is unavailable (docs then fall back to the
+    withdrawal notice alone).
+    """
+    matrix_path = (root or REPO_ROOT) / "reports" / "eval_matrix_2026-12-16.json"
+    if not matrix_path.is_file():
+        return None
+    matrix = json.loads(matrix_path.read_text(encoding="utf-8"))
+    bullets: list[str] = []
+    for entry in matrix.get("adapters", []):
+        name = str(entry.get("adapter", ""))
+        if "placeholder-drop retrain" in name:
+            continue  # not published; keep the public card about the catalog
+        rummlu = entry.get("rummlu_pct") or {}
+        humaneval = entry.get("humaneval_pass_at_1_pct")
+        parts = [f"RuMMLU CS 50q: base {rummlu.get('base')}% vs adapter {rummlu.get('lora')}%"]
+        if humaneval:
+            parts.append(f"HumanEval 40 tasks: base {humaneval.get('base')}% vs adapter {humaneval.get('lora')}%")
+        bullets.append(f"- `{name}` — " + "; ".join(parts) + ".")
+    if not bullets:
+        return None
+    return "\n".join(
+        [
+            "## Measured limitations (2026-12-16)",
+            "",
+            "These adapters are domain-adapted SFT artifacts, not capability improvements. "
+            "The 2026-12-16 re-evaluation measured degradation against each base model; "
+            "`quality_approved` is not set for any adapter and no production default is selected.",
+            "",
+            *bullets,
+            "",
+            "Raw answers, per-figure sources and the machine-readable matrix: "
+            "`eval_matrix_2026-12-16.json` and `rummlu_raw_*.jsonl` in the source repository "
+            "(`reports/`). The 1.7B drop adapter improves placeholder-stripped holdout PPL "
+            "(6.97 -> 6.73) while losing RuMMLU/HumanEval capability; the raw holdout PPL "
+            "rises because 26.7% of target words are `[PERSON_REDACTED]`.",
+        ]
+    )
+
+
 def _corpus_line() -> str | None:
     """Corpus size line for the model card, from the metrics source of truth.
 
@@ -260,6 +313,7 @@ def write_release_catalog(root: Path, audit_report: dict[str, Any], registry_pat
         remote_url="https://huggingface.co/" + repo_id,
         registry_path=registry_path,
         corpus_line=_corpus_line(),
+        limitations=measured_limitations(root),
     )
     catalog = render_release_catalog(adapters, entries, repo_id=repo_id, revision=revision)
     reports = root / "reports"
