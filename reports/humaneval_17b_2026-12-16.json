@@ -1,0 +1,87 @@
+{
+  "benchmark": "HumanEval (suite-identical scoring, container isolation via WSL docker)",
+  "adapter": "smollm2_1.7b_instruct",
+  "adapter_provenance": {
+    "mode": "registry_pinned",
+    "base_model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+    "base_revision": "31b70e2e869a7173562077fd711b654946d38674",
+    "adapter_revision": "931233ce3e15ab3204c21c15e52b3d5ec853c25a",
+    "adapter_source": "local",
+    "policy_compliant": true
+  },
+  "generated_at_utc": "2026-12-16T07:31:24.484532+00:00",
+  "elapsed_sec": 2802.3,
+  "pass_at_1_pct": {
+    "base": 20.0,
+    "rag": 0.0,
+    "lora": 0.0,
+    "hybrid": 0.0
+  },
+  "wilson95": {
+    "base": [
+      10.5,
+      34.8
+    ],
+    "rag": [
+      0.0,
+      8.8
+    ],
+    "lora": [
+      0.0,
+      8.8
+    ],
+    "hybrid": [
+      0.0,
+      8.8
+    ]
+  },
+  "significance": {
+    "base_vs_lora": {
+      "n_pairs": 40,
+      "both_pass": 0,
+      "a_only_pass": 8,
+      "b_only_pass": 0,
+      "neither_pass": 32,
+      "discordant": 8,
+      "difference_in_proportion": -0.2,
+      "p_value": 0.007812,
+      "confidence": 0.95,
+      "significant": true,
+      "verdict": "significant",
+      "variant_a": "base",
+      "variant_b": "lora"
+    },
+    "base_vs_hybrid": {
+      "n_pairs": 40,
+      "both_pass": 0,
+      "a_only_pass": 8,
+      "b_only_pass": 0,
+      "neither_pass": 32,
+      "discordant": 8,
+      "difference_in_proportion": -0.2,
+      "p_value": 0.007812,
+      "confidence": 0.95,
+      "significant": true,
+      "verdict": "significant",
+      "variant_a": "base",
+      "variant_b": "hybrid"
+    },
+    "lora_vs_hybrid": {
+      "n_pairs": 40,
+      "both_pass": 0,
+      "a_only_pass": 0,
+      "b_only_pass": 0,
+      "neither_pass": 40,
+      "discordant": 0,
+      "difference_in_proportion": 0.0,
+      "p_value": 1.0,
+      "confidence": 0.95,
+      "significant": false,
+      "verdict": "not significant (the variants are not distinguishable)",
+      "variant_a": "lora",
+      "variant_b": "hybrid"
+    }
+  },
+  "n_tasks": 40,
+  "not_run_records": 0
+}
