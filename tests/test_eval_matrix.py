@@ -119,6 +119,22 @@ class TestEvalMatrixConsistency(unittest.TestCase):
         self.assertGreaterEqual(by_slug["qwen2.5_3b_instruct"]["rummlu_pct"], 90.0)
         self.assertGreaterEqual(by_slug["qwen2.5_coder_3b_instruct"]["rummlu_pct"], 90.0)
 
+    def test_135m_lora_humaneval_zero_holds_at_fair_cap(self) -> None:
+        """135M base and adapter are 0/40 at cap 512 too; not a truncation artifact."""
+        entry = next(a for a in self.matrix["adapters"] if a["adapter"] == "smollm2_135m_instruct")
+        cap = entry["humaneval_cap512"]
+        self.assertEqual(cap["pass_at_1_pct"], {"base": 0.0, "lora": 0.0})
+        self.assertEqual(cap["not_run"], {"base": 0, "lora": 0})
+        rows = [
+            json.loads(line)
+            for line in (REPO_ROOT / "reports" / "humaneval_135m_lora_cap512_2026-12-16.jsonl")
+            .read_text(encoding="utf-8")
+            .splitlines()
+            if line.strip()
+        ]
+        self.assertEqual(len(rows), 80)
+        self.assertEqual(sum(1 for r in rows if r.get("passed")), 0)
+
     def test_17b_lora_humaneval_zero_is_not_a_cap_artifact(self) -> None:
         """The published 1.7B adapter's 0/40 holds at a fair cap; its base stays 20%."""
         entry = next(a for a in self.matrix["adapters"] if a["adapter"] == "smollm2_1.7b_instruct")

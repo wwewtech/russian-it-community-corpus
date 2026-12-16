@@ -24,7 +24,7 @@ from __future__ import annotations
 import importlib
 from typing import Any, cast
 
-__version__ = "12.4.13"
+__version__ = "12.4.14"
 
 from ricc.errors import (
     AdapterLoadError,

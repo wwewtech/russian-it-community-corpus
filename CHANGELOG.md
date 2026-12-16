@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.14] - 2026-12-17
+
+### Added
+- **Fair-cap control for the published 135M adapter**, completing cap-512 coverage for every published adapter and 3B base probe: at `max_new_tokens=512`, `smollm2_135m_instruct` base and adapter are both **0/40** (not_run=0) — the model is too small to solve HumanEval regardless of the cap, so its zero is not a truncation artifact. Report + raw outputs: `reports/humaneval_135m_lora_cap512_2026-12-16.json`, `.jsonl`; matrix carries the `humaneval_cap512` block, with a test asserting 80 rows and 0 passes.
+- README benchmark warning now documents the generation-cap caveat (150 vs 512), the scale-axis base probes (RuMMLU 92–94%, BPB) and links to the comparison reports.
+
 ## [12.4.13] - 2026-12-17
 
 ### Fixed

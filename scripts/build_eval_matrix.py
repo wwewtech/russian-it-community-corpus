@@ -106,6 +106,20 @@ def build_matrix() -> dict[str, Any]:
             },
         }
     )
+    # Fair-cap control for the 135M adapter: 0/40 holds at cap 512.
+    r135_cap = _load("humaneval_135m_lora_cap512_2026-12-16.json")
+    entries[-1]["humaneval_cap512"] = {
+        "sources": ["humaneval_135m_lora_cap512_2026-12-16.json"],
+        "raw_outputs": "humaneval_135m_lora_cap512_2026-12-16.jsonl",
+        "pass_at_1_pct": r135_cap["pass_at_1_pct"],
+        "counts": r135_cap["counts"],
+        "executed": r135_cap["executed"],
+        "not_run": r135_cap["not_run"],
+        "note": (
+            "Fair-cap re-measurement at max_new_tokens=512: base 0/40 and adapter 0/40. "
+            "The 135M model is too small to solve HumanEval regardless of the cap."
+        ),
+    }
 
     # --- smollm2_135m_instruct (placeholder-drop retrain, not published) ---
     r135d = _load("rummlu_drop_2026-12-16.json")

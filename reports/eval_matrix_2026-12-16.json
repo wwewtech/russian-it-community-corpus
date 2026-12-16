@@ -27,6 +27,29 @@
         "base": 9.2558,
         "lora": 7.2447,
         "dialogues": 100
+      },
+      "humaneval_cap512": {
+        "sources": [
+          "humaneval_135m_lora_cap512_2026-12-16.json"
+        ],
+        "raw_outputs": "humaneval_135m_lora_cap512_2026-12-16.jsonl",
+        "pass_at_1_pct": {
+          "base": 0.0,
+          "lora": 0.0
+        },
+        "counts": {
+          "base": 0,
+          "lora": 0
+        },
+        "executed": {
+          "base": 40,
+          "lora": 40
+        },
+        "not_run": {
+          "base": 0,
+          "lora": 0
+        },
+        "note": "Fair-cap re-measurement at max_new_tokens=512: base 0/40 and adapter 0/40. The 135M model is too small to solve HumanEval regardless of the cap."
       }
     },
     {

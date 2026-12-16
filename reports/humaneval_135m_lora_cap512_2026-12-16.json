@@ -1,0 +1,44 @@
+{
+  "benchmark": "HumanEval 40 tasks, container isolation, max_new_tokens=512",
+  "adapter": "smollm2_135m_instruct",
+  "adapter_provenance": {
+    "mode": "registry_pinned",
+    "base_model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+    "base_revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+    "adapter_revision": "931233ce3e15ab3204c21c15e52b3d5ec853c25a",
+    "adapter_source": "local",
+    "policy_compliant": true
+  },
+  "token_cap": 512,
+  "generated_at_utc": "2026-12-16T23:19:10.222410+00:00",
+  "elapsed_sec": 1698.3,
+  "pass_at_1_pct": {
+    "base": 0.0,
+    "lora": 0.0
+  },
+  "counts": {
+    "base": 0,
+    "lora": 0
+  },
+  "executed": {
+    "base": 40,
+    "lora": 40
+  },
+  "not_run": {
+    "base": 0,
+    "lora": 0
+  },
+  "wilson95_pct": {
+    "base": [
+      0.0,
+      8.8
+    ],
+    "lora": [
+      0.0,
+      8.8
+    ]
+  },
+  "n_tasks": 40,
+  "raw_outputs": "reports\\humaneval_135m_lora_cap512_2026-12-16.jsonl",
+  "note": "Fair-cap re-measurement of the published 135M adapter. Suite run at cap 150 reported base 0/40 and lora 0/40."
+}
