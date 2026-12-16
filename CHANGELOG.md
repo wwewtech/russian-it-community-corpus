@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.4] - 2026-12-16
+
+### Fixed
+- **README quickstart pinned a legacy adapter snapshot.** The runnable `README.md` snippet pinned adapter revision `47f5d37f…`, whose `smollm2_135m_instruct` and `smollm2_1.7b_instruct` weights are the legacy pre-rebuild files (`c1fbaaa3…`, `00fb6de7…`), while the compliant release lives at `931233ce…` (`71ded09b…`, `a17948bd…`). Anyone following the README would download the wrong adapters. The pin is now the compliant revision, `scripts/release_catalog.py`'s `DEFAULT_REVISION` is updated to match, and a guard test ties the README quickstart revision to the compliant registry set.
+- **Evaluations matrix consolidated** (`reports/eval_matrix_2026-12-16.json`, `scripts/build_eval_matrix.py`): all 2026-12-16 measurements (three adapters: RuMMLU, HumanEval, PPL) with per-figure source files. Raw RuMMLU answers are committed under `reports/rummlu_raw_*.jsonl` and a test re-parses them to the exact reported accuracy.
+- **Published 135M keep adapter re-measured** with the fixed loader and symmetric parser: RuMMLU 0/50 (base 26.0%), every LoRA response starts with `[PERSON_REDACTED]` placeholder spam; report committed as `reports/rummlu_135m_keep_2026-12-16.json`.
+
 ## [12.4.3] - 2026-12-16
 
 ### Fixed
