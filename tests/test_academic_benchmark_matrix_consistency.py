@@ -130,6 +130,13 @@ class TestAcademicMatrixConsistency(unittest.TestCase):
 
     # --- Retraction gate ----------------------------------------------------- #
 
+    def test_historical_rerun_records_its_humaneval_cap(self) -> None:
+        """The 2026-11-19 matrix must state the cap it was measured at (150)."""
+        ev = self.matrix["rerun_evidence"]
+        self.assertEqual(ev.get("humaneval_max_new_tokens"), 150)
+        self.assertIn("cap-512", ev.get("human_eval_cap_caveat", ""), "caveat must point at the fair-cap comparison")
+        self.assertIn("18226eb", ev.get("humaneval_max_new_tokens_source", ""))
+
     def test_matrix_status_gate(self) -> None:
         """Published matrix must be explicitly RETRACTED, or VALID with evidence."""
         status = self.matrix.get("status")

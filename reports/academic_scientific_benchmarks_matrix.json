@@ -187,7 +187,10 @@
       "rummlu_per_variant": 50
     },
     "retraction_note": "RETRACTED applies to the retracted ORIGINAL run, not to this re-run; new values were recomputed from reports/academic_benchmarks_raw_outputs.jsonl by tests. These numbers are descriptive for ONE 135M adapter and must not be quoted as a capability claim for the full zoo.",
-    "limitations": "The sample contains 40 HumanEval and 50 RuMMLU tasks per variant; LoRA and hybrid show no measurable MCQ accuracy improvement at N=50. Do not infer any improvement from a -28pp RuMMLU accuracy difference as a controlled model-quality comparison."
+    "limitations": "The sample contains 40 HumanEval and 50 RuMMLU tasks per variant; LoRA and hybrid show no measurable MCQ accuracy improvement at N=50. Do not infer any improvement from a -28pp RuMMLU accuracy difference as a controlled model-quality comparison.",
+    "humaneval_max_new_tokens": 150,
+    "humaneval_max_new_tokens_source": "verified from commit 18226eb: the 2026-11-19 HumanEval loop called base_generate(task[\"prompt\"], max_tokens=150) / generate_fn(..., max_tokens=150)",
+    "human_eval_cap_caveat": "Measured at a 150-token generation cap. The 2026-12-16 probes showed that cap truncates verbose models mid-function (Qwen2.5-3B base: 5.0% at 150 -> 17.5% at 512; Coder-3B 2.5% -> 22.5%); SmolLM2-1.7B was unaffected (20.0% at both). These 2026-11-18/19 numbers are historical for the pre-rebuild 135M adapter and remain VALID as that measurement, but cross-model HumanEval comparisons must use the cap-512 results (reports/humaneval_cap_comparison_2026-12-16.json)."
   },
   "model_name": "HuggingFaceTB/SmolLM2-135M-Instruct",
   "adapter_id": "smollm2_135m_instruct",

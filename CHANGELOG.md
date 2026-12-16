@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.15] - 2026-12-17
+
+### Fixed
+- **The committed historical benchmark matrix did not state the HumanEval cap it was measured at.** Verified from commit `18226eb` that the 2026-11-19 rerun called `base_generate(task["prompt"], max_tokens=150)`; its 10.0%/2.5% figures are therefore cap-150 measurements. `reports/academic_scientific_benchmarks_matrix.json` `rerun_evidence` now records `humaneval_max_new_tokens: 150`, the source commit, and a caveat pointing cross-model comparisons at the cap-512 results. A guard test asserts the annotation.
+
 ## [12.4.14] - 2026-12-17
 
 ### Added
