@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.6] - 2026-12-16
+
+### Fixed
+- **README and QC notes presented stale 2026-11-19 numbers as if they described the current adapter.** The retraction block quoted `actual_steps = 21209`, HumanEval 10.0% → 2.5%, RuMMLU 28% → 0%, PPL 16.27 → 12.89 for `smollm2_135m_instruct`, but the published adapter is the v12.4.0 retrain on the rebuilt corpus (15,798/15,798 steps, weights sha256 `71ded09b…`, not `c1fbaaa3…`). The README now labels those figures as the **pre-rebuild** weights and adds the current 2026-12-15/16 measurements with links to the matrix and raw reports. `reports/RELEASE_QC_SMOLLM2_135M.md` carries an explicit SUPERSEDED header; the old 2026-11-19 QC numbers remain valid for the pre-rebuild weights only.
+- **Dataset card said the metrics "will be republished only after a fresh GPU re-run"** and pointed at the non-existent `src/evaluation/` path. `reports/DATASET_AND_ANALYTICS.md` now records that the fresh re-run was performed on 2026-12-15/16, states the corrected figures (135M RuMMLU 0/50 vs 26.0%, 1.7B 6.0% vs 56.0%; HumanEval 0/40 and 0/40 vs 20.0%), names the correct `ricc/evaluation/` path, and keeps the old withdrawn results retracted.
+
 ## [12.4.5] - 2026-12-16
 
 ### Added

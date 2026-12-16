@@ -1,5 +1,13 @@
 # Release QC notes — LoRA smollm2_135m (full epoch, fresh GPU holdout)
 
+> **SUPERSEDED (2026-12-16).** These notes describe the **pre-rebuild** adapter
+> (21,209 steps, weights sha256 `c1fbaaa3…`). The published `smollm2_135m_instruct`
+> is the v12.4.0 retrain on the rebuilt corpus (15,798/15,798 steps, weights
+> sha256 `71ded09b…`). Its 2026-12-15/16 measurements are RuMMLU 0/50 vs base
+> 26.0% and HumanEval 0/40; see `reports/eval_matrix_2026-12-16.json` and
+> `reports/rummlu_135m_keep_2026-12-16.json`. The numbers below remain valid
+> for the pre-rebuild weights only and must not be quoted for the current release.
+
 **Prepared from actual artifacts on 2026-11-19.** No independent external expert
 review is claimed. Files to include in a maintained release:
 
