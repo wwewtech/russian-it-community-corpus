@@ -34,6 +34,7 @@ from ricc.bootstrap import setup_runtime_env
 from ricc.evaluation.academic_benchmark_data import (
     _ANSWER_MARKER_PATTERN,  # noqa: F401
     _BRACKETED_LETTER_RE,
+    _CYRILLIC_OPTION_LABEL_RE,
     _CYRILLIC_TO_LATIN,
     _LATIN_LETTER_RE,
     _MARKER_SEPARATOR_RE,
@@ -179,6 +180,19 @@ def parse_mc_answer(response: str, valid_letters: str = "ABCD") -> str | None:
     match = _BRACKETED_LETTER_RE.search(text)
     if match:
         letter = _normalize(match.group("letter"))
+        if letter is not None:
+            return letter
+
+    # 2b) A Cyrillic homoglyph used as an explicit option label ("А)"),
+    #     the exact counterpart of the Latin "A)" accepted in step 3.
+    #     Without this, a Cyrillic-alphabet model that answers "А)" was
+    #     scored as giving no answer at all (measured: 14 of 50 responses
+    #     of the 1.7B drop adapter were "А)"; strict scoring counted 1/50
+    #     instead of 3/50). Prose stays unaffected: a bare "А" or "А вот"
+    #     has no closing paren and is still rejected.
+    label_match = _CYRILLIC_OPTION_LABEL_RE.search(text)
+    if label_match:
+        letter = _normalize(label_match.group("letter"))
         if letter is not None:
             return letter
 

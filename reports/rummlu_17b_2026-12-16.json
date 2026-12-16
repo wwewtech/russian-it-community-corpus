@@ -15,7 +15,7 @@
   "accuracy_pct": {
     "base": 56.0,
     "rag": 4.0,
-    "lora": 2.0,
+    "lora": 6.0,
     "hybrid": 0.0
   },
   "wilson95": {
@@ -28,8 +28,8 @@
       13.5
     ],
     "lora": [
-      0.4,
-      10.5
+      2.1,
+      16.2
     ],
     "hybrid": [
       0.0,
@@ -39,12 +39,12 @@
   "significance": {
     "base_vs_lora": {
       "n_pairs": 50,
-      "both_pass": 1,
-      "a_only_pass": 27,
+      "both_pass": 3,
+      "a_only_pass": 25,
       "b_only_pass": 0,
       "neither_pass": 22,
-      "discordant": 27,
-      "difference_in_proportion": -0.54,
+      "discordant": 25,
+      "difference_in_proportion": -0.5,
       "p_value": 0.0,
       "confidence": 0.95,
       "significant": true,
@@ -70,12 +70,12 @@
     "lora_vs_hybrid": {
       "n_pairs": 50,
       "both_pass": 0,
-      "a_only_pass": 1,
+      "a_only_pass": 3,
       "b_only_pass": 0,
-      "neither_pass": 49,
-      "discordant": 1,
-      "difference_in_proportion": -0.02,
-      "p_value": 1.0,
+      "neither_pass": 47,
+      "discordant": 3,
+      "difference_in_proportion": -0.06,
+      "p_value": 0.25,
       "confidence": 0.95,
       "significant": false,
       "verdict": "not significant (the variants are not distinguishable)",
@@ -84,5 +84,7 @@
     }
   },
   "n_questions": 50,
-  "note": "Measured via the registry-pinned suite loader with the staging root threaded into local adapter loading."
+  "note": "Measured via the registry-pinned suite loader with the staging root threaded into local adapter loading.",
+  "parser": "symmetric option-label parser (v12.4.3): Cyrillic 'А)' counts as an answer like Latin 'A)'; a bare Cyrillic letter in prose is still rejected",
+  "raw_outputs": "logs/records_17b-drop-fixed.jsonl"
 }

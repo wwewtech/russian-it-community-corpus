@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.3] - 2026-12-16
+
+### Fixed
+- **Cyrillic option labels were not accepted as answers.** `parse_mc_answer` accepted the Latin option label `A)` but rejected its Cyrillic counterpart `А)` (`А`/`В`/`С`/`Е` homoglyphs followed by `)`), even though a closing parenthesis is an unambiguous option-label marker, exactly as it is for Latin. Measured on the retrained 1.7B adapter: 14 of 50 RuMMLU responses were `А)` (true labels B x10, A x2, C x2); strict scoring counted 1/50 instead of 3/50. A narrow `_CYRILLIC_OPTION_LABEL_RE` now accepts that label form while prose without the closing paren ("А вот это ответ", "В чём дело?") stays rejected. Regression tests added.
+- **RuMMLU reports re-scored with the symmetric parser from the stored raw outputs**: 1.7B drop adapter **6.0%** (3/50) vs base 56.0%; 135M drop adapter 0/50 (base 26.0%). Raw answer files and significance blocks are committed next to the reports so the numbers are independently recomputable.
+
 ## [12.4.2] - 2026-12-16
 
 ### Fixed

@@ -11,6 +11,7 @@ __all__ = [
     "_MARKER_STEMS",
     "_ANSWER_MARKER_PATTERN",
     "_LATIN_LETTER_RE",
+    "_CYRILLIC_OPTION_LABEL_RE",
     "_BRACKETED_LETTER_RE",
     "_MARKER_SEPARATOR_RE",
     "_MARKER_WHITESPACE_RE",
@@ -886,6 +887,14 @@ _ANSWER_MARKER_PATTERN = (
 # prose sentence into an answer.
 #   "A" -> "A", "Ответ: B" -> "B", "(C)" -> "C", "The answer is D" -> "D"
 _LATIN_LETTER_RE = re.compile(r"(?:^|(?<=[^\w]))([A-Z])(?=$|[^\w])")
+
+# A Cyrillic homoglyph followed by ")" is an explicit OPTION LABEL, the
+# exact counterpart of Latin "A)" which _LATIN_LETTER_RE already accepts.
+# A bare Cyrillic letter in prose is never an answer ("Я не знаю в чём
+# дело"), and even a bare uppercase "А" at the start of a sentence stays
+# prose; the closing paren is what makes the label unambiguous.
+#   "А)" -> "A", "А) Read Uncommitted" -> "A", "Вариант А)" -> "A"
+_CYRILLIC_OPTION_LABEL_RE = re.compile(r"(?<![А-Яа-яA-Za-z0-9_])(?P<letter>[АВСЕ])\)")
 
 # A single letter wrapped in brackets/braces. The brackets are what make
 # the intent unambiguous, so no marker is required. A bare "в"/"с"/"а" is

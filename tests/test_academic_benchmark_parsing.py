@@ -103,6 +103,30 @@ class TestMultipleChoiceAnswerParsing(unittest.TestCase):
         self.assertIsNone(parse_mc_answer("не знаю"))
         self.assertIsNone(parse_mc_answer(None if False else "..."))
 
+    def test_cyrillic_option_label_is_symmetric_with_latin(self):
+        """A Cyrillic "А)" option label is an answer, like Latin "A)".
+
+        The parser accepted Latin "A)" and "A." but scored Cyrillic "А)"
+        as no answer. Measured on the 1.7B drop adapter: 14 of 50
+        responses were "А)" (true labels B x10, A x2, C x2); strict
+        scoring counted 1/50 instead of 3/50. The closing paren is the
+        label marker, so prose is unaffected.
+        """
+        self.assertEqual(parse_mc_answer("А)"), "A")
+        self.assertEqual(parse_mc_answer("А) Read Uncommitted"), "A")
+        self.assertEqual(parse_mc_answer("Вариант А) Ошибка"), "A")
+        self.assertEqual(parse_mc_answer("В) O(log n)"), "B")
+        self.assertEqual(parse_mc_answer("С) TCP"), "C")
+        # Prose without the closing paren stays prose.
+        self.assertIsNone(parse_mc_answer("А вот это ответ"))
+        self.assertIsNone(parse_mc_answer("А это не вариант"))
+        self.assertIsNone(parse_mc_answer("В чём дело?"))
+        self.assertIsNone(parse_mc_answer("С — это не метка, а союз"))
+
+    def test_latin_letter_in_prose_stays_rejected(self):
+        self.assertIsNone(parse_mc_answer("Compose a docker file"))
+        self.assertIsNone(parse_mc_answer("Docker compose решает проблему"))
+
     def test_rejects_letters_outside_valid_set(self):
         self.assertIsNone(parse_mc_answer("E"), None)
         self.assertIsNone(parse_mc_answer("Ответ: E"), None)
