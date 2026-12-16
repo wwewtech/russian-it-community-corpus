@@ -1,0 +1,93 @@
+"""Eval matrix consistency: every figure must match its named source report."""
+
+import json
+import sys
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
+
+from scripts.build_eval_matrix import build_matrix  # noqa: E402
+
+
+class TestEvalMatrixConsistency(unittest.TestCase):
+    def setUp(self) -> None:
+        self.matrix = build_matrix()
+        self.by_adapter = {a["adapter"]: a for a in self.matrix["adapters"]}
+
+    def _source(self, name: str) -> dict:
+        return json.loads((REPO_ROOT / "reports" / name).read_text(encoding="utf-8"))
+
+    def test_every_figure_matches_its_report(self) -> None:
+        for entry in self.matrix["adapters"]:
+            sources = entry["sources"]
+            if sources.get("rummlu"):
+                report = self._source(sources["rummlu"])
+                self.assertEqual(entry["rummlu_pct"]["base"], report["accuracy_pct"]["base"], entry["adapter"])
+                self.assertEqual(entry["rummlu_pct"]["lora"], report["accuracy_pct"]["lora"], entry["adapter"])
+            if sources.get("humaneval"):
+                report = self._source(sources["humaneval"])
+                self.assertEqual(entry["humaneval_pass_at_1_pct"]["base"], report["pass_at_1_pct"]["base"])
+                self.assertEqual(entry["humaneval_pass_at_1_pct"]["lora"], report["pass_at_1_pct"]["lora"])
+            if sources.get("ppl"):
+                report = self._source(sources["ppl"])
+                self.assertEqual(entry["ppl"]["base"], report["perplexity"]["base"]["perplexity"])
+                self.assertEqual(entry["ppl"]["lora"], report["perplexity"]["lora"]["perplexity"])
+
+    def test_all_drop_adapter_reports_use_the_symmetric_parser(self) -> None:
+        for name in ("rummlu_drop_2026-12-16.json", "rummlu_17b_2026-12-16.json"):
+            report = self._source(name)
+            self.assertIn("symmetric", str(report.get("parser", "")), name)
+
+    def test_raw_outputs_reproduce_the_reported_accuracy(self) -> None:
+        """Committed raw answers must rescore to the reported RuMMLU figure.
+
+        This is the reproducibility guard for the symmetric-parser rescore:
+        anyone can re-parse reports/rummlu_raw_*.jsonl and get the exact
+        accuracy_pct recorded in the report.
+        """
+        from ricc.evaluation.official_academic_benchmarks import parse_mc_answer
+
+        for entry in self.matrix["adapters"]:
+            raw_name = entry.get("raw_outputs")
+            if not raw_name:
+                continue
+            rows = [
+                json.loads(line)
+                for line in (REPO_ROOT / "reports" / raw_name).read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            report = self._source(entry["sources"]["rummlu"])
+            for variant, expected_pct in report["accuracy_pct"].items():
+                variant_rows = [r for r in rows if r["variant"] == variant]
+                if not variant_rows:
+                    continue
+                correct = sum(parse_mc_answer(r["raw_output"]) == r["expected_answer"] for r in variant_rows)
+                got = round(correct / len(variant_rows) * 100, 1)
+                self.assertEqual(got, expected_pct, f"{entry['adapter']} {variant}")
+
+    def test_no_adapter_is_quality_approved(self) -> None:
+        registry = json.loads((REPO_ROOT / "lora_adapters" / "registry.json").read_text(encoding="utf-8"))
+        approved = [a["slug"] for a in registry["adapters"] if a.get("quality_approved") is True]
+        self.assertEqual(approved, [], "quality_approved is a human decision; the matrix must not imply one")
+
+    def test_expected_three_rows(self) -> None:
+        self.assertEqual(len(self.matrix["adapters"]), 3)
+        self.assertIs(self.by_adapter["smollm2_135m_instruct (placeholder-drop retrain)"]["published"], False)
+        # The two published adapters carry an immutable Hub revision.
+        for slug in ("smollm2_135m_instruct", "smollm2_1.7b_instruct"):
+            rev = self.by_adapter[slug].get("adapter_revision", "")
+            self.assertRegex(rev, r"^[0-9a-f]{40}$", f"{slug} must pin its Hub revision")
+
+    def test_rummlu_lora_not_better_than_base(self) -> None:
+        for entry in self.matrix["adapters"]:
+            self.assertLessEqual(
+                entry["rummlu_pct"]["lora"],
+                entry["rummlu_pct"]["base"],
+                f"{entry['adapter']}: adapter must not beat base on RuMMLU (no quality approval)",
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

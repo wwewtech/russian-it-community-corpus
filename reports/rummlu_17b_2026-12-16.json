@@ -86,5 +86,5 @@
   "n_questions": 50,
   "note": "Measured via the registry-pinned suite loader with the staging root threaded into local adapter loading.",
   "parser": "symmetric option-label parser (v12.4.3): Cyrillic 'А)' counts as an answer like Latin 'A)'; a bare Cyrillic letter in prose is still rejected",
-  "raw_outputs": "logs/records_17b-drop-fixed.jsonl"
+  "raw_outputs": "reports/rummlu_raw_17b_drop_2026-12-16.jsonl"
 }

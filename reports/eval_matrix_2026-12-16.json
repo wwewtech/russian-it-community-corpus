@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "generated_by": "scripts/build_eval_matrix.py",
+  "generated_at_utc": "2026-12-16",
+  "note": "All figures are copied from the named report files. RuMMLU was re-scored with the symmetric option-label parser (v12.4.3) from stored raw outputs; HumanEval ran under docker container isolation via WSL. quality_approved is NOT set for any adapter.",
+  "adapters": [
+    {
+      "adapter": "smollm2_135m_instruct",
+      "training": "keep placeholders in targets (published v12.4.0)",
+      "adapter_revision": "931233ce3e15ab3204c21c15e52b3d5ec853c25a",
+      "base_model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+      "sources": {
+        "rummlu": "rummlu_135m_keep_2026-12-16.json",
+        "humaneval": "humaneval_smollm2_2026-12-15.json",
+        "ppl": "benchmark_smollm2_135m_instruct.json"
+      },
+      "raw_outputs": "rummlu_raw_135m_keep_2026-12-16.jsonl",
+      "rummlu_pct": {
+        "base": 26.0,
+        "lora": 0.0
+      },
+      "humaneval_pass_at_1_pct": {
+        "base": 0.0,
+        "lora": 0.0
+      },
+      "ppl": {
+        "base": 9.2558,
+        "lora": 7.2447,
+        "dialogues": 100
+      }
+    },
+    {
+      "adapter": "smollm2_135m_instruct (placeholder-drop retrain)",
+      "training": "drop placeholders from targets (full epoch, 15,798 steps; not published)",
+      "published": false,
+      "base_model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+      "sources": {
+        "rummlu": "rummlu_drop_2026-12-16.json"
+      },
+      "raw_outputs": "rummlu_raw_135m_drop_2026-12-16.jsonl",
+      "rummlu_pct": {
+        "base": 26.0,
+        "lora": 0.0
+      },
+      "humaneval_pass_at_1_pct": null,
+      "ppl": null,
+      "note": "Full-epoch drop run was evaluated by RuMMLU only; 0/50, so it was not promoted."
+    },
+    {
+      "adapter": "smollm2_1.7b_instruct",
+      "training": "drop placeholders from targets (published v12.4.1)",
+      "adapter_revision": "931233ce3e15ab3204c21c15e52b3d5ec853c25a",
+      "base_model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+      "sources": {
+        "rummlu": "rummlu_17b_2026-12-16.json",
+        "humaneval": "humaneval_17b_2026-12-16.json",
+        "ppl": "benchmark_smollm2_1.7b_instruct.json"
+      },
+      "raw_outputs": "rummlu_raw_17b_drop_2026-12-16.jsonl",
+      "rummlu_pct": {
+        "base": 56.0,
+        "lora": 6.0
+      },
+      "humaneval_pass_at_1_pct": {
+        "base": 20.0,
+        "lora": 0.0
+      },
+      "ppl": {
+        "base": 5.8058,
+        "lora": 6.804,
+        "dialogues": 100
+      },
+      "note": "Raw holdout PPL penalises the drop adapter because 26.7% of target words are [PERSON_REDACTED]; on placeholder-stripped text it improves over base (6.9693 -> 6.7253 on 100 dialogues, probe 2026-12-16, not stored in a report file)."
+    }
+  ]
+}
