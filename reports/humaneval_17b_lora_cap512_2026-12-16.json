@@ -1,0 +1,44 @@
+{
+  "benchmark": "HumanEval 40 tasks, container isolation, max_new_tokens=512",
+  "adapter": "smollm2_1.7b_instruct",
+  "adapter_provenance": {
+    "mode": "registry_pinned",
+    "base_model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+    "base_revision": "31b70e2e869a7173562077fd711b654946d38674",
+    "adapter_revision": "931233ce3e15ab3204c21c15e52b3d5ec853c25a",
+    "adapter_source": "local",
+    "policy_compliant": true
+  },
+  "token_cap": 512,
+  "generated_at_utc": "2026-12-16T22:14:37.153599+00:00",
+  "elapsed_sec": 822.6,
+  "pass_at_1_pct": {
+    "base": 20.0,
+    "lora": 0.0
+  },
+  "counts": {
+    "base": 8,
+    "lora": 0
+  },
+  "executed": {
+    "base": 40,
+    "lora": 40
+  },
+  "not_run": {
+    "base": 0,
+    "lora": 0
+  },
+  "wilson95_pct": {
+    "base": [
+      10.5,
+      34.8
+    ],
+    "lora": [
+      0.0,
+      8.8
+    ]
+  },
+  "n_tasks": 40,
+  "raw_outputs": "reports\\humaneval_17b_lora_cap512_2026-12-16.jsonl",
+  "note": "Fair-cap re-measurement of the published 1.7B adapter: the suite run at cap 150 reported base 20.0% / lora 0.0% without preserving raw outputs."
+}

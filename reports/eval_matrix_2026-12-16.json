@@ -70,7 +70,30 @@
         "lora": 6.804,
         "dialogues": 100
       },
-      "note": "Raw holdout PPL penalises the drop adapter because 26.7% of target words are [PERSON_REDACTED]; on placeholder-stripped text it improves over base (6.9693 -> 6.7253 on 100 dialogues, probe 2026-12-16, not stored in a report file)."
+      "note": "Raw holdout PPL penalises the drop adapter because 26.7% of target words are [PERSON_REDACTED]; on placeholder-stripped text it improves over base (6.9693 -> 6.7253 on 100 dialogues, probe 2026-12-16, not stored in a report file).",
+      "humaneval_cap512": {
+        "sources": [
+          "humaneval_17b_lora_cap512_2026-12-16.json"
+        ],
+        "raw_outputs": "humaneval_17b_lora_cap512_2026-12-16.jsonl",
+        "pass_at_1_pct": {
+          "base": 20.0,
+          "lora": 0.0
+        },
+        "counts": {
+          "base": 8,
+          "lora": 0
+        },
+        "executed": {
+          "base": 40,
+          "lora": 40
+        },
+        "not_run": {
+          "base": 0,
+          "lora": 0
+        },
+        "note": "Fair-cap re-measurement of the published adapter at max_new_tokens=512: base 20.0% (8/40), adapter 0/40. The adapter's 0/40 at the suite's cap 150 is therefore NOT a token-cap artifact; 38 of its 40 cap-512 outputs are Russian prose (not code)."
+      }
     }
   ],
   "base_probes": [

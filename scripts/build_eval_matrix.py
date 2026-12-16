@@ -158,6 +158,21 @@ def build_matrix() -> dict[str, Any]:
         }
     )
 
+    # --- Published 1.7B adapter: HumanEval at cap 512 (fair-cap control) ---
+    r17_cap = _load("humaneval_17b_lora_cap512_2026-12-16.json")
+    entries[-1]["humaneval_cap512"] = {
+        "sources": ["humaneval_17b_lora_cap512_2026-12-16.json"],
+        "raw_outputs": "humaneval_17b_lora_cap512_2026-12-16.jsonl",
+        "pass_at_1_pct": r17_cap["pass_at_1_pct"],
+        "counts": r17_cap["counts"],
+        "executed": r17_cap["executed"],
+        "not_run": r17_cap["not_run"],
+        "note": (
+            "Fair-cap re-measurement of the published adapter at max_new_tokens=512: base 20.0% "
+            "(8/40), adapter 0/40. The adapter's 0/40 at the suite's cap 150 is therefore NOT a "
+            "token-cap artifact; 38 of its 40 cap-512 outputs are Russian prose (not code)."
+        ),
+    }
     return {
         "schema_version": 1,
         "generated_by": "scripts/build_eval_matrix.py",

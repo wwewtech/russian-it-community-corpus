@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.12] - 2026-12-16
+
+### Added
+- **Fair-cap control for the published 1.7B adapter's HumanEval 0/40.** After v12.4.11 showed the suite's 150-token cap distorts verbose models, the same 40 tasks were re-run at `max_new_tokens=512` for `smollm2_1.7b_instruct` and its base in one process (`reports/humaneval_17b_lora_cap512_2026-12-16.json`, raw outputs committed): base **8/40 = 20.0%**, adapter **0/40**, not_run=0. 38 of the adapter's 40 cap-512 outputs are Russian prose ("Ну я понимаю, но я не понимаю…"), not code. The adapter's zero is therefore a real loss of code-generation behaviour, **not** a token-cap artifact (unlike the 3B bases).
+- `reports/eval_matrix_2026-12-16.json` now carries the 1.7B `humaneval_cap512` block; tests assert the counts and the prose/code split from the committed raw outputs.
+
 ## [12.4.11] - 2026-12-16
 
 ### Fixed

@@ -119,6 +119,27 @@ class TestEvalMatrixConsistency(unittest.TestCase):
         self.assertGreaterEqual(by_slug["qwen2.5_3b_instruct"]["rummlu_pct"], 90.0)
         self.assertGreaterEqual(by_slug["qwen2.5_coder_3b_instruct"]["rummlu_pct"], 90.0)
 
+    def test_17b_lora_humaneval_zero_is_not_a_cap_artifact(self) -> None:
+        """The published 1.7B adapter's 0/40 holds at a fair cap; its base stays 20%."""
+        entry = next(a for a in self.matrix["adapters"] if a["adapter"] == "smollm2_1.7b_instruct")
+        cap = entry["humaneval_cap512"]
+        self.assertEqual(cap["pass_at_1_pct"]["base"], 20.0)
+        self.assertEqual(cap["pass_at_1_pct"]["lora"], 0.0)
+        self.assertEqual(cap["not_run"], {"base": 0, "lora": 0})
+        self.assertEqual(cap["counts"]["lora"], 0)
+        # Raw outputs reproduce the cap-512 figures and show prose, not code, for the adapter.
+        rows = [
+            json.loads(line)
+            for line in (REPO_ROOT / "reports" / "humaneval_17b_lora_cap512_2026-12-16.jsonl")
+            .read_text(encoding="utf-8")
+            .splitlines()
+            if line.strip()
+        ]
+        lora = [r for r in rows if r["variant"] == "lora"]
+        self.assertEqual(len(lora), 40)
+        prose = sum(1 for r in lora if "def " not in r["raw_output"])
+        self.assertEqual(prose, 38)
+
     def test_cap512_followup_corrects_the_truncation_bias(self) -> None:
         """HumanEval at cap 512 is the fair comparison; cap 150 truncated verbose 3B bases."""
         cmp = self.matrix["humaneval_cap_comparison"]
