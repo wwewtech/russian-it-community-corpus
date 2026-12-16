@@ -1,0 +1,44 @@
+{
+  "note": "HumanEval cap comparison: the suite calls gen(prompt, 150). The two 3B bases were truncated at that cap (verbose Russian explanation before code). Re-running the identical 40 tasks / prompts / container executor with max_new_tokens=512 shows the cap caused most of the gap. SmolLM2-1.7B is unaffected by the cap.",
+  "suite_cap_150": {
+    "qwen2.5_3b_instruct": {
+      "pct": 5.0,
+      "correct": 2,
+      "executed": 40,
+      "def_without_return": 20
+    },
+    "qwen2.5_coder_3b_instruct": {
+      "pct": 2.5,
+      "correct": 1,
+      "executed": 40,
+      "def_without_return": 20
+    },
+    "smollm2_1.7b": {
+      "pct": 20.0,
+      "correct": 8,
+      "executed": 40,
+      "def_without_return": 0
+    }
+  },
+  "fair_cap_512": {
+    "qwen2.5_3b_instruct": {
+      "pct": 17.5,
+      "correct": 7,
+      "executed": 40,
+      "def_without_return": 0
+    },
+    "qwen2.5_coder_3b_instruct": {
+      "pct": 22.5,
+      "correct": 9,
+      "executed": 40,
+      "def_without_return": 0
+    },
+    "smollm2_1.7b": {
+      "pct": 20.0,
+      "correct": 8,
+      "executed": 40,
+      "def_without_return": 0
+    }
+  },
+  "conclusion": "At a fair cap the 3B bases are comparable to or slightly better than SmolLM2-1.7B on HumanEval (17.5% / 22.5% vs 20.0%); the earlier 5.0%/2.5% figures were a 150-token truncation artifact of the suite's HumanEval leg for verbose models."
+}

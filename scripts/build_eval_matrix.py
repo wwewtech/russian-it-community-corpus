@@ -57,6 +57,7 @@ def _base_probes() -> list[dict[str, Any]]:
                 "humaneval_correct": he_report["humaneval"]["correct"],
                 "humaneval_executed": he_report["humaneval"]["executed"],
                 "humaneval_not_run": he_report["humaneval"]["not_run"],
+                "humaneval_cap512": he_report["humaneval"].get("cap512_followup"),
                 "ppl": {
                     "perplexity": he_report["ppl"]["perplexity"],
                     "bpb": he_report["ppl"]["bpb"],
@@ -65,8 +66,9 @@ def _base_probes() -> list[dict[str, Any]]:
                 },
                 "note": (
                     "HumanEval ran with the suite's 150-token generation cap; verbose bases often "
-                    "explain in Russian first, so 5.0%/2.5% may be depressed by the cap (see the "
-                    "probe report's truncation_diagnostic). PPL is tokenizer-dependent; BPB is not."
+                    "explain in Russian first, so their pass@1 is depressed by the cap. The cap-512 "
+                    "follow-up is the fair comparison (Qwen2.5-3B 17.5%, Coder-3B 22.5%, SmolLM2-1.7B "
+                    "20.0% unchanged). PPL is tokenizer-dependent; BPB is not."
                 ),
             }
         )
@@ -169,6 +171,7 @@ def build_matrix() -> dict[str, Any]:
         "adapters": entries,
         "base_probes": _base_probes(),
         "ppl_base_comparison": _load("ppl_base_comparison_2026-12-16.json"),
+        "humaneval_cap_comparison": _load("humaneval_cap_comparison_2026-12-16.json"),
     }
 
 

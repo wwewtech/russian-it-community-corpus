@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.11] - 2026-12-16
+
+### Fixed
+- **The 3B base HumanEval figures were a token-cap artifact.** The suite calls `gen(prompt, 150)`; verbose Qwen2.5-3B bases explain in Russian before emitting code, and at 150 tokens 20 of 32 `def` outputs lacked a `return` (avg 545 chars). Re-running the identical 40 tasks with `max_new_tokens=512`:
+  - `Qwen/Qwen2.5-3B-Instruct` 2/40 (5.0%) → **7/40 = 17.5%**;
+  - `Qwen/Qwen2.5-Coder-3B-Instruct` 1/40 (2.5%) → **9/40 = 22.5%**;
+  - `SmolLM2-1.7B-Instruct` control remained **8/40 = 20.0%** at both caps.
+  At 512 tokens all 3B `def` outputs carry a `return` (avg ~1,500 chars). **The earlier claim "3B bases are worse than SmolLM2-1.7B on HumanEval" was wrong**: at a fair cap the 3B bases are comparable or slightly better, and the suite's HumanEval leg systematically underestimates verbose models.
+- **Audit appendix, evaluation matrix and report texts corrected** for the cap-512 result; `reports/humaneval_cap_comparison_2026-12-16.json` records cap 150 vs cap 512 for all three bases; matrix tests assert the follow-up and rescore its raw outputs.
+
+### Notes
+- The cap-150 numbers remain documented as the suite-default result; the cap-512 numbers are the fair cross-model comparison.
+- Unchanged conclusions: RuMMLU 92–94% ceiling for the 3B bases; BPB on domain text favors SmolLM2-1.7B (0.9155) over both 3B bases (1.0794/1.1225); a ~25 h canonical 3B run is not justified by these measurements; `quality_approved` remains unset for every adapter.
+
 ## [12.4.10] - 2026-12-16
 
 ### Added

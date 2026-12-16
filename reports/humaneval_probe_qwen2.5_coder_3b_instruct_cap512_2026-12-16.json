@@ -1,0 +1,27 @@
+{
+  "benchmark": "HumanEval 40 tasks, container isolation, max_new_tokens=512",
+  "model": "Qwen/Qwen2.5-Coder-3B-Instruct",
+  "base_revision": "488639f1ff808d1d3d0ba301aef8c11461451ec5",
+  "slug": "qwen2.5_coder_3b_instruct",
+  "token_cap": 512,
+  "generated_at_utc": "2026-12-16T21:37:15.399312+00:00",
+  "pass_at_1_pct": 22.5,
+  "correct": 9,
+  "executed": 40,
+  "not_run": 0,
+  "wilson95_pct": [
+    12.3,
+    37.5
+  ],
+  "elapsed_sec": 3462.6,
+  "raw_outputs": "reports\\humaneval_probe_qwen2.5_coder_3b_instruct_cap512_2026-12-16.jsonl",
+  "diagnostics": {
+    "avg_chars": 1501.4,
+    "with_def": 38,
+    "def_without_return": 0,
+    "failed_unbalanced_tail": 3,
+    "kinds": {
+      "code": 40
+    }
+  }
+}

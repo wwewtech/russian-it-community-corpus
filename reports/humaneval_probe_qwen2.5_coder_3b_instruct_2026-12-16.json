@@ -17,7 +17,24 @@
     "elapsed_sec": 1032.4,
     "raw_outputs": "reports\\humaneval_probe_qwen2.5_coder_3b_instruct_2026-12-16.jsonl",
     "truncation_diagnostic": "HumanEval used max_new_tokens=150, the same cap as every suite run. The 3B bases often explain the task in Russian before emitting code: generated outputs average 545 chars and 20 of 32 outputs containing a `def` lack a `return` statement, so pass@1 may be depressed by the token cap rather than by coding ability. This affects the suite's HumanEval leg for verbose models in general (SmolLM2-135M outputs were all 40/40 code, no prose).",
-    "token_cap": 150
+    "token_cap": 150,
+    "cap512_followup": {
+      "pass_at_1_pct": 22.5,
+      "correct": 9,
+      "executed": 40,
+      "token_cap": 512,
+      "raw_outputs": "reports\\humaneval_probe_qwen2.5_coder_3b_instruct_cap512_2026-12-16.jsonl",
+      "diagnostics": {
+        "avg_chars": 1501.4,
+        "with_def": 38,
+        "def_without_return": 0,
+        "failed_unbalanced_tail": 3,
+        "kinds": {
+          "code": 40
+        }
+      },
+      "note": "The 150-token cap truncated the verbose 3B outputs mid-function; at 512 tokens pass@1 rises from 5.0% to 17.5% (Qwen2.5-3B) / 2.5% to 22.5% (Coder-3B). The cap-150 number stays as the suite-default result; the cap-512 number is the fair cross-model comparison."
+    }
   },
   "ppl": {
     "perplexity": 28.2657,

@@ -1,0 +1,27 @@
+{
+  "benchmark": "HumanEval 40 tasks, container isolation, max_new_tokens=512",
+  "model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+  "base_revision": "31b70e2e869a7173562077fd711b654946d38674",
+  "slug": "smollm2_1.7b",
+  "token_cap": 512,
+  "generated_at_utc": "2026-12-16T20:38:39.192677+00:00",
+  "pass_at_1_pct": 20.0,
+  "correct": 8,
+  "executed": 40,
+  "not_run": 0,
+  "wilson95_pct": [
+    10.5,
+    34.8
+  ],
+  "elapsed_sec": 1146.4,
+  "raw_outputs": "reports\\humaneval_probe_smollm2_1.7b_cap512_2026-12-16.jsonl",
+  "diagnostics": {
+    "avg_chars": 896.4,
+    "with_def": 40,
+    "def_without_return": 0,
+    "failed_unbalanced_tail": 0,
+    "kinds": {
+      "code": 40
+    }
+  }
+}

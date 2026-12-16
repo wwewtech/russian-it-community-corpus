@@ -119,6 +119,38 @@ class TestEvalMatrixConsistency(unittest.TestCase):
         self.assertGreaterEqual(by_slug["qwen2.5_3b_instruct"]["rummlu_pct"], 90.0)
         self.assertGreaterEqual(by_slug["qwen2.5_coder_3b_instruct"]["rummlu_pct"], 90.0)
 
+    def test_cap512_followup_corrects_the_truncation_bias(self) -> None:
+        """HumanEval at cap 512 is the fair comparison; cap 150 truncated verbose 3B bases."""
+        cmp = self.matrix["humaneval_cap_comparison"]
+        old = cmp["suite_cap_150"]
+        fair = cmp["fair_cap_512"]
+        # Both 3B bases improve substantially at a fair cap; SmolLM2-1.7B is unaffected.
+        self.assertGreater(fair["qwen2.5_3b_instruct"]["pct"], old["qwen2.5_3b_instruct"]["pct"])
+        self.assertGreater(fair["qwen2.5_coder_3b_instruct"]["pct"], old["qwen2.5_coder_3b_instruct"]["pct"])
+        self.assertEqual(fair["smollm2_1.7b"]["pct"], old["smollm2_1.7b"]["pct"])
+        # The 3B bases are no longer clearly below the 1.7B base at cap 512.
+        self.assertGreaterEqual(fair["qwen2.5_3b_instruct"]["pct"], 15.0)
+        self.assertGreaterEqual(fair["qwen2.5_coder_3b_instruct"]["pct"], 20.0)
+        # The cap-150 truncation evidence: def outputs lacking return at cap 150.
+        self.assertGreater(old["qwen2.5_3b_instruct"]["def_without_return"], 0)
+        self.assertEqual(fair["qwen2.5_coder_3b_instruct"]["def_without_return"], 0)
+
+    def test_cap512_raw_outputs_match_reports(self) -> None:
+        for slug in ("qwen2.5_3b_instruct", "qwen2.5_coder_3b_instruct", "smollm2_1.7b"):
+            cap512 = self._source(f"humaneval_probe_{slug}_cap512_2026-12-16.json")
+            rows = [
+                json.loads(line)
+                for line in (REPO_ROOT / "reports" / cap512["raw_outputs"].split("reports")[-1].lstrip("\\/"))
+                .read_text(encoding="utf-8")
+                .splitlines()
+                if line.strip()
+            ]
+            self.assertEqual(len(rows), 40, slug)
+            passed = sum(1 for r in rows if r.get("outcome") == "passed")
+            self.assertEqual(passed, cap512["correct"], slug)
+            self.assertEqual(round(passed / 40 * 100, 1), cap512["pass_at_1_pct"], slug)
+            self.assertEqual(cap512["not_run"], 0, slug)
+
     def test_bpb_comparison_prefers_1_7b_base_on_domain_text(self) -> None:
         """Tokenizer-independent BPB: SmolLM2-1.7B base beats both 3B bases on the corpus."""
         models = self.matrix["ppl_base_comparison"]["models"]

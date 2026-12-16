@@ -101,13 +101,30 @@
       "humaneval_correct": 2,
       "humaneval_executed": 40,
       "humaneval_not_run": 0,
+      "humaneval_cap512": {
+        "pass_at_1_pct": 17.5,
+        "correct": 7,
+        "executed": 40,
+        "token_cap": 512,
+        "raw_outputs": "reports\\humaneval_probe_qwen2.5_3b_instruct_cap512_2026-12-16.jsonl",
+        "diagnostics": {
+          "avg_chars": 1537.4,
+          "with_def": 40,
+          "def_without_return": 0,
+          "failed_unbalanced_tail": 0,
+          "kinds": {
+            "code": 40
+          }
+        },
+        "note": "The 150-token cap truncated the verbose 3B outputs mid-function; at 512 tokens pass@1 rises from 5.0% to 17.5% (Qwen2.5-3B) / 2.5% to 22.5% (Coder-3B). The cap-150 number stays as the suite-default result; the cap-512 number is the fair cross-model comparison."
+      },
       "ppl": {
         "perplexity": 32.2977,
         "bpb": 1.1225,
         "tokens": 19130,
         "dialogues": 100
       },
-      "note": "HumanEval ran with the suite's 150-token generation cap; verbose bases often explain in Russian first, so 5.0%/2.5% may be depressed by the cap (see the probe report's truncation_diagnostic). PPL is tokenizer-dependent; BPB is not."
+      "note": "HumanEval ran with the suite's 150-token generation cap; verbose bases often explain in Russian first, so their pass@1 is depressed by the cap. The cap-512 follow-up is the fair comparison (Qwen2.5-3B 17.5%, Coder-3B 22.5%, SmolLM2-1.7B 20.0% unchanged). PPL is tokenizer-dependent; BPB is not."
     },
     {
       "slug": "qwen2.5_coder_3b_instruct",
@@ -135,13 +152,30 @@
       "humaneval_correct": 1,
       "humaneval_executed": 40,
       "humaneval_not_run": 0,
+      "humaneval_cap512": {
+        "pass_at_1_pct": 22.5,
+        "correct": 9,
+        "executed": 40,
+        "token_cap": 512,
+        "raw_outputs": "reports\\humaneval_probe_qwen2.5_coder_3b_instruct_cap512_2026-12-16.jsonl",
+        "diagnostics": {
+          "avg_chars": 1501.4,
+          "with_def": 38,
+          "def_without_return": 0,
+          "failed_unbalanced_tail": 3,
+          "kinds": {
+            "code": 40
+          }
+        },
+        "note": "The 150-token cap truncated the verbose 3B outputs mid-function; at 512 tokens pass@1 rises from 5.0% to 17.5% (Qwen2.5-3B) / 2.5% to 22.5% (Coder-3B). The cap-150 number stays as the suite-default result; the cap-512 number is the fair cross-model comparison."
+      },
       "ppl": {
         "perplexity": 28.2657,
         "bpb": 1.0794,
         "tokens": 19130,
         "dialogues": 100
       },
-      "note": "HumanEval ran with the suite's 150-token generation cap; verbose bases often explain in Russian first, so 5.0%/2.5% may be depressed by the cap (see the probe report's truncation_diagnostic). PPL is tokenizer-dependent; BPB is not."
+      "note": "HumanEval ran with the suite's 150-token generation cap; verbose bases often explain in Russian first, so their pass@1 is depressed by the cap. The cap-512 follow-up is the fair comparison (Qwen2.5-3B 17.5%, Coder-3B 22.5%, SmolLM2-1.7B 20.0% unchanged). PPL is tokenizer-dependent; BPB is not."
     }
   ],
   "ppl_base_comparison": {
@@ -169,5 +203,49 @@
       }
     },
     "finding": "By tokenizer-independent BPB the SmolLM2-1.7B base (0.9155) fits this Russian IT corpus better than either Qwen2.5-3B base (1.1225 / 1.0794), so the larger model does not dominate on domain text."
+  },
+  "humaneval_cap_comparison": {
+    "note": "HumanEval cap comparison: the suite calls gen(prompt, 150). The two 3B bases were truncated at that cap (verbose Russian explanation before code). Re-running the identical 40 tasks / prompts / container executor with max_new_tokens=512 shows the cap caused most of the gap. SmolLM2-1.7B is unaffected by the cap.",
+    "suite_cap_150": {
+      "qwen2.5_3b_instruct": {
+        "pct": 5.0,
+        "correct": 2,
+        "executed": 40,
+        "def_without_return": 20
+      },
+      "qwen2.5_coder_3b_instruct": {
+        "pct": 2.5,
+        "correct": 1,
+        "executed": 40,
+        "def_without_return": 20
+      },
+      "smollm2_1.7b": {
+        "pct": 20.0,
+        "correct": 8,
+        "executed": 40,
+        "def_without_return": 0
+      }
+    },
+    "fair_cap_512": {
+      "qwen2.5_3b_instruct": {
+        "pct": 17.5,
+        "correct": 7,
+        "executed": 40,
+        "def_without_return": 0
+      },
+      "qwen2.5_coder_3b_instruct": {
+        "pct": 22.5,
+        "correct": 9,
+        "executed": 40,
+        "def_without_return": 0
+      },
+      "smollm2_1.7b": {
+        "pct": 20.0,
+        "correct": 8,
+        "executed": 40,
+        "def_without_return": 0
+      }
+    },
+    "conclusion": "At a fair cap the 3B bases are comparable to or slightly better than SmolLM2-1.7B on HumanEval (17.5% / 22.5% vs 20.0%); the earlier 5.0%/2.5% figures were a 150-token truncation artifact of the suite's HumanEval leg for verbose models."
   }
 }
