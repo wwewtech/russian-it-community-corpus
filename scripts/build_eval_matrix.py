@@ -39,6 +39,7 @@ def _base_probes() -> list[dict[str, Any]]:
             {
                 "slug": slug,
                 "base_model": model,
+                "base_revision": report.get("base_revision", ""),
                 "role": "base-model probe before a canonical run",
                 "sources": {"rummlu": f"rummlu_probe_{slug}_2026-12-16.json"},
                 "raw_outputs": f"rummlu_probe_{slug}_2026-12-16.jsonl",

@@ -17,5 +17,7 @@
     "B": 29,
     "C": 5
   },
-  "raw_outputs": "reports\\rummlu_probe_qwen2.5_coder_3b_instruct_2026-12-16.jsonl"
+  "raw_outputs": "reports\\rummlu_probe_qwen2.5_coder_3b_instruct_2026-12-16.jsonl",
+  "base_revision": "488639f1ff808d1d3d0ba301aef8c11461451ec5",
+  "base_revision_note": "Base revision verified from the local HF cache snapshot used by the probe (snapshot created 2026-12-16 16:02 UTC and 16:09 UTC; probe reports generated 16:05 UTC and 16:12 UTC). The Hub head still matched these revisions when checked."
 }

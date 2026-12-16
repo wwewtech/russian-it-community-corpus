@@ -74,8 +74,12 @@ class TestEvalMatrixConsistency(unittest.TestCase):
         probes = self.matrix.get("base_probes") or []
         self.assertEqual(len(probes), 2)
         for probe in probes:
+            # A probe without the exact base revision cannot be reproduced
+            # after the Hub head moves.
+            self.assertRegex(probe.get("base_revision", ""), r"^[0-9a-f]{40}$", probe["slug"])
             report = self._source(probe["sources"]["rummlu"])
             self.assertEqual(probe["rummlu_pct"], report["accuracy_pct"], probe["slug"])
+            self.assertEqual(probe["base_revision"], report["base_revision"], probe["slug"])
             self.assertEqual(probe["wilson95_pct"], report["wilson95_pct"], probe["slug"])
             rows = [
                 json.loads(line)

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.8] - 2026-12-16
+
+### Fixed
+- **3B probe reports lacked the base-model revision**, so the measurement could not be tied to immutable weights after the Hub head moves. The revisions were verified from the local HF cache snapshots actually used by the probes (created 16:02/16:09 UTC; reports generated 16:05/16:12 UTC) and written into the reports: `Qwen/Qwen2.5-3B-Instruct` = `aa8e72537993ba99e69dfaafa59ed015b17504d1`, `Qwen/Qwen2.5-Coder-3B-Instruct` = `488639f1ff808d1d3d0ba301aef8c11461451ec5`. `reports/eval_matrix_2026-12-16.json` now carries `base_revision` per probe, and the matrix test requires a 40-hex revision matching the report. The probe script records the revision going forward.
+
 ## [12.4.7] - 2026-12-16
 
 ### Added
