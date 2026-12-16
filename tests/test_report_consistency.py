@@ -869,6 +869,30 @@ class TestReportConsistency(unittest.TestCase):
             )
         self.assertIn("unauthorized/retracted percentage metrics: ['91.2%']", str(ctx.exception))
 
+    def test_readme_quickstart_pins_the_compliant_hub_revision(self):
+        """README's runnable quickstart must pin the compliant release, not a legacy snapshot.
+
+        Regression: README pinned 47f5d37f…, a snapshot whose smollm2 weights
+        are the legacy ones (135M c1fbaaa3…, 1.7B 00fb6de7…), while the
+        compliant release lives at 931233ce… (135M 71ded09b…, 1.7B a17948bd…).
+        Following the README would download the wrong adapters.
+        """
+        compliant = [a for a in self.registry["adapters"] if a.get("policy_compliant")]
+        revisions = {a["hf_model_revision"] for a in compliant}
+        self.assertEqual(len(revisions), 1, "compliant adapters must share one Hub revision")
+        revision = revisions.pop()
+
+        m = re.search(r"adapter_revision = \"([0-9a-f]{40})\"", self.readme_text)
+        self.assertIsNotNone(m, "README quickstart must pin a 40-char adapter revision")
+        self.assertEqual(m.group(1), revision, "README quickstart must pin the compliant Hub revision")
+        base = re.search(r"base_revision = \"([0-9a-f]{40})\"", self.readme_text)
+        self.assertIsNotNone(base, "README quickstart must pin a 40-char base revision")
+        self.assertIn(
+            base.group(1),
+            {a["base_model_revision"] for a in compliant},
+            "README base_revision must belong to a compliant adapter",
+        )
+
     def test_negative_missing_withdrawal_notice_fails(self):
         """Demonstrates that removing the WITHDRAWN warning notice from README fails."""
         tampered = self.readme_text.replace(

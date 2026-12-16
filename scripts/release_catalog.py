@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_REVISION = "47f5d37f9e08d921f23df2af8fbdaa614cc81bf3"
+DEFAULT_REVISION = "931233ce3e15ab3204c21c15e52b3d5ec853c25a"
 
 
 def published_revision(registry_path: Path) -> str:

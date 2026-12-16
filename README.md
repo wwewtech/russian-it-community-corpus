@@ -236,7 +236,7 @@ from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 base_revision = "12fd25f77366fa6b3b4b768ec3050bf629380bac"
-adapter_revision = "47f5d37f9e08d921f23df2af8fbdaa614cc81bf3"
+adapter_revision = "931233ce3e15ab3204c21c15e52b3d5ec853c25a"
 base = AutoModelForCausalLM.from_pretrained(
     "HuggingFaceTB/SmolLM2-135M-Instruct",
     revision=base_revision,
