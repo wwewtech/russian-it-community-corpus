@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.22] - 2026-12-17
+
+### Fixed
+- **CI typecheck on Python 3.12 failed on two `# type: ignore` comments that are only needed on Python 3.13.** The `transformers` stubs differ between the local Python (3.13) and the CI Python (3.12), so the ignores were reported as `unused-ignore` in CI while required locally. `probe_base_3b.py` and `recompute_ppl_bpb.py` now cast the transformers classes to `Any`, which is mypy-strict-clean in both environments. Release v12.4.21 was withdrawn before any Hub publication (its CI failed at Typecheck and skipped the Hub publish job).
+
 ## [12.4.21] - 2026-12-17
 
 ### Fixed
