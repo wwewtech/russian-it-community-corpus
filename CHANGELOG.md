@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.19] - 2026-12-17
+
+### Fixed
+- **The public card's claim that the 1.7B adapter "improves placeholder-stripped holdout PPL (6.97 -> 6.73)" was recipe-dependent and did not hold under the benchmark recipe.** A 2×2 experiment (`reports/ppl_recipe_2x2_2026-12-17.json`, `scripts/probes/ppl_recipe_2x2.py`) measured recipe (benchmark chat-template vs legacy newline-join) × text (raw vs placeholder-stripped):
+  - benchmark recipe: raw 5.8058 → 6.804 (reproduces `benchmark_smollm2_1.7b_instruct.json` exactly) and stripped **7.3251 → 7.6905 (worse)**;
+  - legacy newline-join: raw 5.5505 → 5.6272 and stripped 6.9693 → 6.7253 (better — the only cell showing an improvement).
+  The benchmark recipe is canonical, so the model card (`release_catalog.measured_limitations()`, `reports/HF_MODEL_CARD.md`), the evaluation matrix note and the audit appendix now state that the stripped improvement is recipe-dependent; a test pins the lattice.
+- **`scripts/probes/probe_ppl_stripped.py`** reproduces the stripped/raw numbers under the benchmark recipe and stores them in a report (previously the numbers were cited but "not stored in a report file").
+
 ## [12.4.18] - 2026-12-17
 
 ### Added

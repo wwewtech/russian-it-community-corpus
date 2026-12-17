@@ -270,9 +270,12 @@ def measured_limitations(root: Path | None = None) -> str | None:
             "",
             "Raw answers, per-figure sources and the machine-readable matrix: "
             "`eval_matrix_2026-12-16.json` and `rummlu_raw_*.jsonl` in the source repository "
-            "(`reports/`). The 1.7B drop adapter improves placeholder-stripped holdout PPL "
-            "(6.97 -> 6.73) while losing RuMMLU/HumanEval capability; the raw holdout PPL "
-            "rises because 26.7% of target words are `[PERSON_REDACTED]`.",
+            "(`reports/`). The 1.7B drop adapter loses RuMMLU/HumanEval capability. On holdout PPL, "
+            "the benchmark chat-template recipe gives raw base 5.8058 -> adapter 6.804 and, on "
+            "placeholder-stripped text, base 7.3251 -> adapter 7.6905 (both worse); an earlier "
+            "newline-join probe reported stripped 6.9693 -> 6.7253 (better), so that improvement is "
+            "recipe-dependent and does not hold under the benchmark recipe "
+            "(`ppl_recipe_2x2_2026-12-17.json`).",
             "",
             "**HumanEval generation cap.** The numbers above were measured at the suite's "
             "historical 150-token cap. That cap truncates verbose models mid-function: "

@@ -188,7 +188,21 @@ class TestEvalMatrixConsistency(unittest.TestCase):
             self.assertEqual(round(passed / 40 * 100, 1), cap512["pass_at_1_pct"], slug)
             self.assertEqual(cap512["not_run"], 0, slug)
 
-    def test_bpb_comparison_prefers_1_7b_base_on_domain_text(self) -> None:
+    def test_ppl_recipe_2x2_disproves_the_stripped_improvement(self) -> None:
+        """The stripped-PPL improvement is recipe-dependent: benchmark recipe shows worse."""
+        r = self.matrix["ppl_recipe_2x2"]["results"]
+        # Benchmark chat-template recipe: adapter is worse on both raw and stripped text.
+        self.assertGreater(r["chat_raw"]["lora"]["perplexity"], r["chat_raw"]["base"]["perplexity"])
+        self.assertGreater(r["chat_stripped"]["lora"]["perplexity"], r["chat_stripped"]["base"]["perplexity"])
+        # Raw chat-template values reproduce the committed benchmark report exactly.
+        self.assertEqual(r["chat_raw"]["base"]["perplexity"], 5.8058)
+        self.assertEqual(r["chat_raw"]["lora"]["perplexity"], 6.804)
+        # The legacy newline-join probe is the only cell showing an improvement.
+        self.assertLess(r["legacy_stripped"]["lora"]["perplexity"], r["legacy_stripped"]["base"]["perplexity"])
+        self.assertEqual(r["legacy_stripped"]["base"]["perplexity"], 6.9693)
+        self.assertEqual(r["legacy_stripped"]["lora"]["perplexity"], 6.7253)
+
+    def test_ppl_base_comparison_prefers_1_7b_base_on_domain_text(self) -> None:
         """Tokenizer-independent BPB: SmolLM2-1.7B base beats both 3B bases on the corpus."""
         models = self.matrix["ppl_base_comparison"]["models"]
         self.assertLess(models["SmolLM2-1.7B base"]["bpb"], models["Qwen2.5-3B base"]["bpb"])

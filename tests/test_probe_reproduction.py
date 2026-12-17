@@ -29,6 +29,8 @@ class TestProbeReproduction(unittest.TestCase):
             "run_humaneval17.py",
             "run_rummlu_any.py",
             "recompute_ppl_bpb.py",
+            "probe_ppl_stripped.py",
+            "ppl_recipe_2x2.py",
         ):
             self.assertIn(required, names, f"missing reproduction script {required}")
 

@@ -1,0 +1,52 @@
+{
+  "benchmark": "Placeholder-stripped holdout PPL (benchmark chat-template recipe)",
+  "adapter": "smollm2_1.7b_instruct",
+  "base_model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+  "adapter_provenance": {
+    "mode": "registry_pinned",
+    "base_model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+    "base_revision": "31b70e2e869a7173562077fd711b654946d38674",
+    "adapter_revision": "931233ce3e15ab3204c21c15e52b3d5ec853c25a",
+    "adapter_source": "local",
+    "policy_compliant": true
+  },
+  "dataset": "dataset_output\\jsonl\\sft_openai_messages.jsonl",
+  "holdout_tail": 1000,
+  "dialogues": 100,
+  "placeholder": "[PERSON_REDACTED]",
+  "recipe": "render_chat_prompt(..., add_generation_prompt=False); last 100 of the 1,000-dialogue reserved tail; full-sequence loss; max 512 tokens — identical to scripts/run_lora_benchmark.py",
+  "raw": {
+    "base": {
+      "status": "ok",
+      "mean_nll": 1.7589,
+      "perplexity": 5.8058,
+      "dialogues": 100,
+      "tokens": 30826
+    },
+    "lora": {
+      "status": "ok",
+      "mean_nll": 1.9175,
+      "perplexity": 6.804,
+      "dialogues": 100,
+      "tokens": 30826
+    }
+  },
+  "stripped": {
+    "base": {
+      "status": "ok",
+      "mean_nll": 1.9913,
+      "perplexity": 7.3251,
+      "dialogues": 100,
+      "tokens": 26370
+    },
+    "lora": {
+      "status": "ok",
+      "mean_nll": 2.04,
+      "perplexity": 7.6905,
+      "dialogues": 100,
+      "tokens": 26370
+    }
+  },
+  "generated_at_utc": "2026-12-17T01:38:06+00:00",
+  "generated_by": "scripts/probes/probe_ppl_stripped.py"
+}

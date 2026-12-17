@@ -1,0 +1,75 @@
+{
+  "benchmark": "2x2 PPL recipe x placeholder-stripping (base vs published 1.7B adapter)",
+  "adapter": "smollm2_1.7b_instruct",
+  "base_model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+  "adapter_provenance": {
+    "mode": "registry_pinned",
+    "base_model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+    "base_revision": "31b70e2e869a7173562077fd711b654946d38674",
+    "adapter_revision": "931233ce3e15ab3204c21c15e52b3d5ec853c25a",
+    "adapter_source": "local",
+    "policy_compliant": true
+  },
+  "holdout_tail": 1000,
+  "dialogues": 100,
+  "results": {
+    "chat_raw": {
+      "base": {
+        "perplexity": 5.8058,
+        "mean_nll": 1.7589,
+        "dialogues": 100,
+        "tokens": 30826
+      },
+      "lora": {
+        "perplexity": 6.804,
+        "mean_nll": 1.9175,
+        "dialogues": 100,
+        "tokens": 30826
+      }
+    },
+    "chat_stripped": {
+      "base": {
+        "perplexity": 7.3251,
+        "mean_nll": 1.9913,
+        "dialogues": 100,
+        "tokens": 26370
+      },
+      "lora": {
+        "perplexity": 7.6905,
+        "mean_nll": 2.04,
+        "dialogues": 100,
+        "tokens": 26370
+      }
+    },
+    "legacy_raw": {
+      "base": {
+        "perplexity": 5.5505,
+        "mean_nll": 1.7139,
+        "dialogues": 100,
+        "tokens": 28537
+      },
+      "lora": {
+        "perplexity": 5.6272,
+        "mean_nll": 1.7276,
+        "dialogues": 100,
+        "tokens": 28537
+      }
+    },
+    "legacy_stripped": {
+      "base": {
+        "perplexity": 6.9693,
+        "mean_nll": 1.9415,
+        "dialogues": 100,
+        "tokens": 24042
+      },
+      "lora": {
+        "perplexity": 6.7253,
+        "mean_nll": 1.9059,
+        "dialogues": 100,
+        "tokens": 24042
+      }
+    }
+  },
+  "generated_at_utc": "2026-12-17T01:40:07+00:00",
+  "generated_by": "scripts/probes/ppl_recipe_2x2.py"
+}

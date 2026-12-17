@@ -18,6 +18,8 @@ They need a GPU (or CPU for the smaller models), the local corpus artifacts in
 | `run_humaneval17.py` | suite-identical 1.7B HumanEval `reports/humaneval_17b_2026-12-16.json` | `python scripts/probes/run_humaneval17.py` |
 | `run_rummlu_any.py` | RuMMLU for an adapter (fixed root + symmetric parser) | `python scripts/probes/run_rummlu_any.py <base_model> <slug> <root> <out_json> <label>` |
 | `recompute_ppl_bpb.py` | PPL with the benchmark chat-template recipe + bits-per-byte | `python scripts/probes/recompute_ppl_bpb.py <hf_model_id> <slug>` |
+| `probe_ppl_stripped.py` | raw vs placeholder-stripped PPL under the benchmark recipe (`reports/ppl_stripped_17b_2026-12-17.json`) | `python scripts/probes/probe_ppl_stripped.py` |
+| `ppl_recipe_2x2.py` | 2×2 recipe × stripping lattice proving the stripped improvement is recipe-dependent (`reports/ppl_recipe_2x2_2026-12-17.json`) | `python scripts/probes/ppl_recipe_2x2.py` |
 
 Notes:
 
@@ -29,3 +31,7 @@ Notes:
 - HumanEval here uses the suite's container executor; the historical 150-token
   cap that distorted verbose models is documented in
   `reports/humaneval_cap_comparison_2026-12-16.json`.
+- `probe_ppl_stripped.py` / `ppl_recipe_2x2.py` exist because the earlier
+  stripped-PPL improvement (6.97 -> 6.73) came from a newline-join probe, not
+  from the benchmark chat-template recipe; under the benchmark recipe the
+  adapter is worse on stripped text too (7.3251 -> 7.6905).
