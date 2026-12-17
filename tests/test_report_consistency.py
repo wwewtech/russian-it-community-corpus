@@ -973,6 +973,21 @@ class TestHumanEvalCapDocumentation(unittest.TestCase):
         self.assertIn("max_new_tokens: int = 512", source)
         self.assertIn("humaneval_max_new_tokens", source)
 
+    def test_dataset_card_documents_the_cap_caveat(self):
+        card = (REPO_ROOT / "reports" / "DATASET_AND_ANALYTICS.md").read_text(encoding="utf-8")
+        for needle in (
+            "HumanEval generation-cap caveat",
+            "5.0% at 150 tokens but 17.5% at 512",
+            "re-measured 0/40 at cap 512",
+            "humaneval_cap_comparison_2026-12-16.json",
+        ):
+            self.assertIn(needle, card, f"dataset card lost: {needle}")
+
+    def test_release_qc_notes_document_the_cap_caveat(self):
+        qc = (REPO_ROOT / "reports" / "RELEASE_QC_SMOLLM2_135M.md").read_text(encoding="utf-8")
+        self.assertIn("historical\n> 150-token cap", qc)
+        self.assertIn("humaneval_cap_comparison_2026-12-16.json", qc)
+
     def test_readme_documents_the_cap_caveat_and_scale_probes(self):
         readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
         for needle in (

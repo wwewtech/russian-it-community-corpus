@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.21] - 2026-12-17
+
+### Fixed
+- **Dataset card and release QC notes quoted HumanEval figures without the generation-cap caveat.** `reports/DATASET_AND_ANALYTICS.md` (published to Hub as the dataset card) and `reports/RELEASE_QC_SMOLLM2_135M.md` now state that those numbers were measured at the historical 150-token cap, which truncates verbose models (Qwen2.5-3B 5.0% → 17.5% at 512; Coder-3B 2.5% → 22.5%; SmolLM2-1.7B unaffected at 20.0%), and that the 135M/1.7B adapters re-measured 0/40 at cap 512. Guard tests assert the caveat in both documents.
+
 ## [12.4.20] - 2026-12-17
 
 ### Added

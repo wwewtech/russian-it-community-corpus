@@ -7,6 +7,11 @@
 > 26.0% and HumanEval 0/40; see `reports/eval_matrix_2026-12-16.json` and
 > `reports/rummlu_135m_keep_2026-12-16.json`. The numbers below remain valid
 > for the pre-rebuild weights only and must not be quoted for the current release.
+> HumanEval figures in this file were measured at the harness's historical
+> 150-token cap; the 2026-12-16 probes showed that cap truncates verbose models
+> (Qwen2.5-3B 5.0% → 17.5% at cap 512), while SmolLM2-1.7B was unaffected and
+> the 135M base/adapter re-measured 0/40 at cap 512
+> (`reports/humaneval_cap_comparison_2026-12-16.json`).
 
 **Prepared from actual artifacts on 2026-11-19.** No independent external expert
 review is claimed. Files to include in a maintained release:
