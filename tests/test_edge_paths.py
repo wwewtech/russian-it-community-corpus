@@ -786,13 +786,25 @@ class TestOfficialBenchmarksExtra(unittest.TestCase):
 
         task = {"entry_point": "add", "prompt": "def add(a, b):\n    return a + b", "test": "assert add(1, 2) == 3"}
         # Explicit process mode: the default is the container mode, which
-        # needs a Docker daemon that this test must not depend on.
+        # needs a Docker daemon that this test must not depend on. The timeout
+        # is generous on purpose: the assertions are about the allowlist
+        # control flow, and spawning a Python child under coverage on a loaded
+        # machine can exceed the 2 s default (it flaked in full-suite runs).
+        generous = 30.0
         self.assertTrue(
-            execute_humaneval_code("```python\ndef add(a, b):\n    return a + b\n```", task, isolation_mode="process")
+            execute_humaneval_code(
+                "```python\ndef add(a, b):\n    return a + b\n```", task, timeout_sec=generous, isolation_mode="process"
+            )
         )
-        self.assertFalse(execute_humaneval_code("def add(a, b):\n    return 0", task, isolation_mode="process"))
+        self.assertFalse(
+            execute_humaneval_code("def add(a, b):\n    return 0", task, timeout_sec=generous, isolation_mode="process")
+        )
         task2 = {"entry_point": "mul", "prompt": "def mul(a, b):\n    return a * b", "test": "assert mul(2, 3) == 6"}
-        self.assertTrue(execute_humaneval_code("def mul(a, b):\n    return a * b", task2, isolation_mode="process"))
+        self.assertTrue(
+            execute_humaneval_code(
+                "def mul(a, b):\n    return a * b", task2, timeout_sec=generous, isolation_mode="process"
+            )
+        )
 
 
 class TestMetricsAndFinalizeExtra(unittest.TestCase):

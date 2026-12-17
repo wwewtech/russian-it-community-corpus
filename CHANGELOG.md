@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.17] - 2026-12-17
+
+### Fixed
+- **Flaky full-suite test `test_safe_exec_and_humaneval`.** It called `execute_humaneval_code(..., isolation_mode="process")` with the 2 s default timeout; under a coverage run on a loaded machine spawning the Python child exceeded 2 s and the test failed (it passed in isolation and in the 133 s no-coverage run, but failed twice in ~700 s coverage runs). It now passes an explicit 30 s timeout (the assertions are about allowlist control flow, not wall-clock speed), matching `tests/test_isolated_humaneval_exec.py`'s documented `TIMEOUT_GENEROUS_SEC = 30.0`.
+
 ## [12.4.16] - 2026-12-17
 
 ### Added
