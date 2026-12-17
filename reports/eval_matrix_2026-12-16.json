@@ -93,7 +93,7 @@
         "lora": 6.804,
         "dialogues": 100
       },
-      "note": "Raw holdout PPL penalises the drop adapter because 26.7% of target words are [PERSON_REDACTED]; the benchmark chat-template recipe gives raw base 5.8058 -> lora 6.804 and, on placeholder-stripped text, base 7.3251 -> lora 7.6905 (worse). An earlier probe that joined message contents with newlines reported 6.9693 -> 6.7253 (better), so the stripped-PPL improvement is recipe-dependent and does NOT hold under the benchmark recipe (reports/ppl_recipe_2x2_2026-12-17.json).",
+      "note": "Raw holdout PPL penalises the drop adapter because 26.7% of target words are [PERSON_REDACTED] (substring occurrences / assistant words, first 5,000 dialogues; reproduced in placeholder_share_2026-12-17.json); the benchmark chat-template recipe gives raw base 5.8058 -> lora 6.804 and, on placeholder-stripped text, base 7.3251 -> lora 7.6905 (worse). An earlier probe that joined message contents with newlines reported 6.9693 -> 6.7253 (better), so the stripped-PPL improvement is recipe-dependent and does NOT hold under the benchmark recipe (reports/ppl_recipe_2x2_2026-12-17.json).",
       "ppl_recipe_2x2": "ppl_recipe_2x2_2026-12-17.json",
       "humaneval_cap512": {
         "sources": [
@@ -369,5 +369,38 @@
     },
     "generated_at_utc": "2026-12-17T01:40:07+00:00",
     "generated_by": "scripts/probes/ppl_recipe_2x2.py"
+  },
+  "placeholder_share": {
+    "dataset": "dataset_output\\jsonl\\sft_openai_messages.jsonl",
+    "placeholder": "[PERSON_REDACTED]",
+    "metric": "assistant-role messages only; two definitions (both reported): (a) substring occurrences of [PERSON_REDACTED] divided by whitespace-split words — this reproduces the quoted 26.7% on the first 5,000 dialogues; (b) standalone whitespace tokens exactly equal to [PERSON_REDACTED] divided by the same word count.",
+    "first_5000_dialogues": {
+      "dialogues": 5000,
+      "assistant_messages": 5035,
+      "target_words": 355791,
+      "placeholder_occurrences_substring": 95035,
+      "placeholder_occurrences_standalone_token": 74751,
+      "placeholder_share_pct_substring": 26.71,
+      "placeholder_share_pct_standalone_token": 21.01,
+      "placeholders_per_message_substring": 18.87
+    },
+    "full_sft_export": {
+      "dialogues": 128019,
+      "assistant_messages": 164582,
+      "target_words": 3419752,
+      "placeholder_occurrences_substring": 936939,
+      "placeholder_occurrences_standalone_token": 765727,
+      "placeholder_share_pct_substring": 27.4,
+      "placeholder_share_pct_standalone_token": 22.39,
+      "placeholders_per_message_substring": 5.69
+    },
+    "roles": {
+      "system": 128019,
+      "user": 164582,
+      "assistant": 164582
+    },
+    "note": "The quoted 26.7% = 95,035 substring occurrences / 355,791 words on the first 5,000 dialogues (quality-sorted head, not a random sample); 18.9 occurrences per assistant message. Under the stricter standalone-token definition the share is 21.01% (first 5,000) / 22.39% (full export). Both are recorded so the public statement is reproducible.",
+    "generated_at_utc": "2026-12-17T01:52:47+00:00",
+    "generated_by": "scripts/probes/measure_placeholder_share.py"
   }
 }

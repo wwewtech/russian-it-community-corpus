@@ -31,6 +31,7 @@ class TestProbeReproduction(unittest.TestCase):
             "recompute_ppl_bpb.py",
             "probe_ppl_stripped.py",
             "ppl_recipe_2x2.py",
+            "measure_placeholder_share.py",
         ):
             self.assertIn(required, names, f"missing reproduction script {required}")
 

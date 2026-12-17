@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.20] - 2026-12-17
+
+### Added
+- **The quoted "26.7% of target words are `[PERSON_REDACTED]`" figure is now reproducible from a report.** `scripts/probes/measure_placeholder_share.py` → `reports/placeholder_share_2026-12-17.json` reproduces it exactly under its original definition (substring occurrences ÷ whitespace-split words of assistant messages, first 5,000 dialogues): **95,035 / 355,791 = 26.71%**, 18.87 per message (quoted as 18.9). A stricter standalone-token definition gives **21.01%**; the full 128,019-dialogue export gives **27.40%** (substring) / **22.39%** (standalone token). All are recorded, and a matrix test pins the numbers.
+
 ## [12.4.19] - 2026-12-17
 
 ### Fixed

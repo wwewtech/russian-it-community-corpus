@@ -166,7 +166,8 @@ def build_matrix() -> dict[str, Any]:
             },
             "note": (
                 "Raw holdout PPL penalises the drop adapter because 26.7% of target words are "
-                "[PERSON_REDACTED]; the benchmark chat-template recipe gives raw base 5.8058 -> "
+                "[PERSON_REDACTED] (substring occurrences / assistant words, first 5,000 dialogues; "
+                "reproduced in placeholder_share_2026-12-17.json); the benchmark chat-template recipe gives raw base 5.8058 -> "
                 "lora 6.804 and, on placeholder-stripped text, base 7.3251 -> lora 7.6905 (worse). "
                 "An earlier probe that joined message contents with newlines reported 6.9693 -> "
                 "6.7253 (better), so the stripped-PPL improvement is recipe-dependent and does NOT "
@@ -206,6 +207,7 @@ def build_matrix() -> dict[str, Any]:
         "ppl_base_comparison": _load("ppl_base_comparison_2026-12-16.json"),
         "humaneval_cap_comparison": _load("humaneval_cap_comparison_2026-12-16.json"),
         "ppl_recipe_2x2": _load("ppl_recipe_2x2_2026-12-17.json"),
+        "placeholder_share": _load("placeholder_share_2026-12-17.json"),
     }
 
 

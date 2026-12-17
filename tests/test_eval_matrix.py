@@ -188,6 +188,24 @@ class TestEvalMatrixConsistency(unittest.TestCase):
             self.assertEqual(round(passed / 40 * 100, 1), cap512["pass_at_1_pct"], slug)
             self.assertEqual(cap512["not_run"], 0, slug)
 
+    def test_placeholder_share_reproduces_the_quoted_26_7_pct(self) -> None:
+        """The 26.7% target-placeholder figure must be reproducible from a report.
+
+        Definition: substring occurrences / whitespace words in assistant messages
+        of the first 5,000 dialogues (quality-sorted head, not a random sample).
+        A stricter standalone-token definition gives 21.01%; both are recorded.
+        """
+        report = json.loads((REPO_ROOT / "reports" / "placeholder_share_2026-12-17.json").read_text(encoding="utf-8"))
+        first = report["first_5000_dialogues"]
+        self.assertEqual(first["placeholder_share_pct_substring"], 26.71)
+        self.assertEqual(first["placeholder_occurrences_substring"], 95035)
+        self.assertEqual(first["assistant_messages"], 5035)
+        self.assertEqual(round(first["placeholders_per_message_substring"], 1), 18.9)
+        self.assertEqual(first["placeholder_share_pct_standalone_token"], 21.01)
+        full = report["full_sft_export"]
+        self.assertEqual(full["dialogues"], 128019)
+        self.assertEqual(full["placeholder_share_pct_substring"], 27.4)
+
     def test_ppl_recipe_2x2_disproves_the_stripped_improvement(self) -> None:
         """The stripped-PPL improvement is recipe-dependent: benchmark recipe shows worse."""
         r = self.matrix["ppl_recipe_2x2"]["results"]
