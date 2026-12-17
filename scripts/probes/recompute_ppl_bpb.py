@@ -13,7 +13,7 @@ import json
 import math
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import torch
 from transformers import AutoTokenizer
@@ -78,7 +78,8 @@ for slug, model_id, report_name in (
     ("smollm2_1.7b_instruct", "HuggingFaceTB/SmolLM2-1.7B-Instruct", "benchmark_smollm2_1.7b_instruct.json"),
 ):
     report = json.loads((Path("reports") / report_name).read_text(encoding="utf-8"))
-    tok = AutoTokenizer.from_pretrained(model_id)  # type: ignore[no-untyped-call]
+    # See probe_base_3b.py: cast to Any keeps mypy stable across Python/stub versions.
+    tok: Any = cast(Any, AutoTokenizer).from_pretrained(model_id)
     nbytes = rendered_bytes(tok, dialogues)
     base = report["perplexity"]["base"]
     lora = report["perplexity"]["lora"]

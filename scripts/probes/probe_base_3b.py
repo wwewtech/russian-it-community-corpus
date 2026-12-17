@@ -13,7 +13,7 @@ import time
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import torch
 from huggingface_hub import try_to_load_from_cache
@@ -29,9 +29,12 @@ MODEL = sys.argv[1]
 SLUG = sys.argv[2]
 
 print(f"[{SLUG}] loading {MODEL} ...", flush=True)
-tok = AutoTokenizer.from_pretrained(MODEL)  # type: ignore[no-untyped-call]
-model = AutoModelForCausalLM.from_pretrained(MODEL, torch_dtype=torch.float16, device_map="auto")
-model.eval()  # type: ignore[no-untyped-call]
+# `transformers` stubs differ between the local Python and the CI Python, so a
+# `# type: ignore` here is "needed" on one and "unused" on the other. Casting
+# the classes to Any keeps `mypy --strict` clean in both environments.
+tok: Any = cast(Any, AutoTokenizer).from_pretrained(MODEL)
+model: Any = cast(Any, AutoModelForCausalLM).from_pretrained(MODEL, torch_dtype=torch.float16, device_map="auto")
+model.eval()
 # Record the exact snapshot revision this probe ran against (Hub head may move).
 base_revision = getattr(model.config, "_commit_hash", None) or try_to_load_from_cache(MODEL, "config.json")
 if isinstance(base_revision, str) and "/snapshots/" in base_revision.replace("\\", "/"):
