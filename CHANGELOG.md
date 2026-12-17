@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.16] - 2026-12-17
+
+### Added
+- **Public model card now states the HumanEval generation-cap caveat.** `release_catalog.measured_limitations()` appends a "HumanEval generation cap" paragraph: the quoted numbers were measured at the historical 150-token cap, which truncates verbose models (Qwen2.5-3B 5.0% → 17.5% at cap 512; Coder-3B 2.5% → 22.5%; SmolLM2-1.7B unchanged at 20.0%), and the published 135M/1.7B adapters re-measured 0/40 at cap 512 — so their zero is real, not a cap artifact. `reports/HF_MODEL_CARD.md` regenerated; test asserts the paragraph.
+
 ## [12.4.15] - 2026-12-17
 
 ### Fixed

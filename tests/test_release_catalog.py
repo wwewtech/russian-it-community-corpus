@@ -77,6 +77,10 @@ class ReleaseCatalogTest(unittest.TestCase):
         self.assertIn("quality_approved", section)
         # The unpublished 135M drop retrain must NOT appear on the public card.
         self.assertNotIn("placeholder-drop retrain", section)
+        # HumanEval cap caveat must be public: 150 truncates verbose models.
+        self.assertIn("HumanEval generation cap", section)
+        self.assertIn("17.5% at 512", section)
+        self.assertIn("cap-512", section)
 
     def test_model_card_includes_measured_limitations_when_building(self):
         with tempfile.TemporaryDirectory() as tmp:

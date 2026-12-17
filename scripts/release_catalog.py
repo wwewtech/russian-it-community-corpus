@@ -273,6 +273,14 @@ def measured_limitations(root: Path | None = None) -> str | None:
             "(`reports/`). The 1.7B drop adapter improves placeholder-stripped holdout PPL "
             "(6.97 -> 6.73) while losing RuMMLU/HumanEval capability; the raw holdout PPL "
             "rises because 26.7% of target words are `[PERSON_REDACTED]`.",
+            "",
+            "**HumanEval generation cap.** The numbers above were measured at the suite's "
+            "historical 150-token cap. That cap truncates verbose models mid-function: "
+            "Qwen2.5-3B base scored 5.0% at 150 tokens but 17.5% at 512, Coder-3B 2.5% -> 22.5%, "
+            "while SmolLM2-1.7B was unaffected (20.0% at both). The published 135M and 1.7B "
+            "adapters re-measured 0/40 at cap 512 as well, so their zero is real, not a cap "
+            "artifact. Cross-model comparisons must use the cap-512 results "
+            "(`humaneval_cap_comparison_2026-12-16.json`); the harness default is now 512.",
         ]
     )
 
