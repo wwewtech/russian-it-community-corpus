@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.18] - 2026-12-17
+
+### Added
+- **Reproduction scripts are now tracked.** Every probe driver that produced the 2026-12-16 measurements lived in the gitignored `logs/` directory, so the reports could be read but not re-run from a clean checkout. They now live in `scripts/probes/` with a `README.md` mapping each script → output report → command: 3B RuMMLU (`probe_base_3b.py`), 3B HumanEval+PPL (`probe_3b_humaneval_ppl.py`), fair-cap follow-ups (`probe_3b_humaneval_cap.py`, `probe_135m_lora_humaneval_cap.py`, `probe_17b_lora_humaneval_cap.py`), suite-identical 1.7B HumanEval (`run_humaneval17.py`), adapter RuMMLU (`run_rummlu_any.py`) and PPL/BPB (`recompute_ppl_bpb.py`). Usage lines updated from `logs/` to `scripts/probes/`.
+- `tests/test_probe_reproduction.py`: guards that the scripts are tracked, do not require the gitignored `logs/` directory, and that every base-probe report in the matrix has its script and raw `.jsonl`.
+
 ## [12.4.17] - 2026-12-17
 
 ### Fixed

@@ -1,0 +1,31 @@
+# Reproduction probes
+
+These scripts produced the committed base-model and adapter probes under
+`reports/`. They are tracked so every number in `reports/eval_matrix_2026-12-16.json`
+can be re-measured from the repository instead of only read.
+
+They need a GPU (or CPU for the smaller models), the local corpus artifacts in
+`dataset_output/`, and for HumanEval a Docker daemon (on Windows, set
+`RICC_HF_WSL_DOCKER=Ubuntu` for the WSL Docker path).
+
+| Script | Produces | Command |
+|---|---|---|
+| `probe_base_3b.py` | RuMMLU CS probes `reports/rummlu_probe_<slug>_2026-12-16.{json,jsonl}` | `python scripts/probes/probe_base_3b.py <hf_model_id> <slug>` |
+| `probe_3b_humaneval_ppl.py` | HumanEval + PPL probes `reports/humaneval_probe_<slug>_2026-12-16.{json,jsonl}` | `python scripts/probes/probe_3b_humaneval_ppl.py <hf_model_id> <slug>` |
+| `probe_3b_humaneval_cap.py` | fair-cap follow-ups `reports/humaneval_probe_<slug>_cap512_2026-12-16.{json,jsonl}` | `python scripts/probes/probe_3b_humaneval_cap.py <hf_model_id> <slug> 512` |
+| `probe_135m_lora_humaneval_cap.py` | 135M fair-cap control `reports/humaneval_135m_lora_cap512_2026-12-16.{json,jsonl}` | `python scripts/probes/probe_135m_lora_humaneval_cap.py 512` |
+| `probe_17b_lora_humaneval_cap.py` | 1.7B fair-cap control `reports/humaneval_17b_lora_cap512_2026-12-16.{json,jsonl}` | `python scripts/probes/probe_17b_lora_humaneval_cap.py 512` |
+| `run_humaneval17.py` | suite-identical 1.7B HumanEval `reports/humaneval_17b_2026-12-16.json` | `python scripts/probes/run_humaneval17.py` |
+| `run_rummlu_any.py` | RuMMLU for an adapter (fixed root + symmetric parser) | `python scripts/probes/run_rummlu_any.py <base_model> <slug> <root> <out_json> <label>` |
+| `recompute_ppl_bpb.py` | PPL with the benchmark chat-template recipe + bits-per-byte | `python scripts/probes/recompute_ppl_bpb.py <hf_model_id> <slug>` |
+
+Notes:
+
+- The probes record the exact base-model revision in each report. RuMMLU probes
+  save raw answers, so the scorer can be re-run without a GPU;
+  `tests/test_eval_matrix.py` rescores the committed raw outputs.
+- `recompute_ppl_bpb.py` writes its intermediate JSON under `logs/` (not tracked);
+  the committed result is `reports/ppl_base_comparison_2026-12-16.json`.
+- HumanEval here uses the suite's container executor; the historical 150-token
+  cap that distorted verbose models is documented in
+  `reports/humaneval_cap_comparison_2026-12-16.json`.
