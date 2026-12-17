@@ -61,6 +61,56 @@ class ReleaseCatalogTest(unittest.TestCase):
             self.assertNotIn("Qwen2.5", card)
             self.assertIn("Legacy adapters without training provenance", card)
 
+    def test_generator_writes_lf_only_outputs(self):
+        """All three generated outputs must be LF-only on every platform.
+
+        On Windows `Path.write_text` defaults to CRLF; the hf_hub_audit.json
+        write lacked `newline="\\n"`, so every catalog run (and the test that
+        invokes the CLI) rewrote 1,316 extra bytes and dirtied the tree.
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            registry = {
+                "adapters": [
+                    {
+                        "slug": "smollm2_135m_instruct",
+                        "base_model": "acme/actual-base",
+                        "base_model_revision": "1" * 40,
+                        "hf_model_revision": "2" * 40,
+                        "policy_compliant": True,
+                        "actual_steps": 8,
+                        "required_steps": 8,
+                        "corpus_coverage_pct": 100.0,
+                        "safetensors_bytes": 1024,
+                        "safetensors_sha256": "3" * 64,
+                        "local_path": "lora_adapters/smollm2_135m_instruct/",
+                    }
+                ]
+            }
+            path = root / "registry.json"
+            path.write_text(json.dumps(registry), encoding="utf-8")
+            report = {
+                "repo_id": "owner/repo",
+                "revision": "2" * 40,
+                "adapters": [
+                    {
+                        "id": "smollm2_135m_instruct",
+                        "final": True,
+                        "base_model": "acme/actual-base",
+                        "classification": "full",
+                        "actual_steps": 8,
+                        "required_steps": 8,
+                        "train_dialogues": 64,
+                    }
+                ],
+            }
+            with patch("ricc.settings.settings") as settings:
+                settings.REPORTS_DIR = root / "reports"
+                write_release_catalog(root, report, path)
+            for name in ("HF_MODEL_CARD.md", "LORA_MODEL_ZOO.md", "hf_hub_audit.json"):
+                raw = (root / "reports" / name).read_bytes()
+                self.assertNotIn(b"\r\n", raw, f"{name} was written with CRLF")
+
     def test_model_card_includes_measured_limitations(self):
         """The public card must carry the measured 2026-12-16 caveats.
 

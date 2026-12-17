@@ -19,6 +19,20 @@ class TestEvalMatrixConsistency(unittest.TestCase):
     def _source(self, name: str) -> dict:
         return json.loads((REPO_ROOT / "reports" / name).read_text(encoding="utf-8"))
 
+    def test_committed_matrix_matches_the_builder(self) -> None:
+        """The committed report must equal what the builder produces today.
+
+        The other tests run against the in-memory `build_matrix()` result; without
+        this guard the committed JSON (the published artifact) could silently
+        drift from its generator. Regenerate with `python scripts/build_eval_matrix.py`.
+        """
+        committed = json.loads((REPO_ROOT / "reports" / "eval_matrix_2026-12-16.json").read_text(encoding="utf-8"))
+        self.assertEqual(
+            committed,
+            self.matrix,
+            "reports/eval_matrix_2026-12-16.json is stale; run scripts/build_eval_matrix.py",
+        )
+
     def test_every_figure_matches_its_report(self) -> None:
         for entry in self.matrix["adapters"]:
             sources = entry["sources"]

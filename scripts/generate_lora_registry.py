@@ -243,7 +243,7 @@ def write_registry(entries: list[AdapterEntry], out: Path = REGISTRY_JSON) -> No
         "adapter_count": len(entries),
         "adapters": [asdict(e) for e in entries],
     }
-    out.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    out.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
 
 def write_summary(entries: list[AdapterEntry], out: Path = SUMMARY_MD) -> None:
@@ -299,7 +299,7 @@ def write_summary(entries: list[AdapterEntry], out: Path = SUMMARY_MD) -> None:
     lines.append("2. Make sure `<new_slug>/adapter_config.json` exists (PEFT writes it on save).")
     lines.append("3. Run `python scripts/generate_lora_registry.py` to refresh `registry.json` and `SUMMARY.md`.")
     lines.append("4. Commit. CI will fail if `registry.json` is out of sync with the on-disk configs.")
-    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
 
 # --------------------------------------------------------------------------- #

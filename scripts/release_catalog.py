@@ -332,8 +332,11 @@ def write_release_catalog(root: Path, audit_report: dict[str, Any], registry_pat
     paths = [reports / "HF_MODEL_CARD.md", reports / "LORA_MODEL_ZOO.md"]
     paths[0].write_text(card + "\n", encoding="utf-8", newline="\n")
     paths[1].write_text(catalog, encoding="utf-8", newline="\n")
+    # Write LF explicitly: on Windows write_text defaults to CRLF, which
+    # created a 1,316-byte churn on every run of the catalog generator and
+    # of the test that invokes it (the repository stores LF via .gitattributes).
     (reports / "hf_hub_audit.json").write_text(
-        json.dumps(audit_report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        json.dumps(audit_report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
     return paths
 

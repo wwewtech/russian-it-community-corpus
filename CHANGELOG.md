@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.23] - 2026-12-17
+
+### Fixed
+- **Windows CRLF churn from the catalog generator.** `scripts/release_catalog.py` wrote `reports/hf_hub_audit.json` with `Path.write_text` and no explicit `newline`, so on Windows the file was rewritten with CRLF (51,183 bytes vs the committed 49,867). Every run of the generator — and of `tests/test_release_workflow.py::test_catalog_cli_matches_verified_identity`, which invokes its CLI in the working tree — dirtied the repository. The write now uses `newline="\n"`; regeneration is byte-identical to the committed file. `scripts/generate_lora_registry.py` got the same explicit LF for `registry.json` / `SUMMARY.md`.
+
+### Added
+- **Committed evaluation matrix is now guarded against drift from its builder.** The matrix tests ran against the in-memory `build_matrix()` result only; a new test asserts the committed `reports/eval_matrix_2026-12-16.json` equals the builder output, so the published artifact cannot silently fall out of sync.
+- **LF-only output guard** for all three catalog files (`HF_MODEL_CARD.md`, `LORA_MODEL_ZOO.md`, `hf_hub_audit.json`): a test asserts no CRLF bytes on any platform.
+
 ## [12.4.22] - 2026-12-17
 
 ### Fixed
