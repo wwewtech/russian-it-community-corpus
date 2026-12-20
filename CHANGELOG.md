@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.25] - 2026-12-21
+
+### Fixed
+- **`tests/test_recipe_mix.py` failed in CI because the built mixture lives in gitignored `logs/`.** Two tests now skip when `logs/recipe_v2_mix.jsonl` is absent (as on a clean checkout / CI) instead of asserting it exists; locally, with the mixture present, they still run and pass. The earlier v12.4.24 release attempt failed only on this test, published nothing (Docker and HF jobs skipped, 0 assets), and was withdrawn.
+
 ## [12.4.24] - 2026-12-21
 
 ### Added

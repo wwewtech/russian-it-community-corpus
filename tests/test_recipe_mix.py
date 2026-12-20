@@ -61,7 +61,8 @@ class RecipeMixTest(unittest.TestCase):
             self.assertGreaterEqual(manifest["source_stats"][name]["admitted"], taken, name)
 
     def test_holdout_tail_is_the_canonical_corpus_tail(self) -> None:
-        self.assertTrue(MIX.is_file(), "mixture is not built in this checkout")
+        if not MIX.is_file():
+            self.skipTest("mixture not built in this checkout (logs/ is gitignored; run scripts/build_recipe_mix.py)")
         mix_rows = [json.loads(line) for line in MIX.read_text(encoding="utf-8").splitlines() if line.strip()]
         self.assertEqual(len(mix_rows), 9710)
         corpus_path = REPO_ROOT / "dataset_output" / "jsonl" / "sft_openai_messages.jsonl"
@@ -75,7 +76,7 @@ class RecipeMixTest(unittest.TestCase):
 
     def test_mixture_answers_are_balanced(self) -> None:
         if not MIX.is_file():
-            self.skipTest("mixture not built")
+            self.skipTest("mixture not built in this checkout (logs/ is gitignored)")
         rows = [json.loads(line) for line in MIX.read_text(encoding="utf-8").splitlines() if line.strip()]
         mcq = [r for r in rows if "Укажи только одну букву" in r["messages"][1]["content"]]
         self.assertGreaterEqual(len(mcq), 1500)
