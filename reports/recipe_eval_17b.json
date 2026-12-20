@@ -1,0 +1,943 @@
+{
+  "benchmark": "recipe-v2 candidate evaluation",
+  "label": "recipe-v2 1.7B (989 steps on 8,710 mix rows)",
+  "base_model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+  "adapter_dir": "logs\\recipe_out\\smollm2_1.7b_instruct",
+  "generated_at_utc": "2026-12-20T19:26:36+00:00",
+  "settings": {
+    "decoding": "greedy, temperature=0.2, do_sample=False",
+    "system_prompt": "Ты — опытный русскоязычный IT-консультант, Senior разработчик и архитектор. Отвечай на технические вопросы точно, структурированно, опираясь на реальные практики разработки, DevOps, архитектуры и IT-бизнеса.",
+    "mcq_limit": 300,
+    "pro_limit": 120,
+    "rummlu_limit": 50
+  },
+  "rummlu": {
+    "n": 50,
+    "accuracy_pct": {
+      "base": 56.0,
+      "lora": 74.0
+    },
+    "counts": {
+      "base": 28,
+      "lora": 37
+    },
+    "predicted_letters": {
+      "base": {
+        "A": 11,
+        "B": 18,
+        "C": 7,
+        "D": 14
+      },
+      "lora": {
+        "A": 11,
+        "B": 34,
+        "C": 4,
+        "D": 1
+      }
+    },
+    "wilson95": {
+      "base": [
+        42.3,
+        68.8
+      ],
+      "lora": [
+        60.4,
+        84.1
+      ]
+    },
+    "trivial_baselines": {
+      "always_B": 62.0,
+      "always_A": 28.0,
+      "majority_label": "B"
+    },
+    "significance": {
+      "base_vs_lora": {
+        "n_pairs": 50,
+        "both_pass": 22,
+        "a_only_pass": 6,
+        "b_only_pass": 15,
+        "neither_pass": 7,
+        "discordant": 21,
+        "difference_in_proportion": 0.18,
+        "p_value": 0.078354,
+        "confidence": 0.95,
+        "significant": false,
+        "verdict": "not significant (the variants are not distinguishable)",
+        "variant_a": "base",
+        "variant_b": "lora"
+      }
+    }
+  },
+  "mmlu_ru_tech": {
+    "n": 300,
+    "accuracy_pct": {
+      "base": 20.0,
+      "lora": 19.3
+    },
+    "counts": {
+      "base": 60,
+      "lora": 58
+    },
+    "predicted_letters": {
+      "base": {
+        "A": 29,
+        "B": 30,
+        "C": 86,
+        "D": 66,
+        "None": 89
+      },
+      "lora": {
+        "A": 28,
+        "B": 67,
+        "C": 101,
+        "D": 21,
+        "None": 83
+      }
+    },
+    "wilson95": {
+      "base": [
+        15.9,
+        24.9
+      ],
+      "lora": [
+        15.3,
+        24.2
+      ]
+    },
+    "significance": {
+      "base_vs_lora": {
+        "n_pairs": 300,
+        "both_pass": 38,
+        "a_only_pass": 22,
+        "b_only_pass": 20,
+        "neither_pass": 220,
+        "discordant": 42,
+        "difference_in_proportion": -0.006667,
+        "p_value": 0.877614,
+        "confidence": 0.95,
+        "significant": false,
+        "verdict": "not significant (the variants are not distinguishable)",
+        "variant_a": "base",
+        "variant_b": "lora"
+      }
+    }
+  },
+  "rummlu_pro_cs": {
+    "n": 120,
+    "accuracy_pct": {
+      "base": 2.5,
+      "lora": 5.8
+    },
+    "counts": {
+      "base": 3,
+      "lora": 7
+    },
+    "predicted_letters": {
+      "base": {
+        "A": 1,
+        "B": 8,
+        "C": 1,
+        "D": 1,
+        "F": 1,
+        "G": 3,
+        "H": 13,
+        "I": 1,
+        "J": 8,
+        "None": 83
+      },
+      "lora": {
+        "A": 14,
+        "B": 10,
+        "C": 9,
+        "D": 3,
+        "H": 10,
+        "I": 1,
+        "J": 3,
+        "None": 70
+      }
+    },
+    "wilson95": {
+      "base": [
+        0.9,
+        7.1
+      ],
+      "lora": [
+        2.9,
+        11.6
+      ]
+    },
+    "significance": {
+      "base_vs_lora": {
+        "n_pairs": 120,
+        "both_pass": 2,
+        "a_only_pass": 1,
+        "b_only_pass": 5,
+        "neither_pass": 112,
+        "discordant": 6,
+        "difference_in_proportion": 0.033333,
+        "p_value": 0.21875,
+        "confidence": 0.95,
+        "significant": false,
+        "verdict": "not significant (the variants are not distinguishable)",
+        "variant_a": "base",
+        "variant_b": "lora"
+      }
+    }
+  },
+  "ppl": {
+    "base": {
+      "perplexity": 5.8058,
+      "dialogues": 100,
+      "tokens": 30826
+    },
+    "lora": {
+      "perplexity": 5.0573,
+      "dialogues": 100,
+      "tokens": 30826
+    },
+    "dialogues": 100
+  },
+  "humaneval": {
+    "token_cap": 512,
+    "pass_at_1_pct": {
+      "base": 20.0,
+      "lora": 15.0
+    },
+    "counts": {
+      "base": 8,
+      "lora": 6
+    },
+    "executed": {
+      "base": 40,
+      "lora": 40
+    },
+    "not_run": {
+      "base": 0,
+      "lora": 0
+    },
+    "isolation": "container"
+  },
+  "humaneval_raw": [
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/0",
+      "entry_point": "has_close_elements",
+      "variant": "base",
+      "raw_output": "Here's a Python function that checks if any two numbers in a list are closer to each other than a given threshold:\n\n```python\nfrom typing import List\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    \"\"\" Check if in given list of numbers, are any two numbers closer to each other than\n    given threshold.\n    >>> has_close_elements([1.0, 2.0, 3.0], 0.5)\n    False\n    >>> has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3)\n    True\n    \"\"\"\n    for i in range(len(numbers)):\n        for j in range(i + 1, len(numbers)):\n            if abs(numbers[i] - numbers[j]) < threshold:\n                return True\n    return False\n```\n\nThis function works by iterating over each pair of numbers in the list and checking if the absolute difference between them is less than the given threshold. If it finds any such pair, it immediately returns `True`. If it doesn't find any such pair after checking all pairs, it returns `False`.\n\nHowever, this function has a time complexity of O(n^2) due to the nested loops. We can improve this to O(n) by using a single loop and keeping track of the minimum and maximum numbers in the list:\n\n```python\nfrom typing import List\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    \"\"\" Check if in given list of numbers, are any two numbers closer to each other than\n    given threshold.\n    >>> has_close_elements([1.0, 2.0, 3.0], 0.5)\n    False\n    >>> has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3)\n    True\n    \"\"\"\n    min_num = min(numbers)\n    max_num = max(numbers)\n    for num in numbers:\n        if abs(num - min_num) < threshold or abs(num - max_num) < threshold:\n            return True\n    return False\n```\n\nThis version of the function works by first finding the minimum",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/0",
+      "entry_point": "has_close_elements",
+      "variant": "lora",
+      "raw_output": "```python\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    \"\"\" Check if in given list of numbers, are any two numbers closer to each other than\n    given threshold.\n    >>> has_close_elements([1.0, 2.0, 3.0], 0.5)\n    False\n    >>> has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3)\n    True\n    \"\"\"\n    for i in range(len(numbers) - 1):\n        if abs(numbers[i] - numbers[i + 1]) <= threshold:\n            return True\n    return False\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/2",
+      "entry_point": "truncate_number",
+      "variant": "base",
+      "raw_output": "```python\ndef truncate_number(number: float) -> float:\n    \"\"\"\n    Given a positive floating point number, it can be decomposed into\n    and integer part (largest integer smaller than given number) and decimals\n    (leftover part always smaller than 1, also called fractional part).\n    Return the decimal part of the number.\n\n    >>> truncate_number(3.5)\n    0.5\n    \"\"\"\n    integer_part = int(number)\n    fractional_part = number - integer_part\n    return fractional_part\n```\n\nThis function works by first converting the number to an integer using `int()`, which effectively truncates the decimal part. The fractional part is then calculated by subtracting the integer part from the original number. The function returns the fractional part.",
+      "passed": true,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/2",
+      "entry_point": "truncate_number",
+      "variant": "lora",
+      "raw_output": "```python\ndef truncate_number(number: float) -> float:\n    \"\"\" Given a positive floating point number, it can be decomposed into\n    and integer part (largest integer smaller than given number) and decimals\n    (leftover part always smaller than 1, also called fractional part).\n    Return the decimal part of the number.\n    >>> truncate_number(3.5)\n    0.5\n    \"\"\"\n    return number - int(number)\n```",
+      "passed": true,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/3",
+      "entry_point": "below_zero",
+      "variant": "base",
+      "raw_output": "```python\ndef below_zero(operations: List[int]) -> bool:\n    \"\"\"\n    You're given a list of deposit and withdrawal operations on a bank account that starts with\n    zero balance. Your task is to detect if at any point the balance of account falls below zero,\n    and at that point function should return True. Otherwise it should return False.\n\n    Args:\n        operations (List[int]): A list of deposit and withdrawal operations, where each operation is a tuple of (type, amount).\n\n    Returns:\n        bool: True if the balance falls below zero at any point, False otherwise.\n    \"\"\"\n    balance = 0\n    for operation in operations:\n        if operation[0] == 1:  # Deposit\n            balance += operation[1]\n        elif operation[0] == 2:  # Withdrawal\n            if balance >= operation[1]:\n                balance -= operation[1]\n            else:\n                return True\n    return False\n```\n\nThis function iterates through the list of operations and updates the balance accordingly. If the balance ever falls below zero, it immediately returns True. If it iterates through the entire list without finding a below-zero balance, it returns False.\n\nYou can test this function with the provided examples:\n\n```python\nprint(below_zero([1, 2, 3]))  # False\nprint(below_zero([1, 2, -4, 5]))  # True\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/3",
+      "entry_point": "below_zero",
+      "variant": "lora",
+      "raw_output": "```python\ndef below_zero(operations: List[int]) -> bool:\n    balance = 0\n    for operation in operations:\n        if operation < 0:\n            balance += operation\n        else:\n            balance += operation\n    return balance < 0\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/4",
+      "entry_point": "mean_absolute_deviation",
+      "variant": "base",
+      "raw_output": "```python\ndef mean_absolute_deviation(numbers: List[float]) -> float:\n    \"\"\"\n    For a given list of input numbers, calculate Mean Absolute Deviation\n    around the mean of this dataset.\n    Mean Absolute Deviation = average |x - mean(x)|\n\n    Args:\n        numbers (List[float]): A list of numbers.\n\n    Returns:\n        float: The Mean Absolute Deviation.\n    \"\"\"\n    if len(numbers) == 0:\n        raise ValueError(\"Input list cannot be empty\")\n\n    mean = sum(numbers) / len(numbers)\n    deviations = [abs(num - mean) for num in numbers]\n    return sum(deviations) / len(numbers)\n```\n\nExample usage:\n\n```python\nnumbers = [1.0, 2.0, 3.0, 4.0]\nprint(mean_absolute_deviation(numbers))  # Output: 1.0\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/4",
+      "entry_point": "mean_absolute_deviation",
+      "variant": "lora",
+      "raw_output": "```python\ndef mean_absolute_deviation(numbers: List[float]) -> float:\n    \"\"\" For a given list of input numbers, calculate Mean Absolute Deviation\n    around the mean of this dataset.\n    Mean Absolute Deviation = average |x - mean(x)|\n    >>> mean_absolute_deviation([1.0, 2.0, 3.0, 4.0])\n    1.0\n    \"\"\"\n    mean = sum(numbers) / len(numbers)\n    return sum(abs(x - mean) for x in numbers) / len(numbers)\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/5",
+      "entry_point": "intersperse",
+      "variant": "base",
+      "raw_output": "```python\ndef intersperse(numbers: List[int], delimeter: int) -> List[int]:\n    \"\"\"\n    Insert a number 'delimeter' between every two consecutive elements of input list `numbers`.\n\n    Args:\n        numbers (List[int]): The input list of numbers.\n        delimeter (int): The number to insert between every two consecutive elements.\n\n    Returns:\n        List[int]: The list with the numbers interleaved with the 'delimeter'.\n\n    Raises:\n        TypeError: If the input list is not a list or the 'delimeter' is not an integer.\n        ValueError: If the 'delimeter' is not a positive integer.\n    \"\"\"\n    if not isinstance(numbers, list):\n        raise TypeError(\"Input must be a list.\")\n    if not isinstance(delimeter, int):\n        raise TypeError(\"Delimeter must be an integer.\")\n    if delimeter <= 0:\n        raise ValueError(\"Delimeter must be a positive integer.\")\n\n    result = []\n    for i, num in enumerate(numbers):\n        if i == len(numbers) - 1:\n            result.append(num)\n        else:\n            result.append(num)\n            result.append(delimeter)\n\n    return result\n```\n\nExample usage:\n\n```python\nprint(intersperse([], 4))  # []\nprint(intersperse([1, 2, 3], 4))  # [1, 4, 2, 4, 3]\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/5",
+      "entry_point": "intersperse",
+      "variant": "lora",
+      "raw_output": "```python\ndef intersperse(numbers: List[int], delimeter: int) -> List[int]:\n    \"\"\" Insert a number 'delimeter' between every two consecutive elements of input list `numbers'\n    >>> intersperse([], 4)\n    []\n    >>> intersperse([1, 2, 3], 4)\n    [1, 4, 2, 4, 3]\n    \"\"\"\n    return [numbers[0]] + [delimeter] + numbers[1:]\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/8",
+      "entry_point": "sum_product",
+      "variant": "base",
+      "raw_output": "```python\ndef sum_product(numbers: List[int]) -> Tuple[int, int]:\n    \"\"\" For a given list of integers, return a tuple consisting of a sum and a product of all the integers in a list.\n    Empty sum should be equal to 0 and empty product should be equal to 1.\n    >>> sum_product([])\n    (0, 1)\n    >>> sum_product([1, 2, 3, 4])\n    (10, 24)\n    \"\"\"\n    if not numbers:\n        return 0, 1\n    return sum(numbers), sum(numbers) * len(numbers)\n```\n\nThis function uses the built-in `sum` function to calculate the sum of the numbers in the list, and the `len` function to calculate the product of the numbers. The `if not numbers` condition checks if the list is empty, and if so, returns 0 and 1 as the sum and product, respectively. Otherwise, it returns the sum and product of all the numbers in the list.",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/8",
+      "entry_point": "sum_product",
+      "variant": "lora",
+      "raw_output": "```python\ndef sum_product(numbers: List[int]) -> Tuple[int, int]:\n    \"\"\" For a given list of integers, return a tuple consisting of a sum and a product of all the integers in a list.\n    Empty sum should be equal to 0 and empty product should be equal to 1.\n    >>> sum_product([])\n    (0, 1)\n    >>> sum_product([1, 2, 3, 4])\n    (10, 24)\n    \"\"\"\n    if not numbers:\n        return (0, 1)\n    return (sum(numbers), sum(numbers) * numbers[0])\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/11",
+      "entry_point": "string_xor",
+      "variant": "base",
+      "raw_output": "```python\ndef string_xor(a: str, b: str) -> str:\n    \"\"\"\n    Input are two strings a and b consisting only of 1s and 0s.\n    Perform binary XOR on these inputs and return result also as a string.\n\n    >>> string_xor('010', '110')\n    '100'\n    \"\"\"\n    result = ''\n    for i in range(min(len(a), len(b))):\n        result += str(int(a[i]) ^ int(b[i]))\n    return result\n```\n\nThis function works by iterating over the characters of the two input strings, performing a bitwise XOR operation on each pair of characters, and appending the result to the output string. The `min` function is used to ensure that the shorter string is fully processed, preventing an `IndexError` when trying to access the last character of the longer string.",
+      "passed": true,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/11",
+      "entry_point": "string_xor",
+      "variant": "lora",
+      "raw_output": "```python\ndef string_xor(a: str, b: str) -> str:\n    \"\"\" Input are two strings a and b consisting only of 1s and 0s.\n    Perform binary XOR on these inputs and return result also as a string.\n    >>> string_xor('010', '110')\n    '100'\n    \"\"\"\n    return ''.join(format(int(x) ^ int(y), '08b') for x, y in zip(a, b))\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/15",
+      "entry_point": "string_sequence",
+      "variant": "base",
+      "raw_output": "```python\ndef string_sequence(n: int) -> str:\n    \"\"\" Return a string containing space-delimited numbers starting from 0 upto n inclusive.\n    >>> string_sequence(0)\n    '0'\n    >>> string_sequence(5)\n    '0 1 2 3 4 5'\n    \"\"\"\n    return ' '.join(str(i) for i in range(n + 1))\n```\n\nThis function uses a generator expression to generate a sequence of numbers from 0 to `n` (inclusive), and then joins them together into a single string with spaces in between. The `range` function is used to generate the sequence of numbers, and the `str` function is used to convert each number to a string. The `join` method is then used to concatenate the strings together into a single string.",
+      "passed": true,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/15",
+      "entry_point": "string_sequence",
+      "variant": "lora",
+      "raw_output": "```python\ndef string_sequence(n: int) -> str:\n    return ' '.join(str(i) for i in range(n + 1))\n```",
+      "passed": true,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/1",
+      "entry_point": "separate_paren_groups",
+      "variant": "base",
+      "raw_output": "```python\nfrom typing import List\n\ndef separate_paren_groups(paren_string: str) -> List[str]:\n    \"\"\"\n    Input to this function is a string containing multiple groups of nested parentheses. Your goal is to\n    separate those group into separate strings and return the list of those.\n    Separate groups are balanced (each open brace is properly closed) and not nested within each other\n    Ignore any spaces in the input string.\n\n    >>> separate_paren_groups('( ) (( )) (( )( ))')\n    ['()', '(())', '(()())']\n    \"\"\"\n    stack = []\n    result = []\n    for char in paren_string:\n        if char == '(':\n            stack.append(char)\n        elif char == ')':\n            if not stack:\n                result.append('()')\n            else:\n                stack.pop()\n        elif char == ' ':\n            continue\n        else:\n            raise ValueError(f\"Invalid character '{char}' in input string\")\n    if stack:\n        raise ValueError(f\"Unbalanced parentheses in input string\")\n    return result\n```\n\nThis function uses a stack to keep track of the opening parentheses. When it encounters a closing parenthesis, it checks if the stack is empty. If it is, it adds '()' to the result list. If the stack is not empty, it pops the opening parenthesis from the stack. If there are any spaces in the input string, they are ignored. If there are any unbalanced parentheses, a ValueError is raised. Finally, the function returns the list of separated strings.",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/1",
+      "entry_point": "separate_paren_groups",
+      "variant": "lora",
+      "raw_output": "```python\ndef separate_paren_groups(paren_string: str) -> List[str]:\n    stack = []\n    result = []\n    for char in paren_string:\n        if char == '(':\n            stack.append(char)\n        elif char == ')':\n            if stack:\n                stack.pop()\n            else:\n                result.append(char)\n    return result\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/6",
+      "entry_point": "parse_nested_parens",
+      "variant": "base",
+      "raw_output": "```python\ndef parse_nested_parens(paren_string: str) -> List[int]:\n    \"\"\"\n    Input to this function is a string represented multiple groups for nested parentheses separated by spaces.\n    For each of the group, output the deepest level of nesting of parentheses.\n    E.g. (()()) has maximum two levels of nesting while ((())) has three.\n    >>> parse_nested_parens('(()()) ((())) () ((())()())')\n    [2, 3, 1, 3]\n    \"\"\"\n    stack = []\n    max_level = 0\n    for i, char in enumerate(paren_string):\n        if char == '(':\n            stack.append(i)\n        elif char == ')':\n            if stack:\n                stack.pop()\n            else:\n                max_level = max(max_level, i)\n    return [max_level] * (len(paren_string) - max_level)\n```\n\nThis function uses a stack to keep track of the indices of opening parentheses. When it encounters a closing parenthesis, it checks if there is a corresponding opening parenthesis at the top of the stack. If there is, it pops the opening parenthesis from the stack. If there is not, it means that the closing parenthesis is outside of any opening parenthesis, so it updates the maximum level of nesting. Finally, it returns a list of the maximum levels of nesting for each group of parentheses.",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/6",
+      "entry_point": "parse_nested_parens",
+      "variant": "lora",
+      "raw_output": "```python\ndef parse_nested_parens(paren_string: str) -> List[int]:\n    stack = []\n    max_depth = 0\n    for i, c in enumerate(paren_string):\n        if c == '(':\n            stack.append(i)\n        elif c == ')':\n            if stack:\n                stack.pop()\n            else:\n                max_depth = max(max_depth, i)\n    return [max_depth] * len(paren_string)\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/7",
+      "entry_point": "filter_by_substring",
+      "variant": "base",
+      "raw_output": "```python\ndef filter_by_substring(strings: List[str], substring: str) -> List[str]:\n    \"\"\" Filter an incoming list of strings for ones that contain given substring\n    >>> filter_by_substring([], 'a')\n    []\n    >>> filter_by_substring(['abc', 'bacd', 'cde', 'array'], 'a')\n    ['abc', 'bacd', 'array']\n    \"\"\"\n    return [s for s in strings if substring in s]\n```\n\nThis function uses a list comprehension to create a new list containing only the strings from the input list that contain the given substring. The `in` operator checks if the substring is a substring of each string in the list.",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/7",
+      "entry_point": "filter_by_substring",
+      "variant": "lora",
+      "raw_output": "```python\ndef filter_by_substring(strings: List[str], substring: str) -> List[str]:\n    \"\"\" Filter an incoming list of strings for ones that contain given substring\n    >>> filter_by_substring([], 'a')\n    []\n    >>> filter_by_substring(['abc', 'bacd', 'cde', 'array'], 'a')\n    ['abc', 'bacd', 'array']\n    \"\"\"\n    return [s for s in strings if substring in s]\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/9",
+      "entry_point": "rolling_max",
+      "variant": "base",
+      "raw_output": "```python\nfrom typing import List\n\ndef rolling_max(numbers: List[int]) -> List[int]:\n    \"\"\" From a given list of integers, generate a list of rolling maximum element found until given moment\n    in the sequence.\n    >>> rolling_max([1, 2, 3, 4, 5])\n    [1, 2, 3, 4, 5]\n    >>> rolling_max([3, 2, 3, 100, 3])\n    [3, 3, 3, 100, 100]\n    \"\"\"\n    if not numbers:\n        return []\n\n    result = [numbers[0]]\n    for num in numbers[1:]:\n        result.append(max(num, result[-1]))\n\n    return result\n```\n\nThis function uses a simple iterative approach to calculate the rolling maximum. It maintains a running maximum of the current window of numbers and updates it whenever a new maximum is found. The function returns the rolling maximum list.",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/9",
+      "entry_point": "rolling_max",
+      "variant": "lora",
+      "raw_output": "```python\ndef rolling_max(numbers: List[int]) -> List[int]:\n    \"\"\" From a given list of integers, generate a list of rolling maximum element found until given moment\n    in the sequence.\n    >>> rolling_max([1, 2, 3, 4, 5])\n    [1, 2, 3, 4, 5]\n    >>> rolling_max([3, 2, 3, 100, 3])\n    [3, 3, 3, 100, 100]\n    \"\"\"\n    return [max(numbers[:i+1]) for i in range(len(numbers))]\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/10",
+      "entry_point": "make_palindrome",
+      "variant": "base",
+      "raw_output": "```python\ndef make_palindrome(string: str) -> str:\n    \"\"\"\n    Find the shortest palindrome that begins with a supplied string.\n    Algorithm idea is simple:\n    - Find the longest postfix of supplied string that is a palindrome.\n    - Append to the end of the string reverse of a string prefix that comes before the palindromic suffix.\n    \"\"\"\n    if not string:\n        return string\n\n    # Find the longest postfix that is a palindrome\n    postfix_palindrome = ''\n    for i in range(len(string) - 1, -1, -1):\n        if string[i] == string[len(string) - 1 - i]:\n            postfix_palindrome = string[i] + postfix_palindrome\n\n    # If no palindrome is found, return the original string\n    if not postfix_palindrome:\n        return string\n\n    # Find the longest prefix that comes before the palindromic suffix\n    prefix = ''\n    for i in range(len(string) - 1):\n        if string[i] == string[len(string) - 1 - i]:\n            prefix = string[i] + prefix\n\n    # Append the reverse of the prefix to the end of the string\n    return string + postfix_palindrome[::-1] + prefix[::-1]\n```\n\nExample usage:\n\n```python\nprint(make_palindrome(''))  # ''\nprint(make_palindrome('cat'))  # 'catac'\nprint(make_palindrome('cata'))  # 'catac'\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/10",
+      "entry_point": "make_palindrome",
+      "variant": "lora",
+      "raw_output": "```python\ndef make_palindrome(string: str) -> str:\n    \"\"\" Find the shortest palindrome that begins with a supplied string.\n    Algorithm idea is simple:\n    - Find the longest postfix of supplied string that is a palindrome.\n    - Append to the end of the string reverse of a string prefix that comes before the palindromic suffix.\n    >>> make_palindrome('')\n    ''\n    >>> make_palindrome('cat')\n    'catac'\n    >>> make_palindrome('cata')\n    'catac'\n    \"\"\"\n    if not string:\n        return string\n    for i in range(len(string) - 1, 0, -1):\n        if string[i:] == string[i:][::-1]:\n            return string[:i] + string[::-1]\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/12",
+      "entry_point": "longest",
+      "variant": "base",
+      "raw_output": "```python\ndef longest(strings: List[str]) -> Optional[str]:\n    \"\"\"\n    Out of list of strings, return the longest one. Return the first one in case of multiple\n    strings of the same length. Return None in case the list is empty.\n\n    >>> longest([])\n    >>> longest(['a', 'b', 'c'])\n    'a'\n    >>> longest(['a', 'bb', 'ccc'])\n    'ccc'\n    \"\"\"\n    if not strings:\n        return None\n    max_len = max(len(s) for s in strings)\n    for s in strings:\n        if len(s) == max_len:\n            return s\n    return None\n```\n\nThis function first checks if the input list is empty. If it is, it returns None. Otherwise, it finds the maximum length of the strings in the list and then iterates over the list to find the first string that has this maximum length. If no such string is found, it returns None.",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/12",
+      "entry_point": "longest",
+      "variant": "lora",
+      "raw_output": "```python\nfrom typing import List, Optional\n\ndef longest(strings: List[str]) -> Optional[str]:\n    \"\"\" Out of list of strings, return the longest one. Return the first one in case of multiple\n    strings of the same length. Return None in case the list is empty.\n    >>> longest([])\n    >>> longest(['a', 'b', 'c'])\n    'a'\n    >>> longest(['a', 'bb', 'ccc'])\n    'ccc'\n    \"\"\"\n    if not strings:\n        return None\n    max_len = 0\n    longest_str = None\n    for s in strings:\n        if len(s) > max_len:\n            max_len = len(s)\n            longest_str = s\n    return longest_str\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/13",
+      "entry_point": "greatest_common_divisor",
+      "variant": "base",
+      "raw_output": "```python\ndef greatest_common_divisor(a: int, b: int) -> int:\n    \"\"\"\n    Return the greatest common divisor of two integers a and b.\n\n    Args:\n        a (int): The first integer.\n        b (int): The second integer.\n\n    Returns:\n        int: The greatest common divisor of a and b.\n    \"\"\"\n    while b:\n        a, b = b, a % b\n    return a\n```\n\nThis function uses the Euclidean algorithm to find the greatest common divisor of two integers. The algorithm works by repeatedly replacing `a` and `b` with `b` and the remainder of `a` divided by `b`, until `b` is zero. At that point, `a` is the greatest common divisor of the original `a` and `b`.\n\nYou can use this function like this:\n\n```python\nprint(greatest_common_divisor(3, 5))  # Output: 1\nprint(greatest_common_divisor(25, 15))  # Output: 5\n```",
+      "passed": true,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/13",
+      "entry_point": "greatest_common_divisor",
+      "variant": "lora",
+      "raw_output": "```python\ndef greatest_common_divisor(a: int, b: int) -> int:\n    \"\"\" Return a greatest common divisor of two integers a and b\n    >>> greatest_common_divisor(3, 5)\n    1\n    >>> greatest_common_divisor(25, 15)\n    5\n    \"\"\"\n    while b:\n        a, b = b, a % b\n    return a\n```",
+      "passed": true,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/14",
+      "entry_point": "all_prefixes",
+      "variant": "base",
+      "raw_output": "```python\ndef all_prefixes(string: str) -> List[str]:\n    \"\"\" Return list of all prefixes from shortest to longest of the input string\n    >>> all_prefixes('abc')\n    ['a', 'ab', 'abc']\n    \"\"\"\n    prefixes = []\n    for i in range(len(string)):\n        prefixes.append(string[:i+1])\n    return prefixes\n```\n\nThis function works by iterating over the input string and appending each prefix to the list. The prefix is created by slicing the string from the current index to the end. The function returns the list of prefixes.",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/14",
+      "entry_point": "all_prefixes",
+      "variant": "lora",
+      "raw_output": "```python\nfrom typing import List\n\ndef all_prefixes(string: str) -> List[str]:\n    \"\"\" Return list of all prefixes from shortest to longest of the input string\n    >>> all_prefixes('abc')\n    ['a', 'ab', 'abc']\n    \"\"\"\n    prefixes = []\n    for i in range(len(string)):\n        prefixes.append(string[:i + 1])\n    return prefixes\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/16",
+      "entry_point": "count_distinct_characters",
+      "variant": "base",
+      "raw_output": "```python\ndef count_distinct_characters(string: str) -> int:\n    \"\"\"\n    Given a string, find out how many distinct characters (regardless of case) does it consist of.\n\n    Args:\n        string (str): The input string.\n\n    Returns:\n        int: The number of distinct characters in the string.\n    \"\"\"\n    return len(set(string.casefold()))\n```\n\nThis function works by converting the input string to a set, which automatically removes any duplicate characters. The `casefold()` method is used to handle case-insensitive comparisons, so it will treat 'X' and 'x' as the same character. The `len()` function then returns the number of unique characters in the string.",
+      "passed": true,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/16",
+      "entry_point": "count_distinct_characters",
+      "variant": "lora",
+      "raw_output": "```python\ndef count_distinct_characters(string: str) -> int:\n    return sum(1 for c in string.lower() if c.isalpha())\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/17",
+      "entry_point": "parse_music",
+      "variant": "base",
+      "raw_output": "```python\nfrom typing import List\n\ndef parse_music(music_string: str) -> List[int]:\n    \"\"\"\n    Input to this function is a string representing musical notes in a special ASCII format.\n    Your task is to parse this string and return list of integers corresponding to how many beats does each\n    note last.\n    Here is a legend:\n    'o' - whole note, lasts four beats\n    'o|' - half note, lasts two beats\n    '.|' - quater note, lasts one beat\n    \"\"\"\n    beats = []\n    current_beat = 0\n    for char in music_string:\n        if char == 'o':\n            beats.append(4)\n        elif char == 'o|':\n            beats.append(2)\n        elif char == '.|':\n            beats.append(1)\n        elif char == '|':\n            beats.append(1)\n        elif char == 'o o':\n            beats.append(4)\n        elif char == 'o o|':\n            beats.append(2)\n        elif char == '.| o|':\n            beats.append(1)\n        elif char == '.| o|':\n            beats.append(1)\n        elif char == '.| o|':\n            beats.append(1)\n        elif char == '.| o o':\n            beats.append(4)\n        elif char == '.| o o|':\n            beats.append(2)\n        elif char == '.| o o|':\n            beats.append(1)\n        elif char == '.| o o|':\n            beats.append(1)\n        elif char == '.| o o o':\n            beats.append(4)\n        elif char == '.| o o o|':\n            beats.append(2)\n        elif char == '.| o o o|':\n            beats.append(1)\n        elif char == '.| o o o|':\n            beats.append(1)\n        elif char == '.| o o o o':\n            beats.append(4)\n        elif char == '.| o o o o|':\n            beats.append(2)\n        elif char == '.| o o o o|':\n            beats.append(1)\n        elif char == '.| o o o o|':\n            beats.append(1)\n        elif char == '.| o o o o o':\n            beats.append(4)\n        elif char == '.| o o o o o|':\n            beats",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/17",
+      "entry_point": "parse_music",
+      "variant": "lora",
+      "raw_output": "```python\ndef parse_music(music_string: str) -> List[int]:\n    beats = []\n    for i in range(len(music_string)):\n        if music_string[i] == 'o':\n            beats.append(4)\n        elif music_string[i] == 'o|':\n            beats.append(2)\n        elif music_string[i] == '.|':\n            beats.append(1)\n        elif music_string[i] == 'o|':\n            beats.append(2)\n        elif music_string[i] == 'o|':\n            beats.append(2)\n        elif music_string[i] == 'o|':\n            beats.append(2)\n        elif music_string[i] == 'o|':\n            beats.append(2)\n        elif music_string[i] == 'o|':\n            beats.append(2)\n        elif music_string[i] == 'o|':\n            beats.append(2)\n        elif music_string[i] == 'o|':\n            beats.append(2)\n        elif music_string[i] == 'o|':\n            beats.append(2)\n        elif music_string[i] == 'o|':\n            beats.append(2)\n        elif music_string[i] == 'o|':\n            beats.append(2)\n        elif music_string[i] == 'o|':\n            beats.append(2)\n        elif music_string[i] == 'o|':\n            beats.append(2)\n        elif music_string[i] == 'o|':\n            beats.append(2)\n        elif music_string[i] == 'o|':\n            beats.append(2)\n        elif music_string[i] == 'o|':\n            beats.append(2)\n        elif music_string[i] == 'o|':\n            beats.append(2)\n        elif music_string[i] == 'o|':\n            beats.append(2)\n        elif music_string[i] == 'o|':\n            beats.append(2)\n        elif music_string[i] == 'o|':\n            beats.append(2)\n        elif music_string[i] == 'o|':\n            beats.append(2)\n        elif music_string[i] == 'o|':\n            beats.append(2",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/18",
+      "entry_point": "how_many_times",
+      "variant": "base",
+      "raw_output": "```python\ndef how_many_times(string: str, substring: str) -> int:\n    \"\"\"\n    Find how many times a given substring can be found in the original string. Count overlapping cases.\n\n    Args:\n        string (str): The original string.\n        substring (str): The substring to search for.\n\n    Returns:\n        int: The number of times the substring can be found in the original string.\n    \"\"\"\n    count = 0\n    start = 0\n    while True:\n        start = string.find(substring, start)\n        if start == -1:\n            return count\n        count += 1\n        start += 1\n```\n\nThis function uses the `find` method of the string class to search for the substring. The `find` method returns the index of the first occurrence of the substring, or -1 if it's not found. The `while` loop continues until the substring is not found, at which point the function returns the count of occurrences. The `start` variable is used to keep track of the position where the substring was last found, so that overlapping cases can be counted.",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/18",
+      "entry_point": "how_many_times",
+      "variant": "lora",
+      "raw_output": "```python\ndef how_many_times(string: str, substring: str) -> int:\n    return sum(1 for i in range(len(string) - len(substring) + 1) if string[i:i+len(substring)] == substring)\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/19",
+      "entry_point": "sort_numbers",
+      "variant": "base",
+      "raw_output": "```python\ndef sort_numbers(numbers: str) -> str:\n    \"\"\"\n    Input is a space-delimited string of numerals from 'zero' to 'nine'.\n    Valid choices are 'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight' and 'nine'.\n    Return the string with numbers sorted from smallest to largest.\n\n    >>> sort_numbers('three one five')\n    'one three five'\n    \"\"\"\n    numbers = [int(num) for num in numbers.split()]\n    numbers.sort()\n    return ' '.join(map(str, numbers))\n```\n\nThis function works by first splitting the input string into a list of numbers, converting each number to an integer, sorting the list in ascending order, and then joining the sorted list back into a string with spaces in between each number. The `map` function is used to convert each integer back to a string before joining the list.",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/19",
+      "entry_point": "sort_numbers",
+      "variant": "lora",
+      "raw_output": "```python\ndef sort_numbers(numbers: str) -> str:\n    \"\"\" Input is a space-delimited string of numerals from 'zero' to 'nine'.\n    Valid choices are 'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight' and 'nine'.\n    Return the string with numbers sorted from smallest to largest\n    >>> sort_numbers('three one five')\n    'one three five'\n    \"\"\"\nnumbers = sorted(numbers.split())\nreturn ' '.join(numbers)\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/20",
+      "entry_point": "find_closest_elements",
+      "variant": "base",
+      "raw_output": "```python\ndef find_closest_elements(numbers: List[float]) -> Tuple[float, float]:\n    \"\"\"\n    From a supplied list of numbers (of length at least two) select and return two that are the closest to each other\n    and return them in order (smaller number, larger number).\n\n    Args:\n        numbers (List[float]): A list of numbers.\n\n    Returns:\n        Tuple[float, float]: A tuple containing the two closest numbers.\n    \"\"\"\n    if len(numbers) < 2:\n        raise ValueError(\"List must contain at least two numbers\")\n\n    numbers.sort()\n    return numbers[0], numbers[-1]\n```\n\nThis function works by sorting the list of numbers and then returning the first and last elements. This approach ensures that the two closest numbers are always returned, regardless of their order in the original list.\n\nHere's an example of how to use this function:\n\n```python\nnumbers = [1.0, 2.0, 3.0, 4.0, 5.0, 2.2]\nclosest_numbers = find_closest_elements(numbers)\nprint(closest_numbers)  # Output: (2.0, 2.2)\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/20",
+      "entry_point": "find_closest_elements",
+      "variant": "lora",
+      "raw_output": "```python\ndef find_closest_elements(numbers: List[float]) -> Tuple[float, float]:\n    \"\"\" From a supplied list of numbers (of length at least two) select and return two that are the closest to each\n    other and return them in order (smaller number, larger number).\n    >>> find_closest_elements([1.0, 2.0, 3.0, 4.0, 5.0, 2.2])\n    (2.0, 2.2)\n    >>> find_closest_elements([1.0, 2.0, 3.0, 4.0, 5.0, 2.0])\n    (2.0, 2.0)\n    \"\"\"\n    if len(numbers) < 2:\n        raise ValueError(\"List must contain at least two elements\")\n    return sorted(numbers)[1], sorted(numbers)[0]\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/21",
+      "entry_point": "rescale_to_unit",
+      "variant": "base",
+      "raw_output": "```python\ndef rescale_to_unit(numbers: List[float]) -> List[float]:\n    \"\"\" Given list of numbers (of length at least two) apply a linear transform to that list,\n    such that the smallest number will become 0 and the largest will become 1\n    \"\"\"\n    if len(numbers) < 2:\n        raise ValueError(\"List must have at least two elements\")\n\n    min_val = min(numbers)\n    max_val = max(numbers)\n\n    return [(x - min_val) / (max_val - min_val) for x in numbers]\n```\n\nThis function first checks if the input list has at least two elements. If not, it raises a ValueError. Then, it calculates the minimum and maximum values in the list. Finally, it applies the linear transform to each number in the list, rescaling it to the range [0, 1].",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/21",
+      "entry_point": "rescale_to_unit",
+      "variant": "lora",
+      "raw_output": "```python\ndef rescale_to_unit(numbers: List[float]) -> List[float]:\n    \"\"\" Given list of numbers (of length at least two) apply a linear transform to that list,\n    such that the smallest number will become 0 and the largest will become 1\n    >>> rescale_to_unit([1.0, 2.0, 3.0, 4.0, 5.0])\n    [0.0, 0.25, 0.5, 0.75, 1.0]\n    \"\"\"\n    min_val = min(numbers)\n    max_val = max(numbers)\n    return [(x - min_val) / (max_val - min_val) for x in numbers]\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/22",
+      "entry_point": "filter_integers",
+      "variant": "base",
+      "raw_output": "```python\ndef filter_integers(values: List[Any]) -> List[int]:\n    \"\"\" Filter given list of any python values only for integers\n    >>> filter_integers(['a', 3.14, 5])\n    [5]\n    >>> filter_integers([1, 2, 3, 'abc', {}, []])\n    [1, 2, 3]\n    \"\"\"\n    return [value for value in values if isinstance(value, int)]\n```\n\nThis function uses a list comprehension to iterate over the input list and includes only the values that are instances of the `int` type. The `isinstance` function checks if a value is an instance of the `int` class or any of its subclasses.",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/22",
+      "entry_point": "filter_integers",
+      "variant": "lora",
+      "raw_output": "```python\ndef filter_integers(values: List[Any]) -> List[int]:\n    \"\"\" Filter given list of any python values only for integers\n    >>> filter_integers(['a', 3.14, 5])\n    [5]\n    >>> filter_integers([1, 2, 3, 'abc', {}, []])\n    [1, 2, 3]\n    \"\"\"\n    return [x for x in values if isinstance(x, int)]\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/23",
+      "entry_point": "strlen",
+      "variant": "base",
+      "raw_output": "```python\ndef strlen(string: str) -> int:\n    \"\"\"\n    Return length of given string.\n\n    Args:\n        string (str): The input string.\n\n    Returns:\n        int: The length of the string.\n    \"\"\"\n    return len(string)\n```\n\nThis function uses Python's built-in `len()` function to calculate the length of the input string. The `len()` function returns the number of items in an object, which in this case is the number of characters in the string.",
+      "passed": true,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/23",
+      "entry_point": "strlen",
+      "variant": "lora",
+      "raw_output": "```python\ndef strlen(string: str) -> int:\n    \"\"\" Return length of given string\n    >>> strlen('')\n    0\n    >>> strlen('abc')\n    3\n    \"\"\"\n    return len(string)\n```",
+      "passed": true,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/24",
+      "entry_point": "largest_divisor",
+      "variant": "base",
+      "raw_output": "```python\ndef largest_divisor(n: int) -> int:\n    \"\"\" For a given number n, find the largest number that divides n evenly, smaller than n\n    >>> largest_divisor(15)\n    5\n    \"\"\"\n    i = 1\n    while i * i <= n:\n        if n % i == 0:\n            return i\n        i += 1\n    return n\n```\n\nThis function works by iterating through all numbers from 1 to the square root of `n` and checking if `n` is divisible by the current number. If it is, the current number is the largest divisor. If not, the function increments the number and continues the loop. If the loop completes without finding a divisor, `n` itself is the largest divisor.",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/24",
+      "entry_point": "largest_divisor",
+      "variant": "lora",
+      "raw_output": "```python\ndef largest_divisor(n: int) -> int:\n    \"\"\" For a given number n, find the largest number that divides n evenly, smaller than n\n    >>> largest_divisor(15)\n    5\n    \"\"\"\n    for i in range(n, 1, -1):\n        if n % i == 0:\n            return i\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/25",
+      "entry_point": "factorize",
+      "variant": "base",
+      "raw_output": "```python\nfrom typing import List\n\ndef factorize(n: int) -> List[int]:\n    \"\"\" Return list of prime factors of given integer in the order from smallest to largest.\n    Each of the factors should be listed number of times corresponding to how many times it appeares in factorization.\n    Input number should be equal to the product of all factors\n    >>> factorize(8)\n    [2, 2, 2]\n    >>> factorize(25)\n    [5, 5]\n    >>> factorize(70)\n    [2, 5, 7]\n    \"\"\"\n    factors = []\n    i = 2\n    while i * i <= n:\n        if n % i:\n            i += 1\n        else:\n            n //= i\n            factors.append(i)\n    if n > 1:\n        factors.append(n)\n    return factors\n```\n\nThis function works by dividing the input number `n` by the smallest prime number (2) as long as it's divisible. Then it increments the divisor until it finds the next number that can divide `n`, which will be a prime number. This process continues until `n` is reduced to 1. The list of divisors is the list of prime factors.",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/25",
+      "entry_point": "factorize",
+      "variant": "lora",
+      "raw_output": "```python\ndef factorize(n: int) -> List[int]:\n    \"\"\" Return list of prime factors of given integer in the order from smallest to largest.\n    Each of the factors should be listed number of times corresponding to how many times it appeares in factorization.\n    Input number should be equal to the product of all factors\n    >>> factorize(8)\n    [2, 2, 2]\n    >>> factorize(25)\n    [5, 5]\n    >>> factorize(70)\n    [2, 5, 7]\n    \"\"\"\n    factors = []\n    i = 2\n    while i * i <= n:\n        if n % i:\n            i += 1\n        else:\n            n //= i\n            factors.append(i)\n    if n > 1:\n        factors.append(n)\n    return factors\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/26",
+      "entry_point": "remove_duplicates",
+      "variant": "base",
+      "raw_output": "```python\ndef remove_duplicates(numbers: List[int]) -> List[int]:\n    \"\"\" From a list of integers, remove all elements that occur more than once.\n    Keep order of elements left the same as in the input.\n    >>> remove_duplicates([1, 2, 3, 2, 4])\n    [1, 3, 4]\n    \"\"\"\n    seen = set()\n    return [num for num in numbers if not (num in seen or seen.add(num))]\n```\n\nThis function uses a set to keep track of the numbers it has seen so far. It then uses a list comprehension to iterate over the input list, adding each number to the output list only if it hasn't been seen before. The `or seen.add(num)` part is a trick that adds the number to the set and returns `True` if the number was not already in the set, and `False` otherwise. This allows us to use the `or` operator to add the number to the set and check for membership in a single expression.",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/26",
+      "entry_point": "remove_duplicates",
+      "variant": "lora",
+      "raw_output": "```python\ndef remove_duplicates(numbers: List[int]) -> List[int]:\n    seen = set()\n    return [x for x in numbers if not (x in seen or seen.add(x))]\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/27",
+      "entry_point": "flip_case",
+      "variant": "base",
+      "raw_output": "```python\ndef flip_case(string: str) -> str:\n    \"\"\"\n    For a given string, flip lowercase characters to uppercase and uppercase to lowercase.\n\n    >>> flip_case('Hello')\n    'hELLO'\n    \"\"\"\n    return string.swapcase()\n```",
+      "passed": true,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/27",
+      "entry_point": "flip_case",
+      "variant": "lora",
+      "raw_output": "```python\ndef flip_case(string: str) -> str:\n    return ''.join(c.upper() if c.islower() else c.lower() for c in string)\n```",
+      "passed": true,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/28",
+      "entry_point": "concatenate",
+      "variant": "base",
+      "raw_output": "```python\ndef concatenate(strings: List[str]) -> str:\n    \"\"\" Concatenate list of strings into a single string\n    >>> concatenate([])\n    ''\n    >>> concatenate(['a', 'b', 'c'])\n    'abc'\n    \"\"\"\n    return ''.join(strings)\n```\n\nThis function uses the built-in `join()` method of Python strings, which concatenates all the strings in the list into a single string, with the string to be concatenated between each pair of strings. The `join()` method is more efficient and readable than using the `+` operator or the `*` operator.",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/28",
+      "entry_point": "concatenate",
+      "variant": "lora",
+      "raw_output": "```python\ndef concatenate(strings: List[str]) -> str:\n    \"\"\" Concatenate list of strings into a single string\n    >>> concatenate([])\n    ''\n    >>> concatenate(['a', 'b', 'c'])\n    'abc'\n    \"\"\"\n    return ''.join(strings)\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/29",
+      "entry_point": "filter_by_prefix",
+      "variant": "base",
+      "raw_output": "```python\ndef filter_by_prefix(strings: List[str], prefix: str) -> List[str]:\n    \"\"\" Filter an input list of strings only for ones that start with a given prefix.\n\n    Args:\n        strings (List[str]): The input list of strings.\n        prefix (str): The prefix to filter by.\n\n    Returns:\n        List[str]: A new list containing only the strings that start with the given prefix.\n    \"\"\"\n    return [s for s in strings if s.startswith(prefix)]\n```\n\nThis function uses a list comprehension to create a new list containing only the strings from the input list that start with the given prefix. The `startswith` method is used to check if a string starts with a given prefix.",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/29",
+      "entry_point": "filter_by_prefix",
+      "variant": "lora",
+      "raw_output": "```python\ndef filter_by_prefix(strings: List[str], prefix: str) -> List[str]:\n    \"\"\" Filter an input list of strings only for ones that start with a given prefix.\n    >>> filter_by_prefix([], 'a')\n    []\n    >>> filter_by_prefix(['abc', 'bcd', 'cde', 'array'], 'a')\n    ['abc', 'array']\n    \"\"\"\n    return [s for s in strings if s.startswith(prefix)]\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/30",
+      "entry_point": "get_positive",
+      "variant": "base",
+      "raw_output": "```python\ndef get_positive(l: List[int]) -> List[int]:\n    \"\"\" Return only positive numbers in the list.\n\n    Args:\n        l (List[int]): The input list.\n\n    Returns:\n        List[int]: A new list containing only the positive numbers from the input list.\n    \"\"\"\n    return [num for num in l if num > 0]\n```\n\nThis function uses a list comprehension to create a new list containing only the positive numbers from the input list. The `if num > 0` condition filters out the negative numbers, and the resulting list is returned.\n\nYou can use this function like this:\n\n```python\nprint(get_positive([-1, 2, -4, 5, 6]))  # Output: [2, 5, 6]\nprint(get_positive([5, 3, -5, 2, -3, 3, 9, 0, 123, 1, -10]))  # Output: [5, 3, 2, 3, 9, 123, 1]\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/30",
+      "entry_point": "get_positive",
+      "variant": "lora",
+      "raw_output": "```python\ndef get_positive(l: List[int]) -> List[int]:\n    return [x for x in l if x > 0]\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/31",
+      "entry_point": "is_palindrome",
+      "variant": "base",
+      "raw_output": "```python\ndef is_palindrome(text: str) -> bool:\n    \"\"\" Checks if given string is a palindrome\n    >>> is_palindrome('')\n    True\n    >>> is_palindrome('aba')\n    True\n    >>> is_palindrome('aaaaa')\n    True\n    >>> is_palindrome('zbcd')\n    False\n    \"\"\"\n    return text == text[::-1]\n```\n\nThis function works by comparing the input string with its reverse (`text[::-1]`). If they are the same, the function returns `True`, indicating that the string is a palindrome. Otherwise, it returns `False`. The `[::-1]` slice notation is a common Python idiom for reversing a string.",
+      "passed": true,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/31",
+      "entry_point": "is_palindrome",
+      "variant": "lora",
+      "raw_output": "```python\ndef is_palindrome(text: str) -> bool:\n    \"\"\" Checks if given string is a palindrome\n    >>> is_palindrome('')\n    True\n    >>> is_palindrome('aba')\n    True\n    >>> is_palindrome('aaaaa')\n    True\n    >>> is_palindrome('zbcd')\n    False\n    \"\"\"\n    return text == text[::-1]\n```",
+      "passed": true,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/33",
+      "entry_point": "sort_third",
+      "variant": "base",
+      "raw_output": "```python\ndef sort_third(l: List[int]) -> List[int]:\n    \"\"\" This function takes a list l and returns a list l' such that\n    l'[i] = l[i] for i not divisible by 3, and l'[i] = sorted(l)[i] for i divisible by 3.\n    >>> sort_third([1, 2, 3])\n    [1, 2, 3]\n    >>> sort_third([5, 6, 3, 4, 8, 9, 2])\n    [2, 6, 3, 4, 8, 9, 5]\n    \"\"\"\n    result = []\n    for i in range(len(l)):\n        if i % 3 != 0:\n            result.append(l[i])\n        else:\n            result.append(sorted(l)[i])\n    return result\n```\n\nThis function iterates over the input list `l` and appends each element to the result list based on whether it is divisible by 3 or not. If the element is not divisible by 3, it is appended to the result list as is. If the element is divisible by 3, it is appended to the result list by taking the sorted version of the original list at the same index.",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/33",
+      "entry_point": "sort_third",
+      "variant": "lora",
+      "raw_output": "```python\ndef sort_third(l: List[int]) -> List[int]:\n    \"\"\" This function takes a list l and returns a list l' such that\n    l'[i] = l[i] for i not divisible by 3, and l'[i] = sorted(l)[i] for i divisible by 3.\n    >>> sort_third([1, 2, 3])\n    [1, 2, 3]\n    >>> sort_third([5, 6, 3, 4, 8, 9, 2])\n    [2, 6, 3, 4, 8, 9, 5]\n    \"\"\"\nreturn sorted(l)\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/34",
+      "entry_point": "unique",
+      "variant": "base",
+      "raw_output": "```python\ndef unique(l: List[int]) -> List[int]:\n    \"\"\" Return sorted unique elements in a list\n    >>> unique([5, 3, 5, 2, 3, 3, 9, 0, 123])\n    [0, 2, 3, 5, 9, 123]\n    \"\"\"\n    return sorted(set(l))\n```\n\nThis function works by converting the input list into a set, which automatically removes any duplicate elements. It then converts the set back into a list and sorts it. This approach has a time complexity of O(n log n) due to the sorting operation. If you need a more efficient solution for large lists, you can use a different approach that uses a different data structure, such as a dict or a collections.OrderedDict, to keep track of the unique elements.",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/34",
+      "entry_point": "unique",
+      "variant": "lora",
+      "raw_output": "```python\ndef unique(l: List[int]) -> List[int]:\n    \"\"\" Return sorted unique elements in a list\n    >>> unique([5, 3, 5, 2, 3, 3, 9, 0, 123])\n    [0, 2, 3, 5, 9, 123]\n    \"\"\"\n    return sorted(set(l))\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/35",
+      "entry_point": "max_element",
+      "variant": "base",
+      "raw_output": "```python\ndef max_element(l: List[int]) -> int:\n    \"\"\" Return maximum element in the list.\n\n    Args:\n        l (List[int]): A list of integers.\n\n    Returns:\n        int: The maximum element in the list.\n\n    Raises:\n        ValueError: If the list is empty.\n    \"\"\"\n    if not l:\n        raise ValueError(\"List is empty\")\n    return max(l)\n```\n\nThis function uses Python's built-in `max` function to find the maximum element in the list. It also includes a check to raise a `ValueError` if the list is empty, as there is no maximum element in an empty list. \n\nYou can use this function like this:\n\n```python\nprint(max_element([1, 2, 3]))  # Output: 3\nprint(max_element([5, 3, -5, 2, -3, 3, 9, 0, 123, 1, -10]))  # Output: 123\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/35",
+      "entry_point": "max_element",
+      "variant": "lora",
+      "raw_output": "```python\ndef max_element(l: List[int]) -> int:\n    \"\"\" Return maximum element in the list.\n    >>> max_element([1, 2, 3])\n    3\n    >>> max_element([5, 3, -5, 2, -3, 3, 9, 0, 123, 1, -10])\n    123\n    \"\"\"\n    return max(l)\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/36",
+      "entry_point": "fizz_buzz",
+      "variant": "base",
+      "raw_output": "```python\ndef fizz_buzz(n: int) -> int:\n    \"\"\" Return the number of times the digit 7 appears in integers less than n which are divisible by 11 or 13.\n    >>> fizz_buzz(50)\n    0\n    >>> fizz_buzz(78)\n    2\n    >>> fizz_buzz(79)\n    3\n    \"\"\"\n    count = 0\n    for i in range(1, n):\n        if i % 11 == 0 or i % 13 == 0:\n            count += i.count(7)\n    return count\n```\n\nThis function works by iterating over all integers less than `n`, checking if they are divisible by 11 or 13, and then counting the occurrences of the digit 7 in each of these numbers. The function returns the total count of occurrences.",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/36",
+      "entry_point": "fizz_buzz",
+      "variant": "lora",
+      "raw_output": "```python\ndef fizz_buzz(n: int) -> int:\n    \"\"\" Return the number of times the digit 7 appears in integers less than n which are divisible by 11 or 13.\n    >>> fizz_buzz(50)\n    0\n    >>> fizz_buzz(78)\n    2\n    >>> fizz_buzz(79)\n    3\n    \"\"\"\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/37",
+      "entry_point": "sort_even",
+      "variant": "base",
+      "raw_output": "```python\ndef sort_even(l: List[int]) -> List[int]:\n    \"\"\" This function takes a list l and returns a list l' such that\n    l' is identical to l in the odd indicies, while its values at the even indicies are equal\n    to the values of the even indicies of l, but sorted.\n    >>> sort_even([1, 2, 3])\n    [1, 2, 3]\n    >>> sort_even([5, 6, 3, 4])\n    [3, 6, 5, 4]\n    \"\"\"\n    return sorted(l, key=lambda x: (x % 2, x))\n```\n\nThis function uses the built-in `sorted` function in Python, which returns a new sorted list from the elements of any sequence. The `key` argument is a function that takes a list element and returns a value that will be used for sorting purposes.\n\nIn this case, the `key` function is a lambda function that returns a tuple. The first element of the tuple is the remainder of the number when divided by 2 (i.e., whether the number is even or odd), and the second element is the number itself. This ensures that the numbers at the even indices are sorted in ascending order, while the numbers at the odd indices remain unchanged.",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/37",
+      "entry_point": "sort_even",
+      "variant": "lora",
+      "raw_output": "```python\ndef sort_even(l: List[int]) -> List[int]:\n    \"\"\" This function takes a list l and returns a list l' such that\n    l' is identical to l in the odd indicies, while its values at the even indicies are equal\n    to the values of the even indicies of l, but sorted.\n    >>> sort_even([1, 2, 3])\n    [1, 2, 3]\n    >>> sort_even([5, 6, 3, 4])\n    [3, 6, 5, 4]\n    \"\"\"\n    return sorted(l, key=lambda x: (x % 2, x))\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/39",
+      "entry_point": "prime_fib",
+      "variant": "base",
+      "raw_output": "```python\ndef prime_fib(n: int) -> int:\n    \"\"\"\n    prime_fib returns n-th number that is a Fibonacci number and it's also prime.\n\n    Args:\n        n (int): The position of the Fibonacci number to find.\n\n    Returns:\n        int: The n-th Fibonacci number that is also prime.\n\n    Raises:\n        ValueError: If n is less than 1.\n    \"\"\"\n    if n < 1:\n        raise ValueError(\"n must be a positive integer\")\n\n    def is_prime(num: int) -> bool:\n        \"\"\"Checks if a number is prime.\"\"\"\n        if num < 2:\n            return False\n        for i in range(2, int(num ** 0.5) + 1):\n            if num % i == 0:\n                return False\n        return True\n\n    def fibonacci(n: int) -> int:\n        \"\"\"Returns the n-th Fibonacci number.\"\"\"\n        if n == 0:\n            return 0\n        elif n == 1:\n            return 1\n        else:\n            a, b = 0, 1\n            for _ in range(2, n + 1):\n                a, b = b, a + b\n            return b\n\n    fib_num = fibonacci(n - 1)\n    return fib_num if is_prime(fib_num) else None\n```\n\nThis function uses a helper function `is_prime` to check if a number is prime, and another helper function `fibonacci` to calculate the n-th Fibonacci number. The `prime_fib` function then checks if the n-th Fibonacci number is prime and returns it if it is, or `None` if it's not.\n\nYou can use this function like this:\n\n```python\nprint(prime_fib(1))  # Output: 2\nprint(prime_fib(2))  # Output: 3\nprint(prime_fib(3))  # Output: 5\nprint(prime_fib(4))  # Output: 13\nprint(prime_fib(5))  # Output: 89\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/39",
+      "entry_point": "prime_fib",
+      "variant": "lora",
+      "raw_output": "```python\ndef prime_fib(n: int) -> int:\n    \"\"\" prime_fib returns n-th number that is a Fibonacci number and it's also prime.\n    >>> prime_fib(1)\n    2\n    >>> prime_fib(2)\n    3\n    >>> prime_fib(3)\n    5\n    >>> prime_fib(4)\n    13\n    >>> prime_fib(5)\n    89\n    \"\"\"\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a if is_prime(a) else None\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/40",
+      "entry_point": "triples_sum_to_zero",
+      "variant": "base",
+      "raw_output": "```python\ndef triples_sum_to_zero(l: List[int]) -> bool:\n    \"\"\" triples_sum_to_zero takes a list of integers as an input.\n    it returns True if there are three distinct elements in the list that\n    sum to zero, and False otherwise.\n    >>> triples_sum_to_zero([1, 3, 5, 0])\n    False\n    >>> triples_sum_to_zero([1, 3, -2, 1])\n    True\n    >>> triples_sum_to_zero([1, 2, 3, 4])\n    False\n    >>> triples_sum_to_zero([2, 4, -5, 3, 9, 7])\n    True\n    \"\"\"\n    l.sort()\n    for i in range(len(l) - 2):\n        if i > 0 and l[i] == l[i - 1]:\n            continue\n        left, right = i + 1, len(l) - 1\n        while left < right:\n            total = l[i] + l[left] + l[right]\n            if total < 0:\n                left += 1\n            elif total > 0:\n                right -= 1\n            else:\n                return True\n    return False\n```\n\nThis function first sorts the list of integers. Then, it iterates over the list, and for each element, it uses two pointers, one starting from the next element and one from the end of the list, to find a pair of elements that sum to the negation of the current element. If such a pair is found, it returns True. If no such pair is found after checking all elements, it returns False.",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/40",
+      "entry_point": "triples_sum_to_zero",
+      "variant": "lora",
+      "raw_output": "```python\ndef triples_sum_to_zero(l: List[int]) -> bool:\n    \"\"\" triples_sum_to_zero takes a list of integers as an input.\n    it returns True if there are three distinct elements in the list that\n    sum to zero, and False otherwise.\n    >>> triples_sum_to_zero([1, 3, 5, 0])\n    False\n    >>> triples_sum_to_zero([1, 3, -2, 1])\n    True\n    >>> triples_sum_to_zero([1, 2, 3, 4])\n    False\n    >>> triples_sum_to_zero([2, 4, -5, 3, 9, 7])\n    True\n    \"\"\"\n    for i in range(len(l)):\n        for j in range(i + 1, len(l)):\n            for k in range(j + 1, len(l)):\n                if l[i] + l[j] + l[k] == 0:\n                    return True\n    return False\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/41",
+      "entry_point": "car_race_collision",
+      "variant": "base",
+      "raw_output": "```python\ndef car_race_collision(n: int) -> int:\n    \"\"\"\n    This function simulates a system of n cars driving towards each other on a straight road.\n    Every car from the left-to-right group eventually collides with every car from the\n    right-to-left group. Return the total number of collisions.\n\n    Args:\n        n (int): The number of cars in the system.\n\n    Returns:\n        int: The total number of collisions.\n    \"\"\"\n    collisions = 0\n    for i in range(n):\n        for j in range(i + 1, n):\n            collisions += 1\n    return collisions\n```\n\nThis function uses a nested loop to simulate the cars driving towards each other. The outer loop iterates over the left-to-right group of cars, and the inner loop iterates over the right-to-left group of cars. For each pair of cars, it increments the `collisions` counter.\n\nYou can test this function with the example you provided:\n\n```python\nprint(car_race_collision(2))  # Output: 4\n```",
+      "passed": false,
+      "token_cap": 512
+    },
+    {
+      "benchmark": "HumanEval",
+      "task_id": "HumanEval/41",
+      "entry_point": "car_race_collision",
+      "variant": "lora",
+      "raw_output": "```python\ndef car_race_collision(n: int) -> int:\n    \"\"\" This function simulates a system of n cars driving towards each other on a straight road.\n    Every car from the left-to-right group eventually collides with every car from the\n    right-to-left group. Return the total number of collisions.\n    >>> car_race_collision(2)\n    4\n    \"\"\"\n    collisions = 0\n    for i in range(n):\n        for j in range(i + 1, n):\n            collisions += 1\n    return collisions\n```",
+      "passed": false,
+      "token_cap": 512
+    }
+  ],
+  "elapsed_sec": 787.6
+}

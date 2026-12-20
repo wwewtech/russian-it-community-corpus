@@ -1,0 +1,130 @@
+{
+  "benchmark": "independent MCQ controls without input truncation",
+  "label": "17b",
+  "base_model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+  "adapter_dir": "logs\\recipe_out\\smollm2_1.7b_instruct",
+  "max_input_length": 4096,
+  "generated_at_utc": "2026-12-20T20:25:09+00:00",
+  "mmlu_ru_tech": {
+    "n": 300,
+    "max_input_length": 4096,
+    "accuracy_pct": {
+      "base": 30.7,
+      "lora": 27.0
+    },
+    "counts": {
+      "base": 92,
+      "lora": 81
+    },
+    "unparsed": {
+      "base": 4,
+      "lora": 0
+    },
+    "predicted_letters": {
+      "base": {
+        "A": 40,
+        "B": 49,
+        "C": 114,
+        "D": 93,
+        "None": 4
+      },
+      "lora": {
+        "A": 34,
+        "B": 108,
+        "C": 143,
+        "D": 15
+      }
+    },
+    "wilson95": {
+      "base": [
+        25.7,
+        36.1
+      ],
+      "lora": [
+        22.3,
+        32.3
+      ]
+    },
+    "significance": {
+      "base_vs_lora": {
+        "n_pairs": 300,
+        "both_pass": 52,
+        "a_only_pass": 40,
+        "b_only_pass": 29,
+        "neither_pass": 179,
+        "discordant": 69,
+        "difference_in_proportion": -0.036667,
+        "p_value": 0.2284,
+        "confidence": 0.95,
+        "significant": false,
+        "verdict": "not significant (the variants are not distinguishable)",
+        "variant_a": "base",
+        "variant_b": "lora"
+      }
+    }
+  },
+  "rummlu_pro_cs": {
+    "n": 120,
+    "max_input_length": 4096,
+    "accuracy_pct": {
+      "base": 8.3,
+      "lora": 12.5
+    },
+    "counts": {
+      "base": 10,
+      "lora": 15
+    },
+    "unparsed": {
+      "base": 43,
+      "lora": 0
+    },
+    "predicted_letters": {
+      "base": {
+        "B": 14,
+        "C": 3,
+        "D": 3,
+        "F": 3,
+        "H": 23,
+        "J": 31,
+        "None": 43
+      },
+      "lora": {
+        "A": 27,
+        "B": 25,
+        "C": 18,
+        "D": 5,
+        "F": 1,
+        "H": 22,
+        "J": 22
+      }
+    },
+    "wilson95": {
+      "base": [
+        4.6,
+        14.7
+      ],
+      "lora": [
+        7.7,
+        19.6
+      ]
+    },
+    "significance": {
+      "base_vs_lora": {
+        "n_pairs": 120,
+        "both_pass": 6,
+        "a_only_pass": 4,
+        "b_only_pass": 9,
+        "neither_pass": 101,
+        "discordant": 13,
+        "difference_in_proportion": 0.041667,
+        "p_value": 0.266846,
+        "confidence": 0.95,
+        "significant": false,
+        "verdict": "not significant (the variants are not distinguishable)",
+        "variant_a": "base",
+        "variant_b": "lora"
+      }
+    }
+  },
+  "elapsed_sec": 262.7
+}

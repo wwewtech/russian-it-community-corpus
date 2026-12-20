@@ -1,0 +1,198 @@
+{
+  "benchmark": "recipe-v2 candidate evaluation",
+  "label": "recipe-v2 135M smoke (989 steps on 8,710 mix rows)",
+  "base_model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+  "adapter_dir": "logs\\recipe_out\\smollm2_135m_instruct",
+  "generated_at_utc": "2026-12-20T18:14:51+00:00",
+  "settings": {
+    "decoding": "greedy, temperature=0.2, do_sample=False",
+    "system_prompt": "Ты — опытный русскоязычный IT-консультант, Senior разработчик и архитектор. Отвечай на технические вопросы точно, структурированно, опираясь на реальные практики разработки, DevOps, архитектуры и IT-бизнеса.",
+    "mcq_limit": 300,
+    "pro_limit": 120,
+    "rummlu_limit": 50
+  },
+  "rummlu": {
+    "n": 50,
+    "accuracy_pct": {
+      "base": 26.0,
+      "lora": 20.0
+    },
+    "counts": {
+      "base": 13,
+      "lora": 10
+    },
+    "predicted_letters": {
+      "base": {
+        "A": 40,
+        "None": 10
+      },
+      "lora": {
+        "A": 9,
+        "B": 14,
+        "C": 22,
+        "D": 5
+      }
+    },
+    "wilson95": {
+      "base": [
+        15.9,
+        39.6
+      ],
+      "lora": [
+        11.2,
+        33.0
+      ]
+    },
+    "trivial_baselines": {
+      "always_B": 62.0,
+      "always_A": 28.0,
+      "majority_label": "B"
+    },
+    "significance": {
+      "base_vs_lora": {
+        "n_pairs": 50,
+        "both_pass": 2,
+        "a_only_pass": 11,
+        "b_only_pass": 8,
+        "neither_pass": 29,
+        "discordant": 19,
+        "difference_in_proportion": -0.06,
+        "p_value": 0.647606,
+        "confidence": 0.95,
+        "significant": false,
+        "verdict": "not significant (the variants are not distinguishable)",
+        "variant_a": "base",
+        "variant_b": "lora"
+      }
+    }
+  },
+  "mmlu_ru_tech": {
+    "n": 300,
+    "accuracy_pct": {
+      "base": 15.7,
+      "lora": 17.3
+    },
+    "counts": {
+      "base": 47,
+      "lora": 52
+    },
+    "predicted_letters": {
+      "base": {
+        "A": 171,
+        "B": 2,
+        "C": 4,
+        "D": 9,
+        "None": 114
+      },
+      "lora": {
+        "A": 41,
+        "B": 69,
+        "C": 67,
+        "D": 38,
+        "None": 85
+      }
+    },
+    "wilson95": {
+      "base": [
+        12.0,
+        20.2
+      ],
+      "lora": [
+        13.5,
+        22.0
+      ]
+    },
+    "significance": {
+      "base_vs_lora": {
+        "n_pairs": 300,
+        "both_pass": 11,
+        "a_only_pass": 36,
+        "b_only_pass": 41,
+        "neither_pass": 212,
+        "discordant": 77,
+        "difference_in_proportion": 0.016667,
+        "p_value": 0.648791,
+        "confidence": 0.95,
+        "significant": false,
+        "verdict": "not significant (the variants are not distinguishable)",
+        "variant_a": "base",
+        "variant_b": "lora"
+      }
+    }
+  },
+  "rummlu_pro_cs": {
+    "n": 120,
+    "accuracy_pct": {
+      "base": 4.2,
+      "lora": 4.2
+    },
+    "counts": {
+      "base": 5,
+      "lora": 5
+    },
+    "predicted_letters": {
+      "base": {
+        "A": 7,
+        "B": 1,
+        "C": 1,
+        "F": 4,
+        "G": 5,
+        "H": 1,
+        "I": 1,
+        "None": 100
+      },
+      "lora": {
+        "A": 16,
+        "B": 2,
+        "C": 6,
+        "D": 10,
+        "F": 10,
+        "G": 2,
+        "H": 1,
+        "I": 3,
+        "None": 70
+      }
+    },
+    "wilson95": {
+      "base": [
+        1.8,
+        9.4
+      ],
+      "lora": [
+        1.8,
+        9.4
+      ]
+    },
+    "significance": {
+      "base_vs_lora": {
+        "n_pairs": 120,
+        "both_pass": 0,
+        "a_only_pass": 5,
+        "b_only_pass": 5,
+        "neither_pass": 110,
+        "discordant": 10,
+        "difference_in_proportion": 0.0,
+        "p_value": 1.0,
+        "confidence": 0.95,
+        "significant": false,
+        "verdict": "not significant (the variants are not distinguishable)",
+        "variant_a": "base",
+        "variant_b": "lora"
+      }
+    }
+  },
+  "ppl": {
+    "base": {
+      "perplexity": 9.2571,
+      "dialogues": 100,
+      "tokens": 30826
+    },
+    "lora": {
+      "perplexity": 7.5709,
+      "dialogues": 100,
+      "tokens": 30826
+    },
+    "dialogues": 100
+  },
+  "elapsed_sec": 355.8
+}

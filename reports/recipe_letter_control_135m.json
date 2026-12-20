@@ -1,0 +1,106 @@
+{
+  "benchmark": "RuMMLU CS cyclic-option-permutation letter-bias control",
+  "label": "recipe-v2 135M",
+  "base_model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+  "adapter_dir": "logs\\recipe_out\\smollm2_135m_instruct",
+  "n_questions": 50,
+  "rotations": 4,
+  "chance_pct": 25.0,
+  "summary": {
+    "rotation_0": {
+      "accuracy_pct": {
+        "base": 26.0,
+        "lora": 20.0
+      },
+      "counts": {
+        "base": 13,
+        "lora": 10
+      },
+      "predicted_letters": {
+        "base": {
+          "A": 40,
+          "None": 10
+        },
+        "lora": {
+          "A": 9,
+          "B": 14,
+          "C": 22,
+          "D": 5
+        }
+      }
+    },
+    "rotation_1": {
+      "accuracy_pct": {
+        "base": 2.0,
+        "lora": 50.0
+      },
+      "counts": {
+        "base": 1,
+        "lora": 25
+      },
+      "predicted_letters": {
+        "base": {
+          "A": 38,
+          "None": 12
+        },
+        "lora": {
+          "A": 15,
+          "B": 13,
+          "C": 19,
+          "D": 3
+        }
+      }
+    },
+    "rotation_2": {
+      "accuracy_pct": {
+        "base": 4.0,
+        "lora": 24.0
+      },
+      "counts": {
+        "base": 2,
+        "lora": 12
+      },
+      "predicted_letters": {
+        "base": {
+          "A": 39,
+          "None": 11
+        },
+        "lora": {
+          "A": 12,
+          "B": 12,
+          "C": 22,
+          "D": 4
+        }
+      }
+    },
+    "rotation_3": {
+      "accuracy_pct": {
+        "base": 48.0,
+        "lora": 16.0
+      },
+      "counts": {
+        "base": 24,
+        "lora": 8
+      },
+      "predicted_letters": {
+        "base": {
+          "A": 40,
+          "None": 10
+        },
+        "lora": {
+          "A": 10,
+          "B": 12,
+          "C": 21,
+          "D": 7
+        }
+      }
+    }
+  },
+  "mean_over_rotations_pct": {
+    "base": 20.0,
+    "lora": 27.5
+  },
+  "note": "Each question's four options are cyclically relabelled A->B->C->D->A (k=0..3) and the expected letter is remapped. A model that answers by solving keeps ~constant accuracy; a constant-letter predictor averages 25%. Compare mean_over_rotations with the identity rotation.",
+  "generated_at_utc": "2026-12-20T20:12:28+00:00",
+  "elapsed_sec": 146.9
+}

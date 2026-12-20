@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "name": "recipe-v2 SFT mixture",
+  "generated_at_utc": "2026-12-20T17:45:22+00:00",
+  "generated_by": "scripts/build_recipe_mix.py",
+  "out": "logs\\recipe_v2_mix.jsonl",
+  "sha256": "e4c222bd463659c166b222e0d40bf8fefcad94683ae25665d9c1e0073bb53a24",
+  "seed": 42,
+  "max_tokens": 500,
+  "holdout_tail": 1000,
+  "total_rows": 9710,
+  "train_rows": 8710,
+  "holdout_rows": 1000,
+  "decontamination": "8-word-shingle overlap with RuMMLU CS (question+options) and HumanEval (prompt+test); HumanEval entry points rejected",
+  "filters": {
+    "max_tokens": "full chat-template render <= max_tokens so the question survives truncation",
+    "corpus_clean": "last user turn ends with '?'; assistant placeholder share <= 15%; system role present",
+    "ri2": "translation artefacts dropped; technical = TechnicalTagger tag; general = untagged, <=1500 chars",
+    "zelkame": "HTML <code> -> Markdown; q>=20 chars, a>=80 chars",
+    "mmlu_ru": "dev+validation only (test never trained on); 4 options"
+  },
+  "composition_train": {
+    "corpus_clean": 610,
+    "ri2_tech": 1500,
+    "ri2_general": 1200,
+    "mmlu_ru": 900,
+    "cloze_mc": 800,
+    "russian_code_qa": 1500,
+    "magicoder": 800,
+    "zelkame": 400,
+    "smoltalk": 1000
+  },
+  "source_stats": {
+    "corpus_clean": {
+      "seen": 127019,
+      "admitted": 610
+    },
+    "ri2_tech": {
+      "seen": 237281,
+      "admitted": 3645
+    },
+    "ri2_general": {
+      "seen": 237281,
+      "admitted": 114985
+    },
+    "mmlu_ru": {
+      "seen": 1816,
+      "admitted": 976
+    },
+    "russian_code_qa": {
+      "seen": 143253,
+      "admitted": 6803
+    },
+    "magicoder": {
+      "seen": 38284,
+      "admitted": 11926
+    },
+    "zelkame": {
+      "seen": 15117,
+      "admitted": 1285
+    },
+    "smoltalk": {
+      "seen": 30000,
+      "admitted": 9523
+    },
+    "cloze_mc": {
+      "admitted": 800
+    }
+  },
+  "sources": {
+    "Den4ikAI/russian_instructions_2": {
+      "license": "mit",
+      "url": "https://huggingface.co/datasets/Den4ikAI/russian_instructions_2"
+    },
+    "OVHaiLLM/MMLU_ru": {
+      "license": "not declared in dataset card",
+      "url": "https://huggingface.co/datasets/OVHaiLLM/MMLU_ru",
+      "note": "research experiment only; dev/validation splits; no test rows; do not publish without licence clarification"
+    },
+    "Den4ikAI/russian_code_qa": {
+      "license": "mit",
+      "url": "https://huggingface.co/datasets/Den4ikAI/russian_code_qa"
+    },
+    "ise-uiuc/Magicoder-OSS-Instruct-75K": {
+      "license": "mit",
+      "url": "https://huggingface.co/datasets/ise-uiuc/Magicoder-OSS-Instruct-75K"
+    },
+    "zelkame/ru-stackoverflow-py": {
+      "license": "mit",
+      "url": "https://huggingface.co/datasets/zelkame/ru-stackoverflow-py"
+    },
+    "HuggingFaceTB/smol-smoltalk": {
+      "license": "apache-2.0",
+      "url": "https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk"
+    },
+    "corpus": {
+      "license": "MIT (project)",
+      "url": "dataset_output/jsonl/sft_openai_messages.jsonl"
+    }
+  },
+  "dataset_revisions": {
+    "OVHaiLLM/MMLU_ru": "8713e8ffffea6be5c1f76f62450156c24e1821bc",
+    "Den4ikAI/russian_instructions_2": "ffd33ae715bbdbcbdb0ff469e0fe7b2a25c329ac",
+    "Den4ikAI/russian_code_qa": "8eb9bb3d01402674cd1c36811634e3b33adb30c6",
+    "ise-uiuc/Magicoder-OSS-Instruct-75K": "5f839b1f368a76b161028bb9edff055db34022b2",
+    "zelkame/ru-stackoverflow-py": "7ac80c1c258cb05109a9a96b12303a356b2bbd4f",
+    "HuggingFaceTB/smol-smoltalk": "f73fe857d519ff6ac5af2ea67c4d3834da7b8bcc"
+  }
+}

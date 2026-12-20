@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.4.24] - 2026-12-21
+
+### Added
+- **Recipe-v2 experiment: can a changed SFT recipe make the adapters genuinely better at IT?** Built a 9,710-row mixture (`scripts/build_recipe_mix.py`, manifest `reports/recipe_mix_manifest.json`): corpus clean subset, Russian technical QA (`russian_instructions_2`), MMLU_ru dev+validation MCQ, balanced cloze MCQ, Russian code Q&A, Magicoder Python, Russian StackOverflow, and SmolTalk general data, with an 8-word-shingle decontamination against RuMMLU CS / HumanEval and a 500-token fit filter. Trained 135M (18 min) and 1.7B (45 min) for one full epoch (989/989 steps, 100% coverage) and evaluated with `scripts/eval_recipe_candidate.py`, `scripts/eval_letter_control.py`, `scripts/eval_mcq_controls.py`.
+- **Key result:** the recipe fixes the answer-format collapse (adapters answer A–D instead of "always A"/None; 135M RuMMLU 0% → 20%, 1.7B 6% → 74% on the original option order) and improves holdout PPL (1.7B 5.81 → 5.06; 135M 9.26 → 7.57). However, the RuMMLU gain **does not survive option permutation**: over four cyclic permutations 1.7B averages 62.5% vs base 61.0% (pooled p=0.79), and independent balanced controls show no gain (MMLU_ru tech 30.7% → 27.0%, p=0.23; ruMMLU-pro CS 8.3% → 12.5%, p=0.27; HumanEval 20% → 15%, p=0.5). RuMMLU's key is skewed (B=31/50 → always-B 62%), so the jump is largely a letter/position bias artifact.
+- **Methodological fix found during the experiment:** the first MCQ control run used the default 512-token input cap; MMLU_ru prompts reach 1,460 tokens, so 83/300 answers were unparseable truncations. Re-ran with `max_input_length=4096`; the untruncated numbers are the canonical ones.
+- **Report:** `reports/RECIPE_V2_EXPERIMENT.md`; machine-readable summary `reports/recipe_v2_results.json`; raw outputs `reports/recipe_eval_*.jsonl`, `reports/recipe_letter_control_*.jsonl`, `reports/recipe_mcq_controls_*.jsonl`; guard tests `tests/test_recipe_mix.py` (7 tests).
+
+### Notes
+- Experimental adapters were **not** published and are not policy-compliant full-corpus runs; `quality_approved` remains unset.
+- `OVHaiLLM/MMLU_ru` has no licence declared in its dataset card — research use only until clarified.
+
 ## [12.4.23] - 2026-12-17
 
 ### Fixed

@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "experiment": "recipe-v2: technical QA + code + general + balanced MCQ; capability-metric selection",
+  "generated_at_utc": "2026-12-20T20:35:14+00:00",
+  "mix": {
+    "manifest": "recipe_mix_manifest.json",
+    "train_rows": 8710,
+    "holdout_rows": 1000,
+    "steps": 989,
+    "effective_batch": 8,
+    "corpus_coverage_pct": 100.0,
+    "note": "one full epoch over the mixture; last 1,000 rows are the canonical corpus holdout"
+  },
+  "published_baseline_adapters": {
+    "smollm2_135m_instruct": {
+      "rummlu": {
+        "base": 26.0,
+        "lora": 0.0
+      },
+      "humaneval_cap512": {
+        "base": 0.0,
+        "lora": 0.0
+      },
+      "ppl": {
+        "base": 9.2558,
+        "lora": 7.2447
+      }
+    },
+    "smollm2_1.7b_instruct": {
+      "rummlu": {
+        "base": 56.0,
+        "lora": 6.0
+      },
+      "humaneval_cap512": {
+        "base": 20.0,
+        "lora": 0.0
+      },
+      "ppl": {
+        "base": 5.8058,
+        "lora": 6.804
+      }
+    }
+  },
+  "recipe_v2_135m": {
+    "rummlu_identity": {
+      "base": 26.0,
+      "lora": 20.0
+    },
+    "rummlu_identity_counts": {
+      "base": 13,
+      "lora": 10
+    },
+    "rummlu_identity_preds": {
+      "base": {
+        "A": 40,
+        "None": 10
+      },
+      "lora": {
+        "A": 9,
+        "B": 14,
+        "C": 22,
+        "D": 5
+      }
+    },
+    "rummlu_identity_p": 0.647606,
+    "rummlu_letter_control_mean": {
+      "base": 20.0,
+      "lora": 27.5
+    },
+    "rummlu_letter_control_rotations": {
+      "rotation_0": {
+        "base": 26.0,
+        "lora": 20.0
+      },
+      "rotation_1": {
+        "base": 2.0,
+        "lora": 50.0
+      },
+      "rotation_2": {
+        "base": 4.0,
+        "lora": 24.0
+      },
+      "rotation_3": {
+        "base": 48.0,
+        "lora": 16.0
+      }
+    },
+    "mmlu_ru_tech_control": {
+      "base": 23.7,
+      "lora": 25.0
+    },
+    "mmlu_ru_tech_control_p": 0.780739,
+    "rummlu_pro_cs_control": {
+      "base": 1.7,
+      "lora": 10.8
+    },
+    "ppl": {
+      "base": 9.2571,
+      "lora": 7.5709
+    },
+    "humaneval": null
+  },
+  "recipe_v2_17b": {
+    "rummlu_identity": {
+      "base": 56.0,
+      "lora": 74.0
+    },
+    "rummlu_identity_counts": {
+      "base": 28,
+      "lora": 37
+    },
+    "rummlu_identity_preds": {
+      "base": {
+        "A": 11,
+        "B": 18,
+        "C": 7,
+        "D": 14
+      },
+      "lora": {
+        "A": 11,
+        "B": 34,
+        "C": 4,
+        "D": 1
+      }
+    },
+    "rummlu_identity_p": 0.078354,
+    "rummlu_letter_control_mean": {
+      "base": 61.0,
+      "lora": 62.5
+    },
+    "rummlu_letter_control_rotations": {
+      "rotation_0": {
+        "base": 56.0,
+        "lora": 74.0
+      },
+      "rotation_1": {
+        "base": 68.0,
+        "lora": 62.0
+      },
+      "rotation_2": {
+        "base": 74.0,
+        "lora": 52.0
+      },
+      "rotation_3": {
+        "base": 46.0,
+        "lora": 62.0
+      }
+    },
+    "mmlu_ru_tech_control": {
+      "base": 30.7,
+      "lora": 27.0
+    },
+    "mmlu_ru_tech_control_p": 0.2284,
+    "rummlu_pro_cs_control": {
+      "base": 8.3,
+      "lora": 12.5
+    },
+    "ppl": {
+      "base": 5.8058,
+      "lora": 5.0573
+    },
+    "humaneval_cap512": {
+      "token_cap": 512,
+      "pass_at_1_pct": {
+        "base": 20.0,
+        "lora": 15.0
+      },
+      "counts": {
+        "base": 8,
+        "lora": 6
+      },
+      "executed": {
+        "base": 40,
+        "lora": 40
+      },
+      "not_run": {
+        "base": 0,
+        "lora": 0
+      },
+      "isolation": "container"
+    }
+  },
+  "verdict": {
+    "mcq_format": "learned: both adapters answer A-D instead of 'always A'/None",
+    "rummlu_identity_gain": "1.7B +18 p.p. (56 -> 74) but p=0.078 (not significant) and NOT permutation-robust",
+    "letter_control": "over 4 cyclic permutations 1.7B mean 62.5% vs base 61.0% (pooled p=0.79); the gain is a letter/preference artifact",
+    "independent_controls": "no gain: 1.7B MMLU_ru 30.7 -> 27.0 (p=0.23), ruMMLU-pro 8.3 -> 12.5 (p=0.27, n=120)",
+    "ppl": "improved for both (1.7B 5.81 -> 5.06; 135M 9.26 -> 7.57)",
+    "humaneval": "1.7B 20.0% -> 15.0% (8/40 -> 6/40, p=0.5), still far above the published adapter's 0/40",
+    "conclusion": "the recipe fixes the answer-format collapse and improves PPL, but does not produce a general capability gain; the RuMMLU jump is not robust to option permutation"
+  }
+}
