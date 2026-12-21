@@ -55,22 +55,50 @@ graph TD
 
 ## Data Flow
 
-```mermaid
-flowchart TD
-    A["Telegram JSON"] --> B["NormalizedMessage (raw)"]
-    B --> C["PII Scrubbing<br/>Regex + NER"]
-    C --> D["CleanedMessage (anonymized)"]
-    D --> E["Exact Deduplication (SHA256)"]
-    E --> F["MinHash LSH<br/>Jaccard ≥ 0.80"]
-    F --> G["CleanedMessage (deduplicated)"]
-    G --> H["Domain Classification<br/>9 domains"]
-    H --> I["Keyword Tagging<br/>Aho-Corasick"]
-    I --> J["CleanedMessage (tagged)"]
-    J --> K["Thread DAG<br/>reply-time heuristic"]
-    K --> L["SFTDialogue / RAGChunk / DPOPair"]
-    L --> M["Parquet + JSONL<br/>ShareGPT / Alpaca / ChatML"]
-    M --> N["Analytics + Validation + PII Audit"]
-    N --> O["SLO Gate → SHIP / HOLD"]
+```
+              Telegram JSON
+                    │
+                    ▼
+         NormalizedMessage (raw)
+                    │
+                    ▼
+       PII Scrubbing (Regex + NER)
+                    │
+                    ▼
+       CleanedMessage (anonymized)
+                    │
+                    ▼
+      Exact Deduplication (SHA256)
+                    │
+                    ▼
+      MinHash LSH (Jaccard ≥ 0.80)
+                    │
+                    ▼
+      CleanedMessage (deduplicated)
+                    │
+                    ▼
+    Domain Classification (9 domains)
+                    │
+                    ▼
+     Keyword Tagging (Aho-Corasick)
+                    │
+                    ▼
+         CleanedMessage (tagged)
+                    │
+                    ▼
+    Thread DAG (reply-time heuristic)
+                    │
+                    ▼
+    SFTDialogue / RAGChunk / DPOPair
+                    │
+                    ▼
+Parquet + JSONL (ShareGPT/Alpaca/ChatML)
+                    │
+                    ▼
+   Analytics + Validation + PII Audit
+                    │
+                    ▼
+         SLO Gate → SHIP / HOLD
 ```
 
 ## Module Structure
