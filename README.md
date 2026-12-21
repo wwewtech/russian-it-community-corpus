@@ -55,33 +55,15 @@ The platform produces datasets for instruction fine-tuning, direct preference op
 
 ## Architecture
 
-```text
-                       ┌──────────────────────────────┐
-   11 Community Nodes ──►   Multi-Source Ingestion      │
-    2,911,754 raw records   └──────────────┬───────────────┘
-                                      │
-                       ┌──────────────▼───────────────┐
-                       │   Deep Case-Aware Zero-PII   │ ──► Declension across 6 Russian cases
-                       │   RegEx + Natasha Neural NER │     Tech terminology protection whitelist
-                       └──────────────┬───────────────┘
-                                      │
-                       ┌──────────────▼───────────────┐
-                       │   Deduplication & Taxonomy   │ ──► MinHash LSH with 128 permutations
-                       │   8 Domain Classifiers       │     Exact hash deduplication
-                       └──────────────┬───────────────┘
-                                      │
-                       ┌──────────────▼───────────────┐
-                       │   Thread DAG Reconstruction  │ ──► Reply tree traversal
-                       │   SFT, DPO, RAG Extraction   │     Temporal cluster resolution
-                       └──────────────┬───────────────┘
-                                      │
-         ┌────────────────────────────┼────────────────────────────┐
-         ▼                            ▼                            ▼
-┌──────────────────┐        ┌──────────────────┐        ┌──────────────────┐
-│  Apache Parquet  │        │   JSONL Datasets │        │  Local LoRA, RAG │
-│  zstd compressed │        │  ShareGPT, ChatML│        │  RTX 3060 Runner │
-│   full, sft, rag │        │  Alpaca, Qdrant  │        │  Streamlit Studio│
-└──────────────────┘        └──────────────────┘        └──────────────────┘
+```mermaid
+flowchart TD
+    Sources["11 Community Nodes<br/>2,911,754 raw records"] --> Ingest["Multi-Source Ingestion"]
+    Ingest --> PII["Deep Case-Aware Zero-PII<br/>RegEx + Natasha Neural NER<br/>declension across 6 Russian cases<br/>tech terminology whitelist"]
+    PII --> Dedup["Deduplication & Taxonomy<br/>MinHash LSH · 128 permutations<br/>exact hash deduplication<br/>8 domain classifiers"]
+    Dedup --> Graph["Thread DAG Reconstruction<br/>reply tree traversal<br/>temporal cluster resolution<br/>SFT · DPO · RAG extraction"]
+    Graph --> Parquet["Apache Parquet<br/>zstd compressed<br/>full, sft, rag"]
+    Graph --> JSONL["JSONL Datasets<br/>ShareGPT, ChatML<br/>Alpaca, Qdrant"]
+    Graph --> Local["Local LoRA, RAG<br/>RTX 3060 Runner<br/>Streamlit Studio"]
 ```
 
 | Pipeline Stage | Implementation | Purpose |

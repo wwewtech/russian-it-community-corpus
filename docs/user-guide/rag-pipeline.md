@@ -6,10 +6,11 @@ built on scikit-learn (already a core dependency).
 
 ## Design
 
-```
-query ──> Stage 1: lexical str.contains pre-filter (cap 5000)
-      ──> Stage 2: per-query TF-IDF (1-2 grams, 20k features) + cosine re-rank
-      ──> hybrid score = 0.65·tfidf + 0.35·lexical (scaled 0..10)
+```mermaid
+flowchart TD
+    Query["query"] --> Stage1["Stage 1: lexical str.contains pre-filter (cap 5000)"]
+    Stage1 --> Stage2["Stage 2: per-query TF-IDF (1–2 grams, 20k features)<br/>+ cosine re-rank"]
+    Stage2 --> Score["hybrid score = 0.65 × tfidf + 0.35 × lexical<br/>(scaled 0..10)"]
 ```
 
 - **Per-query TF-IDF fit** keeps memory flat: no global 325k×30k matrix;

@@ -7,27 +7,18 @@ Each stage is wrapped in `time_stage()`, so its duration lands in the
 
 ## Stage Diagram
 
-```
-ChatExport_*/result.json
-        │
-        ▼
-[1] Ingestion ─── merge_multiple_exports() ──> list[NormalizedMessage]
-        ▼
-[2] PII anonymization ── UnifiedPIIAnonymizer ──> list[CleanedMessage]
-        ▼
-[3] Deduplication ── ExactDeduplicator + MinHashLSH
-        ▼
-[4] Taxonomy tagging ── TechnicalTagger ──> domain + tags
-        ▼
-[5] Graph extraction ── ThreadDAGBuilder + ConversationExtractor
-        │                 ├──> list[SFTDialogue]
-        │                 └──> list[RAGChunk]
-        ▼
-[6] Export ── Parquet / JSONL (SFT, RAG, DPO)
-        ▼
-[7] Analytics & validation ── DeepChatAnalyzer + DatasetValidator
-        ▼
-dataset_output/ + reports/
+```mermaid
+flowchart TD
+    Input["ChatExport_*/result.json"] --> S1["[1] Ingestion<br/>merge_multiple_exports()<br/>→ list[NormalizedMessage]"]
+    S1 --> S2["[2] PII anonymization<br/>UnifiedPIIAnonymizer<br/>→ list[CleanedMessage]"]
+    S2 --> S3["[3] Deduplication<br/>ExactDeduplicator + MinHashLSH"]
+    S3 --> S4["[4] Taxonomy tagging<br/>TechnicalTagger → domain + tags"]
+    S4 --> S5["[5] Graph extraction<br/>ThreadDAGBuilder + ConversationExtractor"]
+    S5 --> SFT["list[SFTDialogue]"]
+    S5 --> RAG["list[RAGChunk]"]
+    S5 --> S6["[6] Export<br/>Parquet / JSONL (SFT, RAG, DPO)"]
+    S6 --> S7["[7] Analytics & validation<br/>DeepChatAnalyzer + DatasetValidator"]
+    S7 --> Output["dataset_output/ + reports/"]
 ```
 
 ## Stage Contracts
