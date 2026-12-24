@@ -985,8 +985,16 @@ jobs:
         # showed 0 vulnerable packages, so enforcement cannot red-green an
         # already-clean tree. Any known CVE in the locked dependency tree now
         # fails the security job. JSON report is still uploaded for triage.
+        #
+        # Reviewed exception (2026-12-24): CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9
+        # in pillow 13.0.0 (ImageMath integer divide/modulo overflows on a
+        # crafted mode-I TIFF). No fixed release exists yet (13.0.0 is the
+        # latest on PyPI); pillow is only a transitive streamlit dependency and
+        # no RICC code imports PIL. The lock's transformers was refreshed to
+        # 5.25.1 for CVE-2026-145808 (HIGH, fixed in 5.25.0). Revisit this
+        # ignore when Pillow publishes a fix.
         run: |
-          python -m pip_audit -r requirements.lock.txt --require-hashes --desc off -f json -o pip_audit_report.json --progress-spinner off --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+          python -m pip_audit -r requirements.lock.txt --require-hashes --desc off -f json -o pip_audit_report.json --progress-spinner off --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple --ignore-vuln CVE-2026-137940
           python - <<'PY'
           import json
           try:
