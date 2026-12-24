@@ -4,6 +4,17 @@ All notable changes to RICC are documented here.
 
 > Full history: [`CHANGELOG.md`](https://github.com/wwewtech/russian-it-community-corpus/blob/main/CHANGELOG.md) in the repository root. This page mirrors the most recent releases; the root changelog is the source of truth.
 
+## [12.5.1] - 2026-12-24
+
+### Added
+- **53 new tests** (all CI-safe, no real KB or `logs/` dependency): `tests/test_rag_benchmark.py` (9) guards the committed benchmark/eval artifacts and recomputes every reported rate and McNemar result from per-item `hits`; `tests/test_rag_benchmark_build.py` (8) builds both benchmarks end-to-end on synthetic parquet; `tests/test_rag_eval_script.py` (7) covers the metric and baseline helpers; `tests/test_rag_pipeline_branches.py` (29) covers corrupt columns, >500 candidates, fallbacks, cache validation and failure paths.
+- **Fairness evidence** in `reports/rag_final_eval.json` (`schema_version: 2`): per-item `hits` for every run, `baseline.recomputed` and `baseline.plus_forward_expansion`. With the same forward expansion the old baseline reaches 92.9% (root) / 65.0% (follow-up 60); new vs baseline+expansion: root 95.5% vs 92.9% (McNemar p=0.0074), follow-up 66.7% vs 65.0% (p=1.0, not significant).
+
+### Fixed
+- **Duplicate follow-up item ids** (2,753 of 5,051 items shared an id with another question in the same thread). Ids are now `ragq_<thread_id>_<k>` when a thread contributes several questions; content and order are unchanged and the 60-item baseline sample was re-paired by query/gold assertions.
+- **Retriever robustness**: `None`/`pd.NA` domains and thread ids, and unhashable corrupt cells, no longer leak into the domain filter or crash `LocalRAGPipeline.__init__` (`_is_missing_scalar`); `_sample_followup_thousand` no longer crashes on sets smaller than 1,000; the BM25+dense comparison now excludes question chunks from the dense index (7.3–9.4% root, below BM25+lexical).
+- **Numbers refreshed** after re-running the evaluation: 17–21 ms median (425 queries in 7.8–10.2 s, 5,051 in 93–104 s); quality numbers unchanged. `ricc/rag/rag_pipeline.py` coverage 93% → 98%; full suite 1,317 passed, 6 skipped, 91.71%.
+
 ## [12.5.0] - 2026-12-24
 
 ### Added

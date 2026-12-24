@@ -130,23 +130,44 @@ def _pair_records(
 
 
 def _items_from_records(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Collapse located pairs to one item per (thread, question) with a gold chunk set."""
+    """Collapse located pairs to one item per (thread, question) with a gold chunk set.
+
+    Item ids are unique: ``ragq_<thread_id>`` when the thread contributes one
+    question, and ``ragq_<thread_id>_<k>`` (1-based, in question order) when it
+    contributes several. The ``_<k>`` suffix is required because a thread can
+    contain up to 15 distinct benchmark questions; without it ids collide and
+    any downstream join on ``id`` becomes ambiguous.
+    """
     grouped: dict[tuple[int, str], list[dict[str, Any]]] = defaultdict(list)
     for rec in records:
         grouped[(int(rec["thread_id"]), str(rec["q"]))].append(rec)
+    questions_per_thread: dict[int, int] = defaultdict(int)
+    for thread_id, _ in grouped:
+        questions_per_thread[thread_id] += 1
     items: list[dict[str, Any]] = []
+    seen_per_thread: dict[int, int] = defaultdict(int)
     for (thread_id, question), group in sorted(grouped.items()):
-        gold = sorted({str(rec["rchunk"]) for rec in group})
+        gold = sorted({str(rec["rchunk"]) for rec in group if rec.get("rchunk") is not None})
         if not gold:
             continue
+        question_chunk = next(
+            (str(rec["qchunk"]) for rec in group if rec.get("qchunk") is not None),
+            "",
+        )
+        seen_per_thread[thread_id] += 1
+        item_id = (
+            f"ragq_{thread_id:06d}"
+            if questions_per_thread[thread_id] == 1
+            else f"ragq_{thread_id:06d}_{seen_per_thread[thread_id]:02d}"
+        )
         low = question.lower()
         items.append(
             {
-                "id": f"ragq_{thread_id:06d}",
+                "id": item_id,
                 "thread_id": thread_id,
                 "query": question,
                 "gold_chunk_ids": gold,
-                "question_chunk_id": str(group[0]["qchunk"]),
+                "question_chunk_id": question_chunk,
                 "query_in_gold_title": bool(group[0].get("query_in_gold_title", False)),
                 "domain": str(group[0]["domain"]),
                 "technical_marker": any(marker in low for marker in TECH_MARKERS),
@@ -154,7 +175,10 @@ def _items_from_records(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "reply_messages": len(group),
             }
         )
-    items.sort(key=lambda item: item["id"])
+    # Explicit order: by thread, then question text (the historical id order
+    # was stable-sorted by the same key, so adding the id suffix must not
+    # reorder items).
+    items.sort(key=lambda item: (item["thread_id"], item["query"]))
     return items
 
 

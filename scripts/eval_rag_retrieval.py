@@ -14,9 +14,16 @@ Metrics mirror the saved baseline runs: ``answer@10`` (any gold chunk in the
 top 10), ``mrr`` over the rank of the first gold chunk, ``thread_context_hit@10``
 (any returned chunk from the gold thread), and latency (median/p90 ms). For the
 root benchmark the question chunk is removed before computing the gold rank,
-exactly like the baseline run did. ``expanded@10`` is reported separately for
-the forward-expansion pass. Paired McNemar tests compare the new retriever with
-the saved baseline on the root set and the 60-question follow-up sample.
+exactly like the baseline run did.
+
+The saved baseline runs also give a fairness comparison: the same forward
+thread expansion is applied to the OLD baseline's top-10 hits, which separates
+"the new retriever is better" from "thread expansion is what helps". Paired
+McNemar tests cover both the plain and the expanded comparisons.
+
+Every per-item hit vector is written to the output, so the summary rates and
+the significance tests can be recomputed from the artifact alone
+(``tests/test_rag_benchmark.py`` does exactly that).
 
 Usage:
     python scripts/eval_rag_retrieval.py
@@ -28,6 +35,7 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -43,6 +51,7 @@ _TOP_K = 10
 _FOLLOWUP_SAMPLE = 60
 _FOLLOWUP_TUNE_SAMPLE = 1000
 _FOLLOWUP_SEED = 7
+_SUFFIX_RE = re.compile(r"(\d+)$")
 
 
 def _read_json(path: Path) -> Any:
@@ -56,12 +65,54 @@ def _sample_followup_sixty(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def _sample_followup_thousand(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     rng = np.random.default_rng(_FOLLOWUP_SEED)
-    indices = rng.choice(len(items), _FOLLOWUP_TUNE_SAMPLE, replace=False)
+    n = min(_FOLLOWUP_TUNE_SAMPLE, len(items))
+    indices = rng.choice(len(items), n, replace=False)
     return [items[int(i)] for i in indices]
 
 
 def _thread_of(chunk_id: str, tid_of: dict[str, int]) -> int | None:
     return tid_of.get(chunk_id)
+
+
+def _forward_next_map(chunk_ids: list[str], thread_ids: list[int]) -> dict[str, str]:
+    """chunk_id -> next chunk in the same thread (numeric suffix order)."""
+    grouped: dict[int, list[str]] = {}
+    for cid, tid in zip(chunk_ids, thread_ids, strict=True):
+        grouped.setdefault(int(tid), []).append(cid)
+    next_of: dict[str, str] = {}
+    for ids in grouped.values():
+        if len(ids) < 2:
+            continue
+
+        def _order(cid: str) -> tuple[int, int]:
+            match = _SUFFIX_RE.search(cid)
+            return (0, int(match.group(1))) if match else (1, 0)
+
+        ids.sort(key=_order)
+        for current, nxt in zip(ids, ids[1:], strict=False):
+            next_of[current] = nxt
+    return next_of
+
+
+def _expand_ids(ids: list[str], top_k: int, next_of: dict[str, str]) -> list[str]:
+    """Forward-only expansion of an already ranked chunk-id list (same rule as the pipeline)."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for cid in ids:
+        if cid in seen:
+            continue
+        seen.add(cid)
+        out.append(cid)
+        if len(out) >= top_k:
+            break
+        neighbour = next_of.get(cid)
+        if neighbour is None or neighbour in seen:
+            continue
+        seen.add(neighbour)
+        out.append(neighbour)
+        if len(out) >= top_k:
+            break
+    return out[:top_k]
 
 
 def _evaluate(
@@ -73,11 +124,9 @@ def _evaluate(
     expand: bool,
     mode: str = "hybrid",
     top_k: int = _TOP_K,
-) -> tuple[dict[str, Any], list[bool], list[bool]]:
-    """Return (summary, per-item answer hits, per-item expanded answer hits)."""
+) -> tuple[dict[str, Any], list[bool]]:
+    """Return (summary, per-item answer hits)."""
     hits: list[bool] = []
-    expanded_hits: list[bool] = []
-    expanded_ranks: list[int | None] = []
     ranks: list[int | None] = []
     thread_hits: list[bool] = []
     top1_question: int = 0
@@ -89,20 +138,15 @@ def _evaluate(
         top = rag.search(item["query"], top_k=top_k, mode=mode, expand=expand)
         latencies.append(time.perf_counter() - started)
         ids = [hit["chunk_id"] for hit in top]
-        answer = any(chunk in gold for chunk in ids)
-        hits.append(answer)
+        hits.append(any(chunk in gold for chunk in ids))
         if root_set:
             if question_chunk and ids and ids[0] == question_chunk:
                 top1_question += 1
             ranked_ids = [chunk for chunk in ids if chunk != question_chunk]
         else:
             ranked_ids = ids
-        rank = next((index + 1 for index, chunk in enumerate(ranked_ids) if chunk in gold), None)
-        ranks.append(rank)
+        ranks.append(next((index + 1 for index, chunk in enumerate(ranked_ids) if chunk in gold), None))
         thread_hits.append(any(_thread_of(chunk, tid_of) == int(item["thread_id"]) for chunk in ids))
-        if expand:
-            expanded_ranks.append(rank)
-            expanded_hits.append(answer)
     sorted_lat = sorted(latencies)
     n = len(items)
     summary: dict[str, Any] = {
@@ -112,22 +156,84 @@ def _evaluate(
         "thread_context_hit@10": round(sum(thread_hits) / n * 100, 1),
         "median_ms": round(sorted_lat[len(sorted_lat) // 2] * 1000, 1),
         "p90_ms": round(sorted_lat[int(len(sorted_lat) * 0.9)] * 1000, 1),
+        "total_sec": round(sum(latencies), 2),
+        "mean_ms": round(sum(latencies) / n * 1000, 1),
     }
     if root_set:
         summary["top1_question_chunk"] = top1_question
-    if expand:
-        summary["expanded@10"] = round(sum(expanded_hits) / n * 100, 1)
-    return summary, hits, expanded_hits
+    return summary, hits
 
 
-def _baseline_hits(records: list[dict[str, Any]], items: list[dict[str, Any]], *, root_set: bool) -> list[bool]:
+def _baseline_answer_hits(
+    records: list[dict[str, Any]], items: list[dict[str, Any]], *, top_k: int = _TOP_K
+) -> list[bool]:
+    """Per-item answer hits from the saved baseline runs (gold chunk in recorded top-10)."""
+    return [
+        any(cid in set(item["gold_chunk_ids"]) for cid in record["hits"][:top_k])
+        for item, record in zip(items, records, strict=True)
+    ]
+
+
+def _baseline_expanded_hits(
+    records: list[dict[str, Any]],
+    items: list[dict[str, Any]],
+    next_of: dict[str, str],
+    *,
+    top_k: int = _TOP_K,
+) -> list[bool]:
+    """Same forward expansion applied to the baseline's recorded hits (fairness check).
+
+    The question chunk is intentionally NOT removed here: the new retriever also
+    expands from whatever it ranked, including the question chunk, and that is
+    the mechanism under test.
+    """
     out: list[bool] = []
     for item, record in zip(items, records, strict=True):
+        expanded = _expand_ids(list(record["hits"]), top_k, next_of)
+        out.append(any(cid in set(item["gold_chunk_ids"]) for cid in expanded))
+    return out
+
+
+def _thread_from_chunk_id(chunk_id: str) -> int | None:
+    """Extract the thread id from a KB chunk id (``rag_kb_<thread>[_<k>]``)."""
+    match = re.search(r"rag_kb_(\d+)", chunk_id)
+    return int(match.group(1)) if match else None
+
+
+def _recompute_baseline_summary(
+    records: list[dict[str, Any]], items: list[dict[str, Any]], *, root_set: bool, top_k: int = _TOP_K
+) -> dict[str, Any]:
+    """Recompute the baseline metrics from the saved per-item records."""
+    ranks: list[int | None] = []
+    thread_hits: list[bool] = []
+    top1_question = 0
+    hits = 0
+    for item, record in zip(items, records, strict=True):
         gold = set(item["gold_chunk_ids"])
-        ids = list(record["hits"])
+        ids = list(record["hits"][:top_k])
+        hits += 1 if any(cid in gold for cid in ids) else 0
         if root_set:
-            ids = [chunk for chunk in ids if chunk != item.get("question_chunk_id")]
-        out.append(any(chunk in gold for chunk in ids))
+            question_chunk = item.get("question_chunk_id")
+            if question_chunk and ids and ids[0] == question_chunk:
+                top1_question += 1
+            ranked_ids = [cid for cid in ids if cid != question_chunk]
+        else:
+            ranked_ids = ids
+        ranks.append(next((index + 1 for index, cid in enumerate(ranked_ids) if cid in gold), None))
+        thread_hits.append(any(_thread_from_chunk_id(cid) == int(item["thread_id"]) for cid in ids))
+    n = len(items)
+    elapsed = sorted(float(record["elapsed_sec"]) for record in records)
+    out: dict[str, Any] = {
+        "n": n,
+        "answer@10": round(hits / n * 100, 1),
+        "mrr": round(sum(1.0 / rank for rank in ranks if rank) / n, 4),
+        "thread_context_hit@10": round(sum(thread_hits) / n * 100, 1),
+        "median_sec": round(elapsed[len(elapsed) // 2], 2),
+        "p90_sec": round(elapsed[int(len(elapsed) * 0.9)], 2),
+        "sum_elapsed_min": round(sum(elapsed) / 60, 1),
+    }
+    if root_set:
+        out["top1_question_chunk"] = top1_question
     return out
 
 
@@ -162,15 +268,35 @@ def main(argv: list[str] | None = None) -> int:
     sample1000 = _sample_followup_thousand(follow_items)
     baseline_root = _read_json(args.baseline_root)
     baseline_followup = _read_json(args.baseline_followup)
-    assert [it["id"] for it in sample60] == [rec["id"] for rec in baseline_followup["records"]], (
-        "60-item follow-up sample no longer matches the saved baseline sample"
-    )
 
-    kb_columns = ["chunk_id", "thread_id"]
+    # The saved baselines were recorded before follow-up item ids became unique
+    # (threads with several benchmark questions used to share ``ragq_<thread>``).
+    # The sample is selected by position and the baseline records are paired by
+    # that same position; verify the pairing by query text and gold chunks so an
+    # accidental reordering cannot pass silently.
+    baseline_records: list[dict[str, Any]] = baseline_followup["records"]
+    if len(sample60) != len(baseline_records):
+        raise SystemExit("60-item follow-up sample no longer matches the saved baseline sample length")
+    for item, record in zip(sample60, baseline_records, strict=True):
+        if item["query"] != record["query"]:
+            raise SystemExit("baseline sample is no longer aligned by query text")
+        if sorted(item["gold_chunk_ids"]) != sorted(record["gold"]):
+            raise SystemExit("baseline sample gold chunks changed")
+    if [it["id"] for it in root_items] != [rec["id"] for rec in baseline_root["records"]]:
+        raise SystemExit("root benchmark ids no longer match the saved baseline run")
+    if len({it["id"] for it in root_items}) != len(root_items) or len({it["id"] for it in follow_items}) != len(
+        follow_items
+    ):
+        raise SystemExit("benchmark item ids are not unique")
+
+    kb_meta_path = args.kb
     import pandas as pd
 
-    kb_meta = pd.read_parquet(args.kb, columns=kb_columns)
-    tid_of = {str(cid): int(tid) for cid, tid in zip(kb_meta["chunk_id"], kb_meta["thread_id"], strict=True)}
+    kb_meta = pd.read_parquet(kb_meta_path, columns=["chunk_id", "thread_id"])
+    kb_ids = [str(cid) for cid in kb_meta["chunk_id"]]
+    kb_threads = [int(tid) for tid in kb_meta["thread_id"]]
+    tid_of = dict(zip(kb_ids, kb_threads, strict=True))
+    next_of = _forward_next_map(kb_ids, kb_threads)
 
     started = time.perf_counter()
     rag = LocalRAGPipeline(args.kb)
@@ -199,11 +325,11 @@ def main(argv: list[str] | None = None) -> int:
     def run(
         label: str, items: list[dict[str, Any]], *, root_set: bool, expand: bool, mode: str = "hybrid"
     ) -> dict[str, Any]:
-        summary, hits, exp_hits = _evaluate(rag, items, tid_of=tid_of, root_set=root_set, expand=expand, mode=mode)
-        results[label] = summary
+        summary, hits = _evaluate(rag, items, tid_of=tid_of, root_set=root_set, expand=expand, mode=mode)
+        results[label] = {**summary, "hits": hits}
         all_hits[label] = hits
         print(label, json.dumps(summary, ensure_ascii=False), flush=True)
-        return summary
+        return results[label]
 
     for expand in (False, True):
         run(f"root|hybrid|expand={int(expand)}", root_items, root_set=True, expand=expand)
@@ -219,12 +345,33 @@ def main(argv: list[str] | None = None) -> int:
         run("root|tfidf|expand=1", root_items, root_set=True, expand=True, mode="tfidf")
         run("followup1000|tfidf|expand=0", sample1000, root_set=False, expand=False, mode="tfidf")
 
-    base_root_hits = _baseline_hits(baseline_root["records"], root_items, root_set=True)
-    base_follow_hits = _baseline_hits(baseline_followup["records"], sample60, root_set=False)
+    base_root_hits = _baseline_answer_hits(baseline_root["records"], root_items)
+    base_follow_hits = _baseline_answer_hits(baseline_followup["records"], sample60)
+    base_root_exp_hits = _baseline_expanded_hits(baseline_root["records"], root_items, next_of)
+    base_follow_exp_hits = _baseline_expanded_hits(baseline_followup["records"], sample60, next_of)
     baseline = {
-        "note": "Measured with the previous per-query str.contains pre-filter + per-query TF-IDF LocalRAGPipeline.",
+        "note": (
+            "Measured with the previous per-query str.contains pre-filter + per-query TF-IDF LocalRAGPipeline. "
+            "The saved summaries are reproduced in 'recomputed'; 'plus_forward_expansion' applies the same "
+            "forward thread expansion to the baseline's recorded top-10 hits (the question chunk is not removed)."
+        ),
         "root": baseline_root["summary"],
         "followup60": baseline_followup["summary"],
+        "recomputed": {
+            "root": _recompute_baseline_summary(baseline_root["records"], root_items, root_set=True),
+            "followup60": _recompute_baseline_summary(baseline_followup["records"], sample60, root_set=False),
+        },
+        "plus_forward_expansion": {
+            "root": {
+                "answer@10": round(sum(base_root_exp_hits) / len(root_items) * 100, 1),
+                "hits": base_root_exp_hits,
+            },
+            "followup60": {
+                "answer@10": round(sum(base_follow_exp_hits) / len(sample60) * 100, 1),
+                "hits": base_follow_exp_hits,
+            },
+        },
+        "hits": {"root": base_root_hits, "followup60": base_follow_hits},
     }
     significance = {
         "root_baseline_vs_new_hybrid_expand0": _significance(base_root_hits, all_hits["root|hybrid|expand=0"]),
@@ -235,31 +382,60 @@ def main(argv: list[str] | None = None) -> int:
         "followup60_baseline_vs_new_hybrid_expand1": _significance(
             base_follow_hits, all_hits["followup60|hybrid|expand=1"]
         ),
+        "root_baseline_expand1_vs_new_hybrid_expand1": _significance(
+            base_root_exp_hits, all_hits["root|hybrid|expand=1"]
+        ),
+        "followup60_baseline_expand1_vs_new_hybrid_expand1": _significance(
+            base_follow_exp_hits, all_hits["followup60|hybrid|expand=1"]
+        ),
     }
 
     dense_path = _ROOT / "logs/rag_dense_results.json"
     dense_followup_path = _ROOT / "logs/rag_dense_followup.json"
+    dense_hybrid_path = _ROOT / "logs/rag_dense_honest_hybrid.json"
     dense: dict[str, Any] = {
         "note": (
             "intfloat/multilingual-e5-small dense retrieval was evaluated and rejected: it was slower, "
-            "needed a 531 MB embedding matrix + 892 s one-time build, and retrieved the answer chunk "
-            "far less often than BM25 (2.1% recall@10 on the root set, 0/60 on the follow-up sample)."
-        )
+            "needed a 531 MB embedding matrix + ~892 s one-time build, and retrieved the answer chunk "
+            "far less often than BM25 (2.1% recall@10 on the root set, 0/60 on the follow-up sample). "
+            "BM25+dense hybrids (dense re-scoring of BM25 candidates) also stayed below the BM25+lexical "
+            "retriever and are not shipped."
+        ),
+        "root": _read_json(dense_path) if dense_path.exists() else None,
+        "followup60": _read_json(dense_followup_path) if dense_followup_path.exists() else None,
+        "honest_hybrid": _read_json(dense_hybrid_path) if dense_hybrid_path.exists() else None,
     }
-    if dense_path.exists():
-        dense["root"] = _read_json(dense_path)
-    if dense_followup_path.exists():
-        dense["followup60"] = _read_json(dense_followup_path)
 
     output = {
+        "schema_version": 2,
         "benchmark": {
-            "root": "425 thread-root questions, title-visible by construction (the KB copies the thread root into chunk titles)",
-            "followup": "5,051 non-leaky follow-up questions (7/5,051 have a title match); full set and two samples",
+            "root": (
+                "425 thread-root questions, title-visible by construction "
+                "(the KB copies the thread root into chunk titles)"
+            ),
+            "followup": (
+                "5,051 non-leaky follow-up questions (7/5,051 have a title match); "
+                "full set and two samples (60 positional, 1,000 seed 7)"
+            ),
             "top_k": _TOP_K,
+            "item_id_scheme": (
+                "ragq_<thread_id> for a thread with one benchmark question; "
+                "ragq_<thread_id>_<k> (1-based, question order) when a thread contributes several"
+            ),
+            "counts": {
+                "root_items": len(root_items),
+                "root_gold_chunks": sum(len(it["gold_chunk_ids"]) for it in root_items),
+                "root_title_leaks": sum(1 for it in root_items if it["query_in_gold_title"]),
+                "followup_items": len(follow_items),
+                "followup_gold_chunks": sum(len(it["gold_chunk_ids"]) for it in follow_items),
+                "followup_title_leaks": sum(1 for it in follow_items if it["query_in_gold_title"]),
+                "followup_threads": len({it["thread_id"] for it in follow_items}),
+            },
             "metric_note": (
-                "answer@10 = any gold reply chunk in top 10; mrr = mean reciprocal rank of first gold chunk; "
-                "root MRR excludes the question chunk like the baseline; expanded@10 = same after forward thread expansion. "
-                "thread_context_hit@10 = any returned chunk belongs to the gold thread (includes the question chunk on the root set)."
+                "answer@10 = any gold reply chunk in top 10; mrr = mean reciprocal rank of the first gold chunk; "
+                "root MRR excludes the question chunk like the baseline; "
+                "thread_context_hit@10 = any returned chunk belongs to the gold thread "
+                "(includes the question chunk on the root set)."
             ),
         },
         "retriever": {

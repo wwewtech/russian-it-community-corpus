@@ -226,6 +226,24 @@ _STOP: frozenset[str] = frozenset(
 )
 
 
+def _is_missing_scalar(value: Any) -> bool:
+    """True for scalar missing values (None/NaN/pd.NA) without crashing on arrays.
+
+    ``topic_domain`` values come from parquet and are normally strings with
+    occasional ``None``; the guard keeps a corrupt object cell (a list or array)
+    from turning ``_prepare_lists`` into a TypeError.
+    """
+    if value is None:
+        return True
+    if isinstance(value, float):
+        return pd.isna(value)
+    try:
+        missing = pd.isna(value)
+    except (TypeError, ValueError):
+        return False
+    return bool(missing) if isinstance(missing, (bool, np.bool_)) else False
+
+
 def _extract_keywords(query: str) -> list[str]:
     """Keyword coverage terms (>=3 chars, max 10) used by the lexical score."""
     return [w.lower() for w in _TOKEN_RE.findall(query.lower())][:10]
@@ -339,10 +357,10 @@ class LocalRAGPipeline:
         self._contents = df["content"].astype(str).tolist() if "content" in df.columns else [""] * n
         self._domains = df["topic_domain"].tolist() if "topic_domain" in df.columns else ["general"] * n
         # A filter that matches nothing falls back to the unfiltered base (legacy behavior).
-        self._domains_present = {d for d in self._domains if not (isinstance(d, float) and pd.isna(d))}
+        self._domains_present = {d for d in self._domains if not _is_missing_scalar(d)}
         self._domain_rows_map = {}
         for index, domain in enumerate(self._domains):
-            if isinstance(domain, float) and pd.isna(domain):
+            if _is_missing_scalar(domain):
                 continue
             self._domain_rows_map.setdefault(domain, set()).add(index)
         self._row_of = {cid: i for i, cid in enumerate(self._ids)}
@@ -357,14 +375,13 @@ class LocalRAGPipeline:
         threads = df["thread_id"].tolist()
         grouped: dict[Any, list[str]] = {}
         for cid, tid in zip(ids, threads, strict=True):
-            if tid is None:
+            if _is_missing_scalar(tid):
                 continue
             try:
-                if pd.isna(tid):
-                    continue
-            except (TypeError, ValueError):
-                pass
-            grouped.setdefault(tid, []).append(cid)
+                grouped.setdefault(tid, []).append(cid)
+            except TypeError:
+                # Unhashable thread id (corrupt column): keep the chunk, skip expansion.
+                continue
         for chunk_ids in grouped.values():
             if len(chunk_ids) < 2:
                 continue

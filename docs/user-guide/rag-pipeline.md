@@ -69,10 +69,10 @@ and caveats are in `reports/RAG_RETRIEVAL_UPGRADE.md`.
 
 | Set | Baseline answer@10 | New hybrid @10 | New + expansion @10 | Baseline median | New median |
 |---|---|---|---|---|---|
-| Root (425, title-visible) | 11.3% | 82.4% | 95.5% | 7.71 s | 17 ms |
-| Follow-up sample (60, non-leaky) | 5.0% | 3.3% | 66.7% | 7.48 s | 16 ms |
-| Follow-up (1,000, non-leaky) | — | 6.7% | 71.8% | — | 17 ms |
-| Follow-up (5,051, non-leaky) | — | 6.1% | 71.6% | — | 17 ms |
+| Root (425, title-visible) | 11.3% | 82.4% | 95.5% | 7.71 s | 18–21 ms |
+| Follow-up sample (60, non-leaky) | 5.0% | 3.3% | 66.7% | 7.48 s | 17–19 ms |
+| Follow-up (1,000, non-leaky) | — | 6.7% | 71.8% | — | 18 ms |
+| Follow-up (5,051, non-leaky) | — | 6.1% | 71.6% | — | 18–19 ms |
 
 - The root set is **title-visible**: the shipped KB copies the thread root into
   every chunk's title, so a title-indexing retriever matches the question
@@ -82,10 +82,16 @@ and caveats are in `reports/RAG_RETRIEVAL_UPGRADE.md`.
   McNemar p=1.0); the large improvement comes from the forward thread
   expansion, which uses the thread structure of the KB and the fact that the
   answer is in the next chunk.
+- Fair comparison "expansion vs expansion": the old baseline with the same
+  forward expansion reaches 92.9% (root) and 65.0% (follow-up 60); the new
+  retriever is better on the title-visible root set (95.5%, McNemar p=0.0074)
+  and statistically indistinguishable on the non-leaky follow-up sample
+  (66.7% vs 65.0%, p=1.0).
 - Dense retrieval (`intfloat/multilingual-e5-small`) was evaluated and
   **rejected**: 2.1% recall@10 on the root set, 0/60 on the follow-up sample,
   892 s one-time embedding build, 531 MB embedding matrix and 930 s for 425
-  queries. It is not shipped.
+  queries; re-scoring BM25 candidates with dense embeddings (alpha 0.3–0.85)
+  reached only 7.3–9.4% on root. It is not shipped.
 
 ## Consumers
 

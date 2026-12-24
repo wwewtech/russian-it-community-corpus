@@ -53,7 +53,7 @@
       "technical": false
     },
     {
-      "id": "ragq_033355",
+      "id": "ragq_033355_02",
       "query": "я же дал лекарство - разве [PERSON_REDACTED]? 99% уверен, поможет",
       "hits": [
         "rag_kb_033355_00",
@@ -207,7 +207,7 @@
       "technical": false
     },
     {
-      "id": "ragq_054805",
+      "id": "ragq_054805_01",
       "query": "[PERSON_REDACTED] с [PERSON_REDACTED] битка?",
       "hits": [
         "rag_kb_427395",
@@ -229,7 +229,7 @@
       "technical": false
     },
     {
-      "id": "ragq_057732",
+      "id": "ragq_057732_02",
       "query": "Вы за [PERSON_REDACTED] вроде бы работаете, Не? Жду не дождусь наверное [PERSON_REDACTED] деятельность [PERSON_REDACTED] максимально алгоритмизируема и [PERSON_REDACTED] снизится потому [PERSON_REDACTED] бухгалтерия [PERSON_REDACTED] меньше [PERSON_REDACTED] жрать.",
       "hits": [
         "rag_kb_057732_01",
@@ -273,7 +273,7 @@
       "technical": false
     },
     {
-      "id": "ragq_071546",
+      "id": "ragq_071546_01",
       "query": "[PERSON_REDACTED], [PERSON_REDACTED] джава [PERSON_REDACTED] ле [PERSON_REDACTED] гошки?\nУ гошников сейчас батхерт [PERSON_REDACTED]🫢",
       "hits": [
         "rag_kb_071546_00",
@@ -339,7 +339,7 @@
       "technical": false
     },
     {
-      "id": "ragq_077251",
+      "id": "ragq_077251_02",
       "query": "[PERSON_REDACTED] 20 симкарт🙈?",
       "hits": [
         "rag_kb_077251_00",
@@ -361,7 +361,7 @@
       "technical": false
     },
     {
-      "id": "ragq_078121",
+      "id": "ragq_078121_01",
       "query": "\"А в [PERSON_REDACTED] ? \" - [PERSON_REDACTED] операционная и экосистема, которую копируют. + [PERSON_REDACTED] -то [PERSON_REDACTED] сказано за 60гц в [PERSON_REDACTED], [PERSON_REDACTED] раз даже [PERSON_REDACTED] сказано, [PERSON_REDACTED] Гц в андройде [PERSON_REDACTED] и мегапиксели - [PERSON_REDACTED]",
       "hits": [
         "rag_kb_078121_04",
@@ -384,7 +384,7 @@
       "technical": false
     },
     {
-      "id": "ragq_079164",
+      "id": "ragq_079164_02",
       "query": "[PERSON_REDACTED] 18 не говорили чтоль?",
       "hits": [
         "rag_kb_543370",
@@ -406,7 +406,7 @@
       "technical": false
     },
     {
-      "id": "ragq_079703",
+      "id": "ragq_079703_10",
       "query": "У [PERSON_REDACTED] 11 [PERSON_REDACTED] с расходом батареи обстоят [PERSON_REDACTED]?",
       "hits": [
         "rag_kb_462295",
@@ -428,7 +428,7 @@
       "technical": false
     },
     {
-      "id": "ragq_080160",
+      "id": "ragq_080160_02",
       "query": "[PERSON_REDACTED], но [PERSON_REDACTED] в наше [PERSON_REDACTED] 1 [PERSON_REDACTED] 6 [PERSON_REDACTED] носить [PERSON_REDACTED]?",
       "hits": [
         "rag_kb_504091",
@@ -450,7 +450,7 @@
       "technical": false
     },
     {
-      "id": "ragq_080960",
+      "id": "ragq_080960_02",
       "query": "[PERSON_REDACTED], государи [PERSON_REDACTED] скажут, [PERSON_REDACTED] они [PERSON_REDACTED] заблокируют? Хотя [PERSON_REDACTED]. [PERSON_REDACTED] уродам, [PERSON_REDACTED] в [PERSON_REDACTED] , плевать на [PERSON_REDACTED] и [PERSON_REDACTED]",
       "hits": [
         "rag_kb_080960_00",
@@ -472,7 +472,7 @@
       "technical": false
     },
     {
-      "id": "ragq_081783",
+      "id": "ragq_081783_01",
       "query": "[PERSON_REDACTED] обновления пропала [PERSON_REDACTED] выключения этих режимов , у [PERSON_REDACTED] же ?",
       "hits": [
         "rag_kb_102497",
@@ -516,7 +516,7 @@
       "technical": false
     },
     {
-      "id": "ragq_085026",
+      "id": "ragq_085026_01",
       "query": "[PERSON_REDACTED] прекрасно\nно [PERSON_REDACTED] пользуются [PERSON_REDACTED] ?",
       "hits": [
         "rag_kb_008435",
@@ -538,7 +538,7 @@
       "technical": false
     },
     {
-      "id": "ragq_086064",
+      "id": "ragq_086064_02",
       "query": "Чё [PERSON_REDACTED] кож [PERSON_REDACTED]? Лично [PERSON_REDACTED] нравится, а [PERSON_REDACTED] ношу в чехле. [PERSON_REDACTED] особо [PERSON_REDACTED] равно.",
       "hits": [
         "rag_kb_086064_00",
@@ -560,7 +560,7 @@
       "technical": false
     },
     {
-      "id": "ragq_086944",
+      "id": "ragq_086944_02",
       "query": "[PERSON_REDACTED]. [PERSON_REDACTED] ли [PERSON_REDACTED] в ролике об опыте эксплуатации лисяна у асафьева?",
       "hits": [
         "rag_kb_086944_01",
@@ -582,7 +582,7 @@
       "technical": false
     },
     {
-      "id": "ragq_087899",
+      "id": "ragq_087899_05",
       "query": "Причём [PERSON_REDACTED] оккупирована?!\nТы живут абхазы, [PERSON_REDACTED] из [PERSON_REDACTED] ленивых народов в [PERSON_REDACTED])\nПообщаетесь в [PERSON_REDACTED] с ними, [PERSON_REDACTED] в [PERSON_REDACTED] сможете убедиться :)\nОни хотят, чтоб у них [PERSON_REDACTED] и [PERSON_REDACTED] не пошевелят, чтоб [PERSON_REDACTED] -то сделать)",
       "hits": [
         "rag_kb_087899_00",
@@ -604,7 +604,7 @@
       "technical": false
     },
     {
-      "id": "ragq_089028",
+      "id": "ragq_089028_01",
       "query": "[PERSON_REDACTED] за late [PERSON_REDACTED] ? [PERSON_REDACTED] нибудь разобрался?",
       "hits": [
         "rag_kb_258595",
@@ -626,7 +626,7 @@
       "technical": false
     },
     {
-      "id": "ragq_090100",
+      "id": "ragq_090100_01",
       "query": "[PERSON_REDACTED] реакцию поставить?",
       "hits": [
         "rag_kb_096450",
@@ -648,7 +648,7 @@
       "technical": false
     },
     {
-      "id": "ragq_090995",
+      "id": "ragq_090995_02",
       "query": "Глупый [PERSON_REDACTED], скажите а [PERSON_REDACTED] в режиме полета, то он не прослушивает?",
       "hits": [
         "rag_kb_090995_01",
@@ -670,7 +670,7 @@
       "technical": false
     },
     {
-      "id": "ragq_091775",
+      "id": "ragq_091775_04",
       "query": "А [PERSON_REDACTED] вообще выгоднее [PERSON_REDACTED] сейчас? [LOCATION_REDACTED], вьетнам, оаэ?? [PERSON_REDACTED] с [PERSON_REDACTED]",
       "hits": [
         "rag_kb_370621",
@@ -758,7 +758,7 @@
       "technical": false
     },
     {
-      "id": "ragq_094916",
+      "id": "ragq_094916_02",
       "query": "А результаты за 22ое декабря [PERSON_REDACTED] оглашены [PERSON_REDACTED]-то ? [PERSON_REDACTED] о [PERSON_REDACTED] написать",
       "hits": [
         "rag_kb_094916_10",
@@ -780,7 +780,7 @@
       "technical": false
     },
     {
-      "id": "ragq_095725",
+      "id": "ragq_095725_02",
       "query": "Я [PERSON_REDACTED] из [PERSON_REDACTED], [PERSON_REDACTED] верит, [PERSON_REDACTED] «[PERSON_REDACTED] часто встречаются» - мягко говоря преувеличение. \n\nРасскажите [PERSON_REDACTED], [PERSON_REDACTED] вирус [PERSON_REDACTED] попасть в [PERSON_REDACTED]?",
       "hits": [
         "rag_kb_105111",
@@ -802,7 +802,7 @@
       "technical": false
     },
     {
-      "id": "ragq_096274",
+      "id": "ragq_096274_01",
       "query": "[PERSON_REDACTED] реально [PERSON_REDACTED] ?\n[PERSON_REDACTED] плей стор и гелакси стор?\nВы серьезно ?",
       "hits": [
         "rag_kb_307765",
@@ -824,7 +824,7 @@
       "technical": false
     },
     {
-      "id": "ragq_096806",
+      "id": "ragq_096806_01",
       "query": "[PERSON_REDACTED]-то [PERSON_REDACTED] хочет быть [PERSON_REDACTED]?",
       "hits": [
         "rag_kb_126668",
@@ -890,7 +890,7 @@
       "technical": false
     },
     {
-      "id": "ragq_125942",
+      "id": "ragq_125942_02",
       "query": "А чё [PERSON_REDACTED]? Могу [PERSON_REDACTED] 50мп жпеги с 8р кинуть, [PERSON_REDACTED] отличий с р6+ [PERSON_REDACTED].",
       "hits": [
         "rag_kb_360613",
@@ -912,7 +912,7 @@
       "technical": false
     },
     {
-      "id": "ragq_138502",
+      "id": "ragq_138502_02",
       "query": "а [PERSON_REDACTED] ВК плох то?)) да и [PERSON_REDACTED] их сравнивать, разный [PERSON_REDACTED] вообще) Ну и с [PERSON_REDACTED] зрения ВК [PERSON_REDACTED] , не тормозов не глюков я [PERSON_REDACTED] не вижу.",
       "hits": [
         "rag_kb_138502_00",
@@ -956,7 +956,7 @@
       "technical": false
     },
     {
-      "id": "ragq_151785",
+      "id": "ragq_151785_02",
       "query": "Ты [PERSON_REDACTED] уходишь от [PERSON_REDACTED], [PERSON_REDACTED], [PERSON_REDACTED] ты делаешь? На [PERSON_REDACTED] ответь",
       "hits": [
         "rag_kb_345610",
@@ -1022,7 +1022,7 @@
       "technical": false
     },
     {
-      "id": "ragq_160952",
+      "id": "ragq_160952_01",
       "query": "[PERSON_REDACTED] веднее, говоришь достал во [PERSON_REDACTED] у [PERSON_REDACTED] не до дна?",
       "hits": [
         "rag_kb_160952_03",
@@ -1044,7 +1044,7 @@
       "technical": false
     },
     {
-      "id": "ragq_161829",
+      "id": "ragq_161829_01",
       "query": "[PERSON_REDACTED] знают [PERSON_REDACTED] о клиенте?",
       "hits": [
         "rag_kb_111902",
@@ -1088,7 +1088,7 @@
       "technical": false
     },
     {
-      "id": "ragq_164000",
+      "id": "ragq_164000_01",
       "query": "[PERSON_REDACTED] уж, идите вы на хрен [PERSON_REDACTED]. [PERSON_REDACTED] телеграм важнее [PERSON_REDACTED] два [PERSON_REDACTED] . [PERSON_REDACTED] хотел [PERSON_REDACTED] , [PERSON_REDACTED] знали. [PERSON_REDACTED] воняют громче [PERSON_REDACTED] те, [PERSON_REDACTED] знал за [PERSON_REDACTED] голосовать, на кой [PERSON_REDACTED] ?",
       "hits": [
         "rag_kb_164000_00",
@@ -1110,7 +1110,7 @@
       "technical": false
     },
     {
-      "id": "ragq_164791",
+      "id": "ragq_164791_02",
       "query": "Переобувания - часть [PERSON_REDACTED] ? [PERSON_REDACTED]",
       "hits": [
         "rag_kb_344763",
@@ -1132,7 +1132,7 @@
       "technical": false
     },
     {
-      "id": "ragq_165745",
+      "id": "ragq_165745_02",
       "query": "Эмм. [PERSON_REDACTED] за [PERSON_REDACTED] , [PERSON_REDACTED] яблочникам не доступны они.\n\nТакже [PERSON_REDACTED] яблочникам заблочили [PERSON_REDACTED], [PERSON_REDACTED] вроде [PERSON_REDACTED] хранятся в 1 БД. [PERSON_REDACTED] ПК, [PERSON_REDACTED] и яблока БД [PERSON_REDACTED]?",
       "hits": [
         "rag_kb_165745_00",
@@ -1154,7 +1154,7 @@
       "technical": false
     },
     {
-      "id": "ragq_166145",
+      "id": "ragq_166145_02",
       "query": "[PERSON_REDACTED] шарит, следует ли сейчас валюту покупать? Война [PERSON_REDACTED] на [PERSON_REDACTED] .",
       "hits": [
         "rag_kb_353147",
@@ -1176,7 +1176,7 @@
       "technical": false
     },
     {
-      "id": "ragq_175726",
+      "id": "ragq_175726_02",
       "query": "какие страшные [PERSON_REDACTED] на самокатах? \nhttps://iz.ru/1403565/2022-10-03/opublikovana-neozhidannaia-statistika-dtp-s-velosipedami-i-elektrosamokatami",
       "hits": [
         "rag_kb_175726_00",
@@ -1264,7 +1264,7 @@
       "technical": false
     },
     {
-      "id": "ragq_213778",
+      "id": "ragq_213778_02",
       "query": "[PERSON_REDACTED], [PERSON_REDACTED] сейчас? [PERSON_REDACTED] 4 [PERSON_REDACTED] российиские власти боятся своих граждан, сажая за смайлики и пустые листочки, убивая в тюрьмах [PERSON_REDACTED] способом. [PERSON_REDACTED] до войны [PERSON_REDACTED] ([PERSON_REDACTED] в 2018), [PERSON_REDACTED] именно [PERSON_REDACTED].",
       "hits": [
         "rag_kb_213778_00",
