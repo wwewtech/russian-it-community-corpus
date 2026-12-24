@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`mypy --strict` in CI (Python 3.12) failed on an unused `# type: ignore[assignment]`** in `scripts/build_rag_benchmark.py` that was only needed on Python 3.13; replaced by `cast(list[dict[str, Any]], ...)`.
 
 ### Notes
+- **Published as v12.5.0** (2026-12-24): tag `v12.5.0` on `40371b4`, GitHub Release with 5 assets, release CI **22 success, 1 skipped** — `Release Dry Run (read-only)`, `Release to Hugging Face Hub`, all test/typecheck/lint/security/docs/validation jobs green; the single skip is `Docker Build & Push`, which the workflow only runs on `push`/`pull_request`, not on `release`. Full local suite before release: **1,264 passed, 6 skipped**, coverage **91.39%**; `mypy --strict` clean (123 files); `mkdocs build --strict` OK.
 - Report: `reports/RAG_RETRIEVAL_UPGRADE.md`; docs: `docs/user-guide/rag-pipeline.md`, `docs/cli/commands.md`, `README.md`; full numbers: `reports/rag_final_eval.json`.
 - Baseline benchmark scripts and dense experiments remain in gitignored `logs/` as historical artifacts; production code does not depend on them.
 - The premise of a "20–30 second" TF-IDF baseline was **not** confirmed: the measured old-pipeline median was 7.71 s. The benchmark's `root` set is title-visible and is not a clean knowledge-retrieval evaluation; see the report for caveats.
