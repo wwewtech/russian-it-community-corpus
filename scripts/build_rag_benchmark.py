@@ -32,7 +32,7 @@ import re
 from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pandas as pd
 
@@ -119,7 +119,7 @@ def _pair_records(
     pairs["q"] = pairs["text_clean"].astype(str)
     pairs["a"] = pairs["text_clean_r"].astype(str)
 
-    pair_records: list[dict[str, Any]] = pairs.to_dict("records")  # type: ignore[assignment]
+    pair_records = cast(list[dict[str, Any]], pairs.to_dict("records"))
     for rec in pair_records:
         chunks = thread_chunks.get(int(rec["thread_id"]), [])
         qn = _norm(str(rec["q"]))[:80]
