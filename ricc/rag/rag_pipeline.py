@@ -37,6 +37,7 @@ import hashlib
 import json
 import logging
 import re
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -244,6 +245,34 @@ def _is_missing_scalar(value: Any) -> bool:
     return bool(missing) if isinstance(missing, (bool, np.bool_)) else False
 
 
+def _is_hashable(value: Any) -> bool:
+    """True when ``value`` can be used as a set/dict key."""
+    try:
+        hash(value)
+    except TypeError:
+        return False
+    return True
+
+
+def _normalize_domain_filter(value: Any) -> str | None:
+    """Only a non-empty string is a usable domain filter.
+
+    Anything else (``None``, a list, a dict, an int) would either match no
+    domain or raise ``TypeError: unhashable type`` in the membership checks, so
+    it degrades to the documented "filter matches nothing -> unfiltered" path.
+    """
+    return value if isinstance(value, str) and value else None
+
+
+def _coerce_top_k(value: Any) -> int:
+    """Best-effort integer top_k; invalid values (None/NaN/inf/list) mean "no results"."""
+    try:
+        converted = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+    return converted if converted > 0 else 0
+
+
 def _extract_keywords(query: str) -> list[str]:
     """Keyword coverage terms (>=3 chars, max 10) used by the lexical score."""
     return [w.lower() for w in _TOKEN_RE.findall(query.lower())][:10]
@@ -319,6 +348,9 @@ class LocalRAGPipeline:
         self._bm25_build_sec: float = 0.0
         self._bm25_loaded_from_cache: bool = False
         self._bm25_attempted = False
+        # Serializes the lazy index build so concurrent first searches wait for
+        # one build instead of silently falling back to the slow lexical path.
+        self._bm25_lock = threading.Lock()
         self._thread_next: dict[str, str] = {}
         self._ids: list[str] = []
         self._titles: list[str] = []
@@ -357,10 +389,12 @@ class LocalRAGPipeline:
         self._contents = df["content"].astype(str).tolist() if "content" in df.columns else [""] * n
         self._domains = df["topic_domain"].tolist() if "topic_domain" in df.columns else ["general"] * n
         # A filter that matches nothing falls back to the unfiltered base (legacy behavior).
-        self._domains_present = {d for d in self._domains if not _is_missing_scalar(d)}
+        # Only hashable, non-missing values can be map keys: a corrupt cell (a
+        # list/dict) keeps the chunk searchable but is left out of the filter.
+        self._domains_present = {d for d in self._domains if not _is_missing_scalar(d) and _is_hashable(d)}
         self._domain_rows_map = {}
         for index, domain in enumerate(self._domains):
-            if _is_missing_scalar(domain):
+            if _is_missing_scalar(domain) or not _is_hashable(domain):
                 continue
             self._domain_rows_map.setdefault(domain, set()).add(index)
         self._row_of = {cid: i for i, cid in enumerate(self._ids)}
@@ -375,13 +409,11 @@ class LocalRAGPipeline:
         threads = df["thread_id"].tolist()
         grouped: dict[Any, list[str]] = {}
         for cid, tid in zip(ids, threads, strict=True):
-            if _is_missing_scalar(tid):
+            if _is_missing_scalar(tid) or not _is_hashable(tid):
+                # Missing or corrupt thread id: keep the chunk searchable, but
+                # do not add it to the thread graph.
                 continue
-            try:
-                grouped.setdefault(tid, []).append(cid)
-            except TypeError:
-                # Unhashable thread id (corrupt column): keep the chunk, skip expansion.
-                continue
+            grouped.setdefault(tid, []).append(cid)
         for chunk_ids in grouped.values():
             if len(chunk_ids) < 2:
                 continue
@@ -439,12 +471,25 @@ class LocalRAGPipeline:
         return {"parquet_size": stat.st_size, "parquet_mtime_ns": stat.st_mtime_ns, "n_docs": len(self.df_kb)}
 
     def _ensure_bm25(self) -> bool:
-        """Build (or load from cache) the global BM25 matrix. Returns success."""
+        """Build (or load from cache) the global BM25 matrix. Returns success.
+
+        The build is serialized: a second thread that calls ``search`` while the
+        first is building waits for that build and then reuses the index instead
+        of observing ``_bm25_attempted`` and degrading to lexical for the rest
+        of its life.
+        """
         if self._bm25 is not None:
             return True
-        if self._bm25_attempted:
-            return False
-        self._bm25_attempted = True
+        with self._bm25_lock:
+            if self._bm25 is not None:
+                return True
+            if self._bm25_attempted:
+                return False
+            self._bm25_attempted = True
+            return self._build_or_load_bm25()
+
+    def _build_or_load_bm25(self) -> bool:
+        """Actual build/load under ``_bm25_lock``."""
         if self.df_kb.empty or "content" not in self.df_kb.columns:
             return False
         if np is None:  # pragma: no cover - numpy missing
@@ -489,7 +534,8 @@ class LocalRAGPipeline:
             if meta.get("k1") != _BM25_K1 or meta.get("b") != _BM25_B:
                 return False
             ids = [str(x) for x in meta.get("ids", [])]
-            if len(ids) != len(self.df_kb) or set(ids) != set(self.df_kb["chunk_id"].astype(str)):
+            expected_ids = self.df_kb["chunk_id"].astype(str).tolist()
+            if len(ids) != len(expected_ids) or ids != expected_ids:
                 return False
             matrix = sp.load_npz(npz_path)
             if matrix.shape[0] != len(ids):
@@ -564,7 +610,13 @@ class LocalRAGPipeline:
             npz_path.parent.mkdir(parents=True, exist_ok=True)
             import scipy.sparse as sp
 
-            sp.save_npz(npz_path, matrix)
+            # Write both files to temporary names first and only then replace
+            # the cache pair, so a crash mid-write cannot leave a truncated
+            # .npz next to a valid .json (or vice versa). Readers that see a
+            # half-written pair still fail the validation below and rebuild.
+            tmp_npz = npz_path.with_name(f"{npz_path.stem}.tmp.npz")
+            tmp_meta = meta_path.with_name(f"{meta_path.stem}.tmp.json")
+            sp.save_npz(tmp_npz, matrix)
             meta = {
                 "version": _CACHE_VERSION,
                 "k1": _BM25_K1,
@@ -577,10 +629,20 @@ class LocalRAGPipeline:
                 "vocab": vocab,
                 **_parse_fingerprint(self._parquet_fingerprint()),
             }
-            meta_path.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8", newline="\n")
+            tmp_meta.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8", newline="\n")
+            tmp_npz.replace(npz_path)
+            tmp_meta.replace(meta_path)
             logger.info("Saved BM25 index cache to %s.", npz_path)
         except Exception as exc:  # cache is an optimization, never a failure
             logger.warning("Could not write BM25 cache (%s); continuing without it.", exc)
+            # Best-effort cleanup of a half-written pair so the next loader
+            # does not trip over an orphan temp file.
+            for candidate in (locals().get("tmp_npz"), locals().get("tmp_meta")):
+                try:
+                    if candidate is not None and Path(candidate).exists():
+                        Path(candidate).unlink()
+                except OSError:
+                    pass
 
     # ------------------------------------------------------------------ search
     def search(
@@ -592,12 +654,18 @@ class LocalRAGPipeline:
         *,
         expand: bool = True,
     ) -> list[dict[str, Any]]:
-        """Retrieve top-k chunks. Never raises on retrieval errors — returns []."""
+        """Retrieve top-k chunks. Never raises on retrieval errors — returns [].
+
+        ``top_k`` and ``domain_filter`` are normalized defensively: an invalid
+        top_k yields ``[]``, and a non-string/empty domain filter follows the
+        documented "unknown domain -> unfiltered" fallback instead of raising.
+        """
         if not isinstance(query, str) or not query.strip():
             return []
-        top_k = int(top_k)
+        top_k = _coerce_top_k(top_k)
         if top_k <= 0:
             return []
+        domain_filter = _normalize_domain_filter(domain_filter)
         keywords = _extract_keywords(query)
         if not keywords:
             return []
@@ -831,11 +899,17 @@ class LocalRAGPipeline:
         }
 
     def format_rag_prompt(self, user_query: str, retrieved_contexts: list[dict[str, Any]]) -> str:
-        """Format retrieved context into an augmented prompt for the LLM."""
+        """Format retrieved context into an augmented prompt for the LLM.
+
+        Missing keys in a retrieved context are tolerated (empty strings) so a
+        malformed hit can never crash prompt assembly.
+        """
         if not retrieved_contexts:
             return user_query
         context_str = "\n\n---\n\n".join(
-            f"[Контекст из базы знаний #{i + 1} | {c['title']} ({c['date_range']})]:\n{c['content']}"
+            f"[Контекст из базы знаний #{i + 1} | {c.get('title', '')} ({c.get('date_range', '')})]:\n{c.get('content', '')}"
+            if isinstance(c, dict)
+            else f"[Контекст из базы знаний #{i + 1}]:\n{c}"
             for i, c in enumerate(retrieved_contexts)
         )
         return (
