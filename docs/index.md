@@ -15,7 +15,7 @@
 - **Drift Monitoring**: PSI + Jensen-Shannon + Vocabulary Jaccard with thresholds
 - **SLO Gate**: Fail-closed privacy, fail-open informational — SHIP/HOLD verdicts
 - **LoRA Training**: Multi-model batch training with typed GPU/ML error taxonomy & model zoo
-- **RAG Pipeline**: Hybrid lexical pre-filter + per-query TF-IDF cosine re-rank (CPU-only)
+- **RAG Pipeline**: global BM25 + lexical re-rank + forward thread expansion over 345.8k chunks (~17 ms/query, CPU-only)
 - **Observability**: Structured logging (structlog) + Prometheus metrics + Grafana stack
 - **Typed Exceptions**: Complete error hierarchy with GPU/ML taxonomy, context & recoverability
 

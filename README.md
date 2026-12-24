@@ -93,7 +93,7 @@ The platform produces datasets for instruction fine-tuning, direct preference op
 | Thread DAG | `ricc/graph/` | Reconstructs conversational trees and extracts multi-turn dialogues |
 | Multi-Export | `ricc/exporter/` | Serializes outputs into Apache Parquet with zstd compression and JSONL formats |
 | Analytics | `ricc/analytics/` | Computes Shannon entropy, temporal patterns, social graphs, and vocabulary stats |
-| Local LoRA and RAG | `ricc/lora/`, `ricc/rag/` | Provides PEFT training for RTX 3060 and hybrid lexical + TF-IDF retrieval over 345.8k chunks (no embedding model, no vector database) |
+| Local LoRA and RAG | `ricc/lora/`, `ricc/rag/` | Provides PEFT training for RTX 3060 and global BM25 + lexical re-rank + forward thread expansion over 345.8k chunks (~17 ms/query; no embedding model, no vector database) |
 
 ---
 
@@ -375,7 +375,7 @@ available only as explicitly selected local experiments, with a warning.
 │   ├── taxonomy/               # Domain classifiers and keyword taggers
 │   ├── exporter/               # Apache Parquet and JSONL serializers
 │   ├── analytics/              # DeepChatAnalyzer statistical engine
-│   ├── rag/                    # Hybrid lexical + TF-IDF retrieval and prompt augmentation
+│   ├── rag/                    # BM25 + lexical re-rank + thread expansion and prompt augmentation
 │   ├── lora/                   # PEFT training and inference scripts
 │   ├── evaluation/             # Benchmark comparator
 │   └── validation/             # PII auditor and domain benchmarks

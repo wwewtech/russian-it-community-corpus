@@ -84,8 +84,12 @@ Interactive session: loads model + optional LoRA adapter
 ## rag
 
 ```
-python cli.py rag QUERY [--top-k N]
+python cli.py rag QUERY [--top-k N] [--mode hybrid|lexical|tfidf] [--no-expand]
 ```
 
-One-shot hybrid search over the knowledge base; prints title, domain,
-score and content per hit.
+One-shot search over the 345.8k-chunk knowledge base; prints retriever,
+search time, title, domain, score and content per hit. Default mode is
+`hybrid` (BM25 + lexical re-rank) with forward thread expansion enabled;
+`--no-expand` returns only directly ranked chunks. The BM25 index is built on
+first use (~27 s on 345k chunks) and cached under
+`dataset_output/intermediate/rag_index/`; later runs load it in <1 s.

@@ -258,10 +258,10 @@ class TestRAGPipelineSearch(unittest.TestCase):
         self.pipeline.search("kafka", top_k=3, mode="lexical")
         self.assertEqual(self.pipeline.retriever, "lexical")
 
-    def test_hybrid_mode_uses_tfidf_when_available(self):
-        """Hybrid mode uses TF-IDF when sklearn available and enough candidates."""
+    def test_hybrid_mode_uses_bm25_when_available(self):
+        """Hybrid mode uses the BM25 index (or lexical fallback when unavailable)."""
         self.pipeline.search("kafka idempotent producer", top_k=3, mode="hybrid")
-        self.assertIn(self.pipeline.retriever, ["lexical", "hybrid-tfidf"])
+        self.assertIn(self.pipeline.retriever, ["lexical", "hybrid-bm25"])
 
     def test_search_on_empty_kb(self):
         """Search on empty knowledge base returns empty list."""

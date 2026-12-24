@@ -1,0 +1,208 @@
+{
+  "benchmark": {
+    "root": "425 thread-root questions, title-visible by construction (the KB copies the thread root into chunk titles)",
+    "followup": "5,051 non-leaky follow-up questions (7/5,051 have a title match); full set and two samples",
+    "top_k": 10,
+    "metric_note": "answer@10 = any gold reply chunk in top 10; mrr = mean reciprocal rank of first gold chunk; root MRR excludes the question chunk like the baseline; expanded@10 = same after forward thread expansion. thread_context_hit@10 = any returned chunk belongs to the gold thread (includes the question chunk on the root set)."
+  },
+  "retriever": {
+    "name": "BM25 (title+content, raw tokens, 80k vocab) + lexical keyword re-rank + forward thread expansion",
+    "mode_hybrid": "hybrid-bm25",
+    "mode_lexical": "lexical",
+    "mode_tfidf": "hybrid-tfidf (BM25 candidates + per-query TF-IDF cosine re-rank)",
+    "expansion": "forward neighbour only (chunk i -> i+1 within the same thread), interleaved after each ranked hit",
+    "config": {
+      "k1": 1.2,
+      "b": 0.75,
+      "min_df": 2,
+      "max_features": 80000,
+      "candidates": 500,
+      "max_query_terms": 12
+    }
+  },
+  "timing": {
+    "kb_load_sec": 2.22,
+    "first_search_sec": 0.75,
+    "bm25_build_sec": 27.2,
+    "bm25_loaded_from_cache": true,
+    "cache_dir": "D:\\russian-it-community-corpus\\dataset_output\\intermediate\\rag_index"
+  },
+  "baseline": {
+    "note": "Measured with the previous per-query str.contains pre-filter + per-query TF-IDF LocalRAGPipeline.",
+    "root": {
+      "n": 425,
+      "strict_recall@10": 11.3,
+      "strict_mrr": 0.0538,
+      "thread_context_hit@10": 95.3,
+      "top1_question_chunk": 342,
+      "median_sec": 7.71,
+      "p90_sec": 9.28,
+      "total_min": 54.6
+    },
+    "followup60": {
+      "n": 60,
+      "recall@10": 5.0,
+      "mrr": 0.0135,
+      "median_sec": 7.48,
+      "p90_sec": 8.69,
+      "total_min": 7.1
+    }
+  },
+  "new": {
+    "root|hybrid|expand=0": {
+      "n": 425,
+      "answer@10": 82.4,
+      "mrr": 0.7365,
+      "thread_context_hit@10": 96.2,
+      "median_ms": 17.0,
+      "p90_ms": 18.5,
+      "top1_question_chunk": 335
+    },
+    "root|hybrid|expand=1": {
+      "n": 425,
+      "answer@10": 95.5,
+      "mrr": 0.9108,
+      "thread_context_hit@10": 96.2,
+      "median_ms": 17.4,
+      "p90_ms": 19.4,
+      "top1_question_chunk": 335,
+      "expanded@10": 95.5
+    },
+    "followup60|hybrid|expand=0": {
+      "n": 60,
+      "answer@10": 3.3,
+      "mrr": 0.0117,
+      "thread_context_hit@10": 80.0,
+      "median_ms": 16.9,
+      "p90_ms": 21.0
+    },
+    "followup60|hybrid|expand=1": {
+      "n": 60,
+      "answer@10": 66.7,
+      "mrr": 0.3211,
+      "thread_context_hit@10": 80.0,
+      "median_ms": 17.8,
+      "p90_ms": 22.2,
+      "expanded@10": 66.7
+    },
+    "followup1000|hybrid|expand=0": {
+      "n": 1000,
+      "answer@10": 6.7,
+      "mrr": 0.0259,
+      "thread_context_hit@10": 81.6,
+      "median_ms": 17.3,
+      "p90_ms": 20.0
+    },
+    "followup1000|hybrid|expand=1": {
+      "n": 1000,
+      "answer@10": 71.8,
+      "mrr": 0.3482,
+      "thread_context_hit@10": 81.4,
+      "median_ms": 16.8,
+      "p90_ms": 19.2,
+      "expanded@10": 71.8
+    },
+    "followup5051|hybrid|expand=0": {
+      "n": 5051,
+      "answer@10": 6.1,
+      "mrr": 0.0233,
+      "thread_context_hit@10": 81.4,
+      "median_ms": 17.0,
+      "p90_ms": 19.6
+    },
+    "followup5051|hybrid|expand=1": {
+      "n": 5051,
+      "answer@10": 71.6,
+      "mrr": 0.3436,
+      "thread_context_hit@10": 81.1,
+      "median_ms": 17.1,
+      "p90_ms": 19.8,
+      "expanded@10": 71.6
+    },
+    "root|tfidf|expand=0": {
+      "n": 425,
+      "answer@10": 83.1,
+      "mrr": 0.7334,
+      "thread_context_hit@10": 96.9,
+      "median_ms": 89.7,
+      "p90_ms": 124.1,
+      "top1_question_chunk": 350
+    },
+    "root|tfidf|expand=1": {
+      "n": 425,
+      "answer@10": 96.2,
+      "mrr": 0.906,
+      "thread_context_hit@10": 96.7,
+      "median_ms": 89.8,
+      "p90_ms": 126.3,
+      "top1_question_chunk": 350,
+      "expanded@10": 96.2
+    },
+    "followup1000|tfidf|expand=0": {
+      "n": 1000,
+      "answer@10": 5.8,
+      "mrr": 0.0226,
+      "thread_context_hit@10": 83.1,
+      "median_ms": 76.2,
+      "p90_ms": 127.0
+    }
+  },
+  "significance": {
+    "root_baseline_vs_new_hybrid_expand0": {
+      "variant_a": "base",
+      "variant_b": "new",
+      "a_only_pass": 0,
+      "b_only_pass": 302,
+      "p_value": 0.0,
+      "significant": true
+    },
+    "root_baseline_vs_new_hybrid_expand1": {
+      "variant_a": "base",
+      "variant_b": "new",
+      "a_only_pass": 0,
+      "b_only_pass": 358,
+      "p_value": 0.0,
+      "significant": true
+    },
+    "followup60_baseline_vs_new_hybrid_expand0": {
+      "variant_a": "base",
+      "variant_b": "new",
+      "a_only_pass": 1,
+      "b_only_pass": 0,
+      "p_value": 1.0,
+      "significant": false
+    },
+    "followup60_baseline_vs_new_hybrid_expand1": {
+      "variant_a": "base",
+      "variant_b": "new",
+      "a_only_pass": 0,
+      "b_only_pass": 37,
+      "p_value": 0.0,
+      "significant": true
+    }
+  },
+  "dense_negative_result": {
+    "note": "intfloat/multilingual-e5-small dense retrieval was evaluated and rejected: it was slower, needed a 531 MB embedding matrix + 892 s one-time build, and retrieved the answer chunk far less often than BM25 (2.1% recall@10 on the root set, 0/60 on the follow-up sample).",
+    "root": {
+      "model": "intfloat/multilingual-e5-small",
+      "max_seq_length": 384,
+      "top_k": 50,
+      "recall@10": 2.1,
+      "mrr": 0.0135,
+      "top1_question_chunk": 261,
+      "elapsed_sec": 930.9
+    },
+    "followup60": {
+      "model": "intfloat/multilingual-e5-small",
+      "n": 60,
+      "top_k": 50,
+      "recall@10": 0.0,
+      "mrr": 0.0,
+      "thread_hit@10": 0.0,
+      "query_encode_ms": 4.5,
+      "dense_search_ms": 6.2,
+      "embeddings_build_sec": 891.7,
+      "note": "60-item sample = followup items[::step][:60], same sample as the baseline follow-up run"
+    }
+  }
+}

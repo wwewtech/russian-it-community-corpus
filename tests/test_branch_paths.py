@@ -481,7 +481,7 @@ class TestRagBranches(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             rag = LocalRAGPipeline(self._kb(Path(d)))
             with patch("sklearn.feature_extraction.text.TfidfVectorizer", side_effect=RuntimeError("boom")):
-                hits = rag.search("kafka producer", top_k=2)
+                hits = rag.search("kafka producer", top_k=2, mode="tfidf")
             self.assertGreater(len(hits), 0)
             self.assertEqual(rag.retriever, "lexical")
 

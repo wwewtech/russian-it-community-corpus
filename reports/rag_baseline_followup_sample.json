@@ -1,0 +1,1333 @@
+{
+  "summary": {
+    "n": 60,
+    "recall@10": 5.0,
+    "mrr": 0.0135,
+    "median_sec": 7.48,
+    "p90_sec": 8.69,
+    "total_min": 7.1
+  },
+  "records": [
+    {
+      "id": "ragq_000340",
+      "query": "[PERSON_REDACTED], [PERSON_REDACTED] ты достиг [PERSON_REDACTED] уровня [PERSON_REDACTED]? [PERSON_REDACTED] , гениально",
+      "hits": [
+        "rag_kb_410828",
+        "rag_kb_483797",
+        "rag_kb_413605",
+        "rag_kb_300707",
+        "rag_kb_200548",
+        "rag_kb_058132",
+        "rag_kb_297549",
+        "rag_kb_120302",
+        "rag_kb_301124",
+        "rag_kb_010138"
+      ],
+      "gold": [
+        "rag_kb_000340_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 8.21,
+      "technical": false
+    },
+    {
+      "id": "ragq_031715",
+      "query": "Посоветуйте [PERSON_REDACTED] ищете джунов? [PERSON_REDACTED] нужны с горящими [PERSON_REDACTED]",
+      "hits": [
+        "rag_kb_031715_00",
+        "rag_kb_167746",
+        "rag_kb_328207",
+        "rag_kb_057837",
+        "rag_kb_264094",
+        "rag_kb_264237",
+        "rag_kb_279896",
+        "rag_kb_281790",
+        "rag_kb_298976",
+        "rag_kb_430173"
+      ],
+      "gold": [
+        "rag_kb_031715_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 8.54,
+      "technical": false
+    },
+    {
+      "id": "ragq_033355",
+      "query": "я же дал лекарство - разве [PERSON_REDACTED]? 99% уверен, поможет",
+      "hits": [
+        "rag_kb_033355_00",
+        "rag_kb_170059",
+        "rag_kb_029025_00",
+        "rag_kb_093860_00",
+        "rag_kb_072752",
+        "rag_kb_158908",
+        "rag_kb_079971_01",
+        "rag_kb_080916_00",
+        "rag_kb_195115_01",
+        "rag_kb_474732"
+      ],
+      "gold": [
+        "rag_kb_033355_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 9.09,
+      "technical": false
+    },
+    {
+      "id": "ragq_035158",
+      "query": "А нанять [PERSON_REDACTED] главбуха у [PERSON_REDACTED] получится? HR бух учет [PERSON_REDACTED]? [PERSON_REDACTED] НК РФ на [PERSON_REDACTED] читает?",
+      "hits": [
+        "rag_kb_035158_00",
+        "rag_kb_035158_01",
+        "rag_kb_050715",
+        "rag_kb_243013",
+        "rag_kb_050815_02",
+        "rag_kb_057617",
+        "rag_kb_051130_03",
+        "rag_kb_056576_00",
+        "rag_kb_250974",
+        "rag_kb_059572_01"
+      ],
+      "gold": [
+        "rag_kb_035158_01"
+      ],
+      "rank": 2,
+      "elapsed_sec": 7.88,
+      "technical": false
+    },
+    {
+      "id": "ragq_037493",
+      "query": "Вы [PERSON_REDACTED] серьезно не понимаете, [PERSON_REDACTED] ИП, [PERSON_REDACTED] уход от [PERSON_REDACTED]? В [PERSON_REDACTED] случаев [PERSON_REDACTED] даже судебные иски за нарушение трудового [PERSON_REDACTED]. [PERSON_REDACTED] искать [PERSON_REDACTED]-то [PERSON_REDACTED] смысл, [PERSON_REDACTED] прозаично",
+      "hits": [
+        "rag_kb_037493_01",
+        "rag_kb_356964",
+        "rag_kb_340360",
+        "rag_kb_442726",
+        "rag_kb_400418",
+        "rag_kb_159711",
+        "rag_kb_042136",
+        "rag_kb_064448",
+        "rag_kb_059083_00",
+        "rag_kb_241562"
+      ],
+      "gold": [
+        "rag_kb_037493_02"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.66,
+      "technical": false
+    },
+    {
+      "id": "ragq_040430",
+      "query": "Кстати. [PERSON_REDACTED] -нибудь [PERSON_REDACTED]?)\nА то мы флаттер [PERSON_REDACTED] мобилы хочем использовать, но увидели [PERSON_REDACTED] и в [PERSON_REDACTED] он [PERSON_REDACTED]",
+      "hits": [
+        "rag_kb_040430_00",
+        "rag_kb_060496",
+        "rag_kb_005367",
+        "rag_kb_392552",
+        "rag_kb_276980",
+        "rag_kb_188682",
+        "rag_kb_273833",
+        "rag_kb_156621",
+        "rag_kb_125861",
+        "rag_kb_149700"
+      ],
+      "gold": [
+        "rag_kb_040430_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.98,
+      "technical": false
+    },
+    {
+      "id": "ragq_042882",
+      "query": "[PERSON_REDACTED] создать [PERSON_REDACTED] файл, сможете подсказать?",
+      "hits": [
+        "rag_kb_360333",
+        "rag_kb_042882_00",
+        "rag_kb_263213",
+        "rag_kb_467936",
+        "rag_kb_071427",
+        "rag_kb_416079",
+        "rag_kb_027392",
+        "rag_kb_065460",
+        "rag_kb_264504",
+        "rag_kb_253874"
+      ],
+      "gold": [
+        "rag_kb_042882_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.15,
+      "technical": false
+    },
+    {
+      "id": "ragq_046941",
+      "query": "[PERSON_REDACTED] не курсор а [PERSON_REDACTED] ИИ которую пользуешь. Причем [PERSON_REDACTED] курсор? [PERSON_REDACTED] и редактор",
+      "hits": [
+        "rag_kb_046941_00",
+        "rag_kb_265625",
+        "rag_kb_059031",
+        "rag_kb_009166",
+        "rag_kb_024403",
+        "rag_kb_057317",
+        "rag_kb_057085_00",
+        "rag_kb_358313",
+        "rag_kb_239535",
+        "rag_kb_274016"
+      ],
+      "gold": [
+        "rag_kb_046941_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.74,
+      "technical": false
+    },
+    {
+      "id": "ragq_052061",
+      "query": "Правильно я понимаю, [PERSON_REDACTED] я захожу в кафе и [PERSON_REDACTED] кормят, невежливые официанты и [PERSON_REDACTED] далее, то я не могу говорить [PERSON_REDACTED] них [PERSON_REDACTED]? Я же, умник, не открывал кафе и не вкладывал свои бабульки?",
+      "hits": [
+        "rag_kb_052061_00",
+        "rag_kb_298511",
+        "rag_kb_050517",
+        "rag_kb_250393",
+        "rag_kb_271940",
+        "rag_kb_097169_02",
+        "rag_kb_184695_02",
+        "rag_kb_034081",
+        "rag_kb_002801",
+        "rag_kb_040406_00"
+      ],
+      "gold": [
+        "rag_kb_052061_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 8.52,
+      "technical": false
+    },
+    {
+      "id": "ragq_054805",
+      "query": "[PERSON_REDACTED] с [PERSON_REDACTED] битка?",
+      "hits": [
+        "rag_kb_427395",
+        "rag_kb_061579",
+        "rag_kb_346934",
+        "rag_kb_160173",
+        "rag_kb_206531",
+        "rag_kb_344458",
+        "rag_kb_185255",
+        "rag_kb_118218",
+        "rag_kb_335507",
+        "rag_kb_162507"
+      ],
+      "gold": [
+        "rag_kb_054805_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 3.52,
+      "technical": false
+    },
+    {
+      "id": "ragq_057732",
+      "query": "Вы за [PERSON_REDACTED] вроде бы работаете, Не? Жду не дождусь наверное [PERSON_REDACTED] деятельность [PERSON_REDACTED] максимально алгоритмизируема и [PERSON_REDACTED] снизится потому [PERSON_REDACTED] бухгалтерия [PERSON_REDACTED] меньше [PERSON_REDACTED] жрать.",
+      "hits": [
+        "rag_kb_057732_01",
+        "rag_kb_016588",
+        "rag_kb_403349",
+        "rag_kb_088049",
+        "rag_kb_104826",
+        "rag_kb_159570",
+        "rag_kb_291263",
+        "rag_kb_154424_00",
+        "rag_kb_083967_00",
+        "rag_kb_180055"
+      ],
+      "gold": [
+        "rag_kb_057732_02"
+      ],
+      "rank": null,
+      "elapsed_sec": 9.53,
+      "technical": true
+    },
+    {
+      "id": "ragq_059425",
+      "query": "[PERSON_REDACTED], [PERSON_REDACTED] , [PERSON_REDACTED] эти [PERSON_REDACTED] будут появляться? [PERSON_REDACTED], [PERSON_REDACTED] предположения, [PERSON_REDACTED] синьоры будут появляться? Из [PERSON_REDACTED]?",
+      "hits": [
+        "rag_kb_166901",
+        "rag_kb_032427",
+        "rag_kb_006158",
+        "rag_kb_178094",
+        "rag_kb_033630",
+        "rag_kb_037278",
+        "rag_kb_200608_01",
+        "rag_kb_090509",
+        "rag_kb_357082",
+        "rag_kb_076473"
+      ],
+      "gold": [
+        "rag_kb_059425_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 8.39,
+      "technical": false
+    },
+    {
+      "id": "ragq_071546",
+      "query": "[PERSON_REDACTED], [PERSON_REDACTED] джава [PERSON_REDACTED] ле [PERSON_REDACTED] гошки?\nУ гошников сейчас батхерт [PERSON_REDACTED]🫢",
+      "hits": [
+        "rag_kb_071546_00",
+        "rag_kb_065419",
+        "rag_kb_239700",
+        "rag_kb_033055",
+        "rag_kb_372699",
+        "rag_kb_254785",
+        "rag_kb_061113",
+        "rag_kb_061428",
+        "rag_kb_254983",
+        "rag_kb_061426"
+      ],
+      "gold": [
+        "rag_kb_071546_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 3.99,
+      "technical": false
+    },
+    {
+      "id": "ragq_074214",
+      "query": "давайте не раздувать демагогию\n[PERSON_REDACTED] возьмём критерий гигиены\nв [PERSON_REDACTED] 98% туалетов оборудованы [PERSON_REDACTED] подмывания? в бангкоке [PERSON_REDACTED] копенгагене?",
+      "hits": [
+        "rag_kb_074214_00",
+        "rag_kb_224608",
+        "rag_kb_457422",
+        "rag_kb_206135",
+        "rag_kb_010989",
+        "rag_kb_441041",
+        "rag_kb_250012",
+        "rag_kb_118078",
+        "rag_kb_354371",
+        "rag_kb_056077"
+      ],
+      "gold": [
+        "rag_kb_074214_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.91,
+      "technical": false
+    },
+    {
+      "id": "ragq_076008",
+      "query": "[PERSON_REDACTED], а ты разве не рекламировал зикр? [PERSON_REDACTED] стоит [PERSON_REDACTED] подписчикам [PERSON_REDACTED] не стоит [PERSON_REDACTED] приобретать и подождать [PERSON_REDACTED] по поводу [PERSON_REDACTED] , [PERSON_REDACTED] и в принципе [PERSON_REDACTED] автопрома?",
+      "hits": [
+        "rag_kb_076008_00",
+        "rag_kb_226127",
+        "rag_kb_251648",
+        "rag_kb_100453",
+        "rag_kb_078376",
+        "rag_kb_262233",
+        "rag_kb_048570",
+        "rag_kb_078746",
+        "rag_kb_079921_05",
+        "rag_kb_075941"
+      ],
+      "gold": [
+        "rag_kb_076008_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.76,
+      "technical": false
+    },
+    {
+      "id": "ragq_077251",
+      "query": "[PERSON_REDACTED] 20 симкарт🙈?",
+      "hits": [
+        "rag_kb_077251_00",
+        "rag_kb_108292",
+        "rag_kb_208512",
+        "rag_kb_274224",
+        "rag_kb_103838",
+        "rag_kb_145814",
+        "rag_kb_208827",
+        "rag_kb_096850",
+        "rag_kb_274933",
+        "rag_kb_077251_01"
+      ],
+      "gold": [
+        "rag_kb_077251_02"
+      ],
+      "rank": null,
+      "elapsed_sec": 3.11,
+      "technical": false
+    },
+    {
+      "id": "ragq_078121",
+      "query": "\"А в [PERSON_REDACTED] ? \" - [PERSON_REDACTED] операционная и экосистема, которую копируют. + [PERSON_REDACTED] -то [PERSON_REDACTED] сказано за 60гц в [PERSON_REDACTED], [PERSON_REDACTED] раз даже [PERSON_REDACTED] сказано, [PERSON_REDACTED] Гц в андройде [PERSON_REDACTED] и мегапиксели - [PERSON_REDACTED]",
+      "hits": [
+        "rag_kb_078121_04",
+        "rag_kb_449048",
+        "rag_kb_452515",
+        "rag_kb_407813",
+        "rag_kb_170205",
+        "rag_kb_088628_02",
+        "rag_kb_405911",
+        "rag_kb_091643",
+        "rag_kb_444903",
+        "rag_kb_079302"
+      ],
+      "gold": [
+        "rag_kb_078121_05",
+        "rag_kb_078121_06"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.5,
+      "technical": false
+    },
+    {
+      "id": "ragq_079164",
+      "query": "[PERSON_REDACTED] 18 не говорили чтоль?",
+      "hits": [
+        "rag_kb_543370",
+        "rag_kb_094935",
+        "rag_kb_079164_02",
+        "rag_kb_175204",
+        "rag_kb_078289_00",
+        "rag_kb_435043",
+        "rag_kb_221635",
+        "rag_kb_086677_05",
+        "rag_kb_079352",
+        "rag_kb_125280"
+      ],
+      "gold": [
+        "rag_kb_079164_03"
+      ],
+      "rank": null,
+      "elapsed_sec": 5.97,
+      "technical": false
+    },
+    {
+      "id": "ragq_079703",
+      "query": "У [PERSON_REDACTED] 11 [PERSON_REDACTED] с расходом батареи обстоят [PERSON_REDACTED]?",
+      "hits": [
+        "rag_kb_462295",
+        "rag_kb_420786",
+        "rag_kb_428888",
+        "rag_kb_288091",
+        "rag_kb_079703_12",
+        "rag_kb_369160",
+        "rag_kb_086605_00",
+        "rag_kb_243522",
+        "rag_kb_429282",
+        "rag_kb_086534_04"
+      ],
+      "gold": [
+        "rag_kb_079703_13"
+      ],
+      "rank": null,
+      "elapsed_sec": 5.72,
+      "technical": false
+    },
+    {
+      "id": "ragq_080160",
+      "query": "[PERSON_REDACTED], но [PERSON_REDACTED] в наше [PERSON_REDACTED] 1 [PERSON_REDACTED] 6 [PERSON_REDACTED] носить [PERSON_REDACTED]?",
+      "hits": [
+        "rag_kb_504091",
+        "rag_kb_111260",
+        "rag_kb_275204",
+        "rag_kb_399738",
+        "rag_kb_248163",
+        "rag_kb_504304",
+        "rag_kb_385709",
+        "rag_kb_193549",
+        "rag_kb_070065",
+        "rag_kb_095147_01"
+      ],
+      "gold": [
+        "rag_kb_080160_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 6.8,
+      "technical": false
+    },
+    {
+      "id": "ragq_080960",
+      "query": "[PERSON_REDACTED], государи [PERSON_REDACTED] скажут, [PERSON_REDACTED] они [PERSON_REDACTED] заблокируют? Хотя [PERSON_REDACTED]. [PERSON_REDACTED] уродам, [PERSON_REDACTED] в [PERSON_REDACTED] , плевать на [PERSON_REDACTED] и [PERSON_REDACTED]",
+      "hits": [
+        "rag_kb_080960_00",
+        "rag_kb_432924",
+        "rag_kb_301268",
+        "rag_kb_095990_00",
+        "rag_kb_096876_02",
+        "rag_kb_054220",
+        "rag_kb_495277",
+        "rag_kb_380097",
+        "rag_kb_380781",
+        "rag_kb_095248_00"
+      ],
+      "gold": [
+        "rag_kb_080960_02"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.01,
+      "technical": false
+    },
+    {
+      "id": "ragq_081783",
+      "query": "[PERSON_REDACTED] обновления пропала [PERSON_REDACTED] выключения этих режимов , у [PERSON_REDACTED] же ?",
+      "hits": [
+        "rag_kb_102497",
+        "rag_kb_081783_00",
+        "rag_kb_263451",
+        "rag_kb_075749",
+        "rag_kb_428610",
+        "rag_kb_182395",
+        "rag_kb_285165",
+        "rag_kb_091973_04",
+        "rag_kb_348413",
+        "rag_kb_265250"
+      ],
+      "gold": [
+        "rag_kb_081783_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.65,
+      "technical": false
+    },
+    {
+      "id": "ragq_084000",
+      "query": "С [PERSON_REDACTED] ты решил [PERSON_REDACTED] большинству он не нужен? \n[PERSON_REDACTED] раз у [PERSON_REDACTED] большинства [PERSON_REDACTED] телевика, а ширик везде [PERSON_REDACTED]",
+      "hits": [
+        "rag_kb_084000_00",
+        "rag_kb_157174",
+        "rag_kb_133287",
+        "rag_kb_036944_02",
+        "rag_kb_023072",
+        "rag_kb_111643",
+        "rag_kb_148395_00",
+        "rag_kb_094385_00",
+        "rag_kb_084000_01",
+        "rag_kb_058858_01"
+      ],
+      "gold": [
+        "rag_kb_084000_01"
+      ],
+      "rank": 9,
+      "elapsed_sec": 8.43,
+      "technical": false
+    },
+    {
+      "id": "ragq_085026",
+      "query": "[PERSON_REDACTED] прекрасно\nно [PERSON_REDACTED] пользуются [PERSON_REDACTED] ?",
+      "hits": [
+        "rag_kb_008435",
+        "rag_kb_268823",
+        "rag_kb_333275",
+        "rag_kb_285011",
+        "rag_kb_026133",
+        "rag_kb_441896",
+        "rag_kb_163528",
+        "rag_kb_112363",
+        "rag_kb_478304",
+        "rag_kb_092366"
+      ],
+      "gold": [
+        "rag_kb_085026_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.05,
+      "technical": false
+    },
+    {
+      "id": "ragq_086064",
+      "query": "Чё [PERSON_REDACTED] кож [PERSON_REDACTED]? Лично [PERSON_REDACTED] нравится, а [PERSON_REDACTED] ношу в чехле. [PERSON_REDACTED] особо [PERSON_REDACTED] равно.",
+      "hits": [
+        "rag_kb_086064_00",
+        "rag_kb_289898",
+        "rag_kb_436438",
+        "rag_kb_127313",
+        "rag_kb_157905",
+        "rag_kb_110071",
+        "rag_kb_268194",
+        "rag_kb_442553",
+        "rag_kb_025739",
+        "rag_kb_085261_01"
+      ],
+      "gold": [
+        "rag_kb_086064_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.64,
+      "technical": false
+    },
+    {
+      "id": "ragq_086944",
+      "query": "[PERSON_REDACTED]. [PERSON_REDACTED] ли [PERSON_REDACTED] в ролике об опыте эксплуатации лисяна у асафьева?",
+      "hits": [
+        "rag_kb_086944_01",
+        "rag_kb_348440",
+        "rag_kb_444310",
+        "rag_kb_417134",
+        "rag_kb_263036",
+        "rag_kb_166945",
+        "rag_kb_393038",
+        "rag_kb_086158",
+        "rag_kb_454942",
+        "rag_kb_491429"
+      ],
+      "gold": [
+        "rag_kb_086944_02"
+      ],
+      "rank": null,
+      "elapsed_sec": 5.18,
+      "technical": false
+    },
+    {
+      "id": "ragq_087899",
+      "query": "Причём [PERSON_REDACTED] оккупирована?!\nТы живут абхазы, [PERSON_REDACTED] из [PERSON_REDACTED] ленивых народов в [PERSON_REDACTED])\nПообщаетесь в [PERSON_REDACTED] с ними, [PERSON_REDACTED] в [PERSON_REDACTED] сможете убедиться :)\nОни хотят, чтоб у них [PERSON_REDACTED] и [PERSON_REDACTED] не пошевелят, чтоб [PERSON_REDACTED] -то сделать)",
+      "hits": [
+        "rag_kb_087899_00",
+        "rag_kb_076404_00",
+        "rag_kb_185361",
+        "rag_kb_290942",
+        "rag_kb_076404_01",
+        "rag_kb_086295",
+        "rag_kb_165637",
+        "rag_kb_089627_01",
+        "rag_kb_194374",
+        "rag_kb_241889"
+      ],
+      "gold": [
+        "rag_kb_087899_02"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.36,
+      "technical": false
+    },
+    {
+      "id": "ragq_089028",
+      "query": "[PERSON_REDACTED] за late [PERSON_REDACTED] ? [PERSON_REDACTED] нибудь разобрался?",
+      "hits": [
+        "rag_kb_258595",
+        "rag_kb_389037",
+        "rag_kb_068666",
+        "rag_kb_004327",
+        "rag_kb_397981",
+        "rag_kb_425963",
+        "rag_kb_261106",
+        "rag_kb_282497",
+        "rag_kb_179361",
+        "rag_kb_060838"
+      ],
+      "gold": [
+        "rag_kb_089028_03"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.13,
+      "technical": false
+    },
+    {
+      "id": "ragq_090100",
+      "query": "[PERSON_REDACTED] реакцию поставить?",
+      "hits": [
+        "rag_kb_096450",
+        "rag_kb_217695",
+        "rag_kb_170588",
+        "rag_kb_409184",
+        "rag_kb_261606",
+        "rag_kb_183306",
+        "rag_kb_182730",
+        "rag_kb_040605",
+        "rag_kb_219773",
+        "rag_kb_170868"
+      ],
+      "gold": [
+        "rag_kb_090100_04"
+      ],
+      "rank": null,
+      "elapsed_sec": 6.35,
+      "technical": false
+    },
+    {
+      "id": "ragq_090995",
+      "query": "Глупый [PERSON_REDACTED], скажите а [PERSON_REDACTED] в режиме полета, то он не прослушивает?",
+      "hits": [
+        "rag_kb_090995_01",
+        "rag_kb_106783",
+        "rag_kb_081677",
+        "rag_kb_366613",
+        "rag_kb_111358",
+        "rag_kb_012169",
+        "rag_kb_185402",
+        "rag_kb_188282",
+        "rag_kb_129823",
+        "rag_kb_391235"
+      ],
+      "gold": [
+        "rag_kb_090995_02"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.3,
+      "technical": false
+    },
+    {
+      "id": "ragq_091775",
+      "query": "А [PERSON_REDACTED] вообще выгоднее [PERSON_REDACTED] сейчас? [LOCATION_REDACTED], вьетнам, оаэ?? [PERSON_REDACTED] с [PERSON_REDACTED]",
+      "hits": [
+        "rag_kb_370621",
+        "rag_kb_091775_00",
+        "rag_kb_073506",
+        "rag_kb_145548",
+        "rag_kb_170037",
+        "rag_kb_147574",
+        "rag_kb_056026",
+        "rag_kb_084032",
+        "rag_kb_049580",
+        "rag_kb_123123"
+      ],
+      "gold": [
+        "rag_kb_091775_02"
+      ],
+      "rank": null,
+      "elapsed_sec": 9.41,
+      "technical": false
+    },
+    {
+      "id": "ragq_092685",
+      "query": "[PERSON_REDACTED] кушать [PERSON_REDACTED] нечего [PERSON_REDACTED], одно кредиты и [PERSON_REDACTED], [PERSON_REDACTED] вообще [PERSON_REDACTED]? Работать [PERSON_REDACTED]",
+      "hits": [
+        "rag_kb_092685_00",
+        "rag_kb_052730",
+        "rag_kb_071463_01",
+        "rag_kb_036088",
+        "rag_kb_164385",
+        "rag_kb_086552",
+        "rag_kb_419345",
+        "rag_kb_387832",
+        "rag_kb_214886_01",
+        "rag_kb_051216"
+      ],
+      "gold": [
+        "rag_kb_092685_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.59,
+      "technical": false
+    },
+    {
+      "id": "ragq_093326",
+      "query": "[PERSON_REDACTED] подскажите а стоит ли [PERSON_REDACTED] на [PERSON_REDACTED] ? \nТяжел ли [PERSON_REDACTED] с айос на [PERSON_REDACTED]? \nПросьба взвешивать нормально ,с учетом [PERSON_REDACTED] сейчас сильно кострированы",
+      "hits": [
+        "rag_kb_483163",
+        "rag_kb_264464",
+        "rag_kb_268146",
+        "rag_kb_262848",
+        "rag_kb_093326_00",
+        "rag_kb_136103",
+        "rag_kb_387464",
+        "rag_kb_405875",
+        "rag_kb_080095",
+        "rag_kb_083926"
+      ],
+      "gold": [
+        "rag_kb_093326_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.48,
+      "technical": false
+    },
+    {
+      "id": "ragq_094209",
+      "query": "[PERSON_REDACTED] ? [PERSON_REDACTED] включать датчики, [PERSON_REDACTED]-то подтверждать, [PERSON_REDACTED]-то искать, [PERSON_REDACTED] быстрей и удобней?",
+      "hits": [
+        "rag_kb_094209_00",
+        "rag_kb_271675",
+        "rag_kb_438294",
+        "rag_kb_055131",
+        "rag_kb_383322",
+        "rag_kb_541611",
+        "rag_kb_135256",
+        "rag_kb_494052",
+        "rag_kb_413327",
+        "rag_kb_246767"
+      ],
+      "gold": [
+        "rag_kb_094209_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 5.64,
+      "technical": false
+    },
+    {
+      "id": "ragq_094916",
+      "query": "А результаты за 22ое декабря [PERSON_REDACTED] оглашены [PERSON_REDACTED]-то ? [PERSON_REDACTED] о [PERSON_REDACTED] написать",
+      "hits": [
+        "rag_kb_094916_10",
+        "rag_kb_432362",
+        "rag_kb_342456",
+        "rag_kb_092308",
+        "rag_kb_364696",
+        "rag_kb_273918",
+        "rag_kb_198859",
+        "rag_kb_274046",
+        "rag_kb_125300",
+        "rag_kb_189066"
+      ],
+      "gold": [
+        "rag_kb_094916_11"
+      ],
+      "rank": null,
+      "elapsed_sec": 6.47,
+      "technical": false
+    },
+    {
+      "id": "ragq_095725",
+      "query": "Я [PERSON_REDACTED] из [PERSON_REDACTED], [PERSON_REDACTED] верит, [PERSON_REDACTED] «[PERSON_REDACTED] часто встречаются» - мягко говоря преувеличение. \n\nРасскажите [PERSON_REDACTED], [PERSON_REDACTED] вирус [PERSON_REDACTED] попасть в [PERSON_REDACTED]?",
+      "hits": [
+        "rag_kb_105111",
+        "rag_kb_265059",
+        "rag_kb_243049",
+        "rag_kb_471818",
+        "rag_kb_083900",
+        "rag_kb_042144",
+        "rag_kb_046453",
+        "rag_kb_247837",
+        "rag_kb_064791",
+        "rag_kb_403765"
+      ],
+      "gold": [
+        "rag_kb_095725_02"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.0,
+      "technical": false
+    },
+    {
+      "id": "ragq_096274",
+      "query": "[PERSON_REDACTED] реально [PERSON_REDACTED] ?\n[PERSON_REDACTED] плей стор и гелакси стор?\nВы серьезно ?",
+      "hits": [
+        "rag_kb_307765",
+        "rag_kb_096274_00",
+        "rag_kb_465918",
+        "rag_kb_517093",
+        "rag_kb_173558",
+        "rag_kb_476693",
+        "rag_kb_532811",
+        "rag_kb_172212",
+        "rag_kb_052576",
+        "rag_kb_376120"
+      ],
+      "gold": [
+        "rag_kb_096274_02"
+      ],
+      "rank": null,
+      "elapsed_sec": 8.76,
+      "technical": false
+    },
+    {
+      "id": "ragq_096806",
+      "query": "[PERSON_REDACTED]-то [PERSON_REDACTED] хочет быть [PERSON_REDACTED]?",
+      "hits": [
+        "rag_kb_126668",
+        "rag_kb_191244",
+        "rag_kb_130070",
+        "rag_kb_535888",
+        "rag_kb_498888",
+        "rag_kb_472172",
+        "rag_kb_296200",
+        "rag_kb_433888",
+        "rag_kb_387218",
+        "rag_kb_071203"
+      ],
+      "gold": [
+        "rag_kb_096806_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.15,
+      "technical": false
+    },
+    {
+      "id": "ragq_097501",
+      "query": "Не многовато ли за [PERSON_REDACTED] характеристики? У [PERSON_REDACTED] 7000 мач, [PERSON_REDACTED] на 200 мегапикселей, зарядка 80 ват и стоит 35k",
+      "hits": [
+        "rag_kb_078001",
+        "rag_kb_097501_00",
+        "rag_kb_018796",
+        "rag_kb_166968",
+        "rag_kb_092944_00",
+        "rag_kb_466305",
+        "rag_kb_149570",
+        "rag_kb_117337",
+        "rag_kb_083468",
+        "rag_kb_156580"
+      ],
+      "gold": [
+        "rag_kb_097501_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 6.05,
+      "technical": false
+    },
+    {
+      "id": "ragq_098702",
+      "query": "и [PERSON_REDACTED] заряжается по [PERSON_REDACTED] электрокар?",
+      "hits": [
+        "rag_kb_098702_00",
+        "rag_kb_162914",
+        "rag_kb_166608",
+        "rag_kb_325301",
+        "rag_kb_481549",
+        "rag_kb_182540",
+        "rag_kb_535052",
+        "rag_kb_081051",
+        "rag_kb_482910",
+        "rag_kb_090890"
+      ],
+      "gold": [
+        "rag_kb_098702_02"
+      ],
+      "rank": null,
+      "elapsed_sec": 4.03,
+      "technical": false
+    },
+    {
+      "id": "ragq_125942",
+      "query": "А чё [PERSON_REDACTED]? Могу [PERSON_REDACTED] 50мп жпеги с 8р кинуть, [PERSON_REDACTED] отличий с р6+ [PERSON_REDACTED].",
+      "hits": [
+        "rag_kb_360613",
+        "rag_kb_125942_00",
+        "rag_kb_276877",
+        "rag_kb_009003",
+        "rag_kb_120533",
+        "rag_kb_544963",
+        "rag_kb_533809",
+        "rag_kb_482019",
+        "rag_kb_152171",
+        "rag_kb_252792"
+      ],
+      "gold": [
+        "rag_kb_125942_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.34,
+      "technical": false
+    },
+    {
+      "id": "ragq_138502",
+      "query": "а [PERSON_REDACTED] ВК плох то?)) да и [PERSON_REDACTED] их сравнивать, разный [PERSON_REDACTED] вообще) Ну и с [PERSON_REDACTED] зрения ВК [PERSON_REDACTED] , не тормозов не глюков я [PERSON_REDACTED] не вижу.",
+      "hits": [
+        "rag_kb_138502_00",
+        "rag_kb_518948",
+        "rag_kb_091800_00",
+        "rag_kb_097064",
+        "rag_kb_186617",
+        "rag_kb_042423",
+        "rag_kb_168659_00",
+        "rag_kb_080699_03",
+        "rag_kb_173586",
+        "rag_kb_166273_01"
+      ],
+      "gold": [
+        "rag_kb_138502_02"
+      ],
+      "rank": null,
+      "elapsed_sec": 8.5,
+      "technical": false
+    },
+    {
+      "id": "ragq_143053",
+      "query": "Блин, а [PERSON_REDACTED] в [PERSON_REDACTED] афоне [PERSON_REDACTED], [PERSON_REDACTED] стоит 800 долларов? 🥴",
+      "hits": [
+        "rag_kb_330359",
+        "rag_kb_079838",
+        "rag_kb_143053_00",
+        "rag_kb_089903",
+        "rag_kb_171416",
+        "rag_kb_145224",
+        "rag_kb_091105",
+        "rag_kb_140050",
+        "rag_kb_006454",
+        "rag_kb_092710_02"
+      ],
+      "gold": [
+        "rag_kb_143053_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.13,
+      "technical": false
+    },
+    {
+      "id": "ragq_151785",
+      "query": "Ты [PERSON_REDACTED] уходишь от [PERSON_REDACTED], [PERSON_REDACTED], [PERSON_REDACTED] ты делаешь? На [PERSON_REDACTED] ответь",
+      "hits": [
+        "rag_kb_345610",
+        "rag_kb_006196",
+        "rag_kb_196685",
+        "rag_kb_265544",
+        "rag_kb_151785_00",
+        "rag_kb_071267",
+        "rag_kb_397292",
+        "rag_kb_292762",
+        "rag_kb_294281",
+        "rag_kb_081227"
+      ],
+      "gold": [
+        "rag_kb_151785_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 5.55,
+      "technical": false
+    },
+    {
+      "id": "ragq_158543",
+      "query": "ОРРРУ [PERSON_REDACTED] ты дурачок))\nТы [PERSON_REDACTED] и не [PERSON_REDACTED] на [PERSON_REDACTED] чела [PERSON_REDACTED] \"пример [PERSON_REDACTED] Тойоты\", \"[PERSON_REDACTED] электрокара по аналогии с теслой\" и [PERSON_REDACTED] кучу [PERSON_REDACTED], ты реально отсталый [PERSON_REDACTED] прикидываешься?",
+      "hits": [
+        "rag_kb_158543_01",
+        "rag_kb_102459",
+        "rag_kb_502691",
+        "rag_kb_336715",
+        "rag_kb_270182",
+        "rag_kb_366965",
+        "rag_kb_074913",
+        "rag_kb_217693",
+        "rag_kb_086955",
+        "rag_kb_259039"
+      ],
+      "gold": [
+        "rag_kb_158543_02"
+      ],
+      "rank": null,
+      "elapsed_sec": 4.23,
+      "technical": false
+    },
+    {
+      "id": "ragq_159923",
+      "query": "[PERSON_REDACTED] а [PERSON_REDACTED] они?",
+      "hits": [
+        "rag_kb_548411",
+        "rag_kb_075249",
+        "rag_kb_540795",
+        "rag_kb_546231",
+        "rag_kb_060235",
+        "rag_kb_544153",
+        "rag_kb_541268",
+        "rag_kb_058487",
+        "rag_kb_547357",
+        "rag_kb_057530_01"
+      ],
+      "gold": [
+        "rag_kb_159923_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 5.64,
+      "technical": false
+    },
+    {
+      "id": "ragq_160952",
+      "query": "[PERSON_REDACTED] веднее, говоришь достал во [PERSON_REDACTED] у [PERSON_REDACTED] не до дна?",
+      "hits": [
+        "rag_kb_160952_03",
+        "rag_kb_340960",
+        "rag_kb_428174",
+        "rag_kb_305293",
+        "rag_kb_040388",
+        "rag_kb_106296",
+        "rag_kb_106261",
+        "rag_kb_100151",
+        "rag_kb_295078",
+        "rag_kb_035705"
+      ],
+      "gold": [
+        "rag_kb_160952_04"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.96,
+      "technical": false
+    },
+    {
+      "id": "ragq_161829",
+      "query": "[PERSON_REDACTED] знают [PERSON_REDACTED] о клиенте?",
+      "hits": [
+        "rag_kb_111902",
+        "rag_kb_352374",
+        "rag_kb_355346",
+        "rag_kb_170200",
+        "rag_kb_389813",
+        "rag_kb_286192",
+        "rag_kb_526467",
+        "rag_kb_361273",
+        "rag_kb_493731",
+        "rag_kb_313624"
+      ],
+      "gold": [
+        "rag_kb_161829_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 6.88,
+      "technical": false
+    },
+    {
+      "id": "ragq_163046",
+      "query": "[PERSON_REDACTED] диктаторские [PERSON_REDACTED] ?",
+      "hits": [
+        "rag_kb_177573",
+        "rag_kb_138753",
+        "rag_kb_170520_01",
+        "rag_kb_163046_00",
+        "rag_kb_206421",
+        "rag_kb_159544_03",
+        "rag_kb_165636_01",
+        "rag_kb_160051",
+        "rag_kb_186396_00",
+        "rag_kb_158512"
+      ],
+      "gold": [
+        "rag_kb_163046_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 3.26,
+      "technical": false
+    },
+    {
+      "id": "ragq_164000",
+      "query": "[PERSON_REDACTED] уж, идите вы на хрен [PERSON_REDACTED]. [PERSON_REDACTED] телеграм важнее [PERSON_REDACTED] два [PERSON_REDACTED] . [PERSON_REDACTED] хотел [PERSON_REDACTED] , [PERSON_REDACTED] знали. [PERSON_REDACTED] воняют громче [PERSON_REDACTED] те, [PERSON_REDACTED] знал за [PERSON_REDACTED] голосовать, на кой [PERSON_REDACTED] ?",
+      "hits": [
+        "rag_kb_164000_00",
+        "rag_kb_163791_00",
+        "rag_kb_172204",
+        "rag_kb_222635",
+        "rag_kb_030007",
+        "rag_kb_130189",
+        "rag_kb_134701",
+        "rag_kb_165939_03",
+        "rag_kb_212874",
+        "rag_kb_404876"
+      ],
+      "gold": [
+        "rag_kb_164000_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 8.1,
+      "technical": false
+    },
+    {
+      "id": "ragq_164791",
+      "query": "Переобувания - часть [PERSON_REDACTED] ? [PERSON_REDACTED]",
+      "hits": [
+        "rag_kb_344763",
+        "rag_kb_407822",
+        "rag_kb_281391",
+        "rag_kb_106296",
+        "rag_kb_261585",
+        "rag_kb_255431",
+        "rag_kb_400318",
+        "rag_kb_346824",
+        "rag_kb_342811",
+        "rag_kb_369175"
+      ],
+      "gold": [
+        "rag_kb_164791_03"
+      ],
+      "rank": null,
+      "elapsed_sec": 6.82,
+      "technical": false
+    },
+    {
+      "id": "ragq_165745",
+      "query": "Эмм. [PERSON_REDACTED] за [PERSON_REDACTED] , [PERSON_REDACTED] яблочникам не доступны они.\n\nТакже [PERSON_REDACTED] яблочникам заблочили [PERSON_REDACTED], [PERSON_REDACTED] вроде [PERSON_REDACTED] хранятся в 1 БД. [PERSON_REDACTED] ПК, [PERSON_REDACTED] и яблока БД [PERSON_REDACTED]?",
+      "hits": [
+        "rag_kb_165745_00",
+        "rag_kb_007139",
+        "rag_kb_037371_02",
+        "rag_kb_039493",
+        "rag_kb_037371_01",
+        "rag_kb_140344",
+        "rag_kb_119113",
+        "rag_kb_117597",
+        "rag_kb_126699",
+        "rag_kb_099195_00"
+      ],
+      "gold": [
+        "rag_kb_165745_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.59,
+      "technical": false
+    },
+    {
+      "id": "ragq_166145",
+      "query": "[PERSON_REDACTED] шарит, следует ли сейчас валюту покупать? Война [PERSON_REDACTED] на [PERSON_REDACTED] .",
+      "hits": [
+        "rag_kb_353147",
+        "rag_kb_166145_00",
+        "rag_kb_270739",
+        "rag_kb_102130",
+        "rag_kb_177515",
+        "rag_kb_262781",
+        "rag_kb_098907_00",
+        "rag_kb_028547_01",
+        "rag_kb_084685",
+        "rag_kb_219623_00"
+      ],
+      "gold": [
+        "rag_kb_166145_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 8.88,
+      "technical": false
+    },
+    {
+      "id": "ragq_175726",
+      "query": "какие страшные [PERSON_REDACTED] на самокатах? \nhttps://iz.ru/1403565/2022-10-03/opublikovana-neozhidannaia-statistika-dtp-s-velosipedami-i-elektrosamokatami",
+      "hits": [
+        "rag_kb_175726_00",
+        "rag_kb_159481",
+        "rag_kb_348419",
+        "rag_kb_161531",
+        "rag_kb_192644_01",
+        "rag_kb_197400",
+        "rag_kb_194888",
+        "rag_kb_000322",
+        "rag_kb_164675",
+        "rag_kb_051659"
+      ],
+      "gold": [
+        "rag_kb_175726_02"
+      ],
+      "rank": null,
+      "elapsed_sec": 8.69,
+      "technical": true
+    },
+    {
+      "id": "ragq_188639",
+      "query": "Ты же понимаешь, [PERSON_REDACTED] они [PERSON_REDACTED] сделают - [PERSON_REDACTED] ты не найдёшь [PERSON_REDACTED] дороже $500 с [PERSON_REDACTED] зарядку?😂",
+      "hits": [
+        "rag_kb_496497",
+        "rag_kb_188639_00",
+        "rag_kb_337496",
+        "rag_kb_085463",
+        "rag_kb_283176",
+        "rag_kb_131731",
+        "rag_kb_155172",
+        "rag_kb_525865",
+        "rag_kb_142623",
+        "rag_kb_457081"
+      ],
+      "gold": [
+        "rag_kb_188639_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 8.09,
+      "technical": false
+    },
+    {
+      "id": "ragq_196863",
+      "query": "То [PERSON_REDACTED] на прямую отдают [PERSON_REDACTED] разработчикам, а apple требует [PERSON_REDACTED] налог с [PERSON_REDACTED]? А [PERSON_REDACTED] лишь берет комиссию за [PERSON_REDACTED] валюты на [PERSON_REDACTED] же [PERSON_REDACTED]",
+      "hits": [
+        "rag_kb_196863_00",
+        "rag_kb_088220_01",
+        "rag_kb_088652_00",
+        "rag_kb_078579",
+        "rag_kb_196863_01",
+        "rag_kb_299226",
+        "rag_kb_197327",
+        "rag_kb_088656_00",
+        "rag_kb_178157",
+        "rag_kb_088652_04"
+      ],
+      "gold": [
+        "rag_kb_196863_01"
+      ],
+      "rank": 5,
+      "elapsed_sec": 7.7,
+      "technical": true
+    },
+    {
+      "id": "ragq_205533",
+      "query": "[PERSON_REDACTED] ценностей - [PERSON_REDACTED] широкое понятие. У [PERSON_REDACTED] , личностный [PERSON_REDACTED] и тп, а не коллективизм и [PERSON_REDACTED] порицания. [PERSON_REDACTED] непонятно, то уточняю. \n\nА [PERSON_REDACTED] именно [PERSON_REDACTED] смутило в термине «[PERSON_REDACTED] ценностей»?",
+      "hits": [
+        "rag_kb_205533_00",
+        "rag_kb_031109",
+        "rag_kb_244702",
+        "rag_kb_180266",
+        "rag_kb_190012",
+        "rag_kb_195340",
+        "rag_kb_173940",
+        "rag_kb_202570",
+        "rag_kb_249825",
+        "rag_kb_307435"
+      ],
+      "gold": [
+        "rag_kb_205533_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 4.87,
+      "technical": false
+    },
+    {
+      "id": "ragq_213778",
+      "query": "[PERSON_REDACTED], [PERSON_REDACTED] сейчас? [PERSON_REDACTED] 4 [PERSON_REDACTED] российиские власти боятся своих граждан, сажая за смайлики и пустые листочки, убивая в тюрьмах [PERSON_REDACTED] способом. [PERSON_REDACTED] до войны [PERSON_REDACTED] ([PERSON_REDACTED] в 2018), [PERSON_REDACTED] именно [PERSON_REDACTED].",
+      "hits": [
+        "rag_kb_213778_00",
+        "rag_kb_335817",
+        "rag_kb_431623",
+        "rag_kb_386081",
+        "rag_kb_123002",
+        "rag_kb_166433",
+        "rag_kb_261796",
+        "rag_kb_403124",
+        "rag_kb_035394_00",
+        "rag_kb_335539"
+      ],
+      "gold": [
+        "rag_kb_213778_03"
+      ],
+      "rank": null,
+      "elapsed_sec": 6.82,
+      "technical": false
+    },
+    {
+      "id": "ragq_217451",
+      "query": "Полагаете, [PERSON_REDACTED] те замечательные и умные [PERSON_REDACTED], которые создают обходы, будут стоять на [PERSON_REDACTED]?",
+      "hits": [
+        "rag_kb_217451_00",
+        "rag_kb_245178",
+        "rag_kb_418968",
+        "rag_kb_177527",
+        "rag_kb_051040",
+        "rag_kb_385614",
+        "rag_kb_334682",
+        "rag_kb_098105",
+        "rag_kb_258410",
+        "rag_kb_047734"
+      ],
+      "gold": [
+        "rag_kb_217451_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.88,
+      "technical": false
+    },
+    {
+      "id": "ragq_220705",
+      "query": "Обычно д/з [PERSON_REDACTED] в [PERSON_REDACTED] урока, и дублируют в электронный [PERSON_REDACTED].\n[PERSON_REDACTED] сейчас по [PERSON_REDACTED]?",
+      "hits": [
+        "rag_kb_398856",
+        "rag_kb_220705_00",
+        "rag_kb_303156",
+        "rag_kb_026160",
+        "rag_kb_302767",
+        "rag_kb_192785",
+        "rag_kb_343650",
+        "rag_kb_103259",
+        "rag_kb_288391",
+        "rag_kb_109581"
+      ],
+      "gold": [
+        "rag_kb_220705_01"
+      ],
+      "rank": null,
+      "elapsed_sec": 7.62,
+      "technical": false
+    }
+  ]
+}

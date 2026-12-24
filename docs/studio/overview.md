@@ -15,7 +15,7 @@ docker compose up data-studio   # http://localhost:8501
 | Главная и метрики | headline corpus figures, pulled from reports |
 | Просмотр сообщений | paginated browsing of `full_clean_messages.parquet` |
 | Диалоговая студия SFT и DPO | dialogue inspection from SFT/DPO exports |
-| База знаний RAG | live hybrid search over 325k chunks |
+| База знаний RAG | live BM25 + lexical search over 345.8k chunks (forward thread expansion on) |
 | Zero-PII песочница | paste text → see every masked entity in real time |
 | Технологический радар | hourly/yearly activity, top slang terms |
 | Доменный бенчмарк | 100 benchmark questions, filterable by domain |

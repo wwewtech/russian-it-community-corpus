@@ -117,9 +117,20 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser_chat.add_argument("--no-rag", action="store_true", help="Disable RAG knowledge retrieval")
 
-    parser_rag = subparsers.add_parser("rag", help="Search the 325k RAG knowledge base from the CLI")
+    parser_rag = subparsers.add_parser("rag", help="Search the 345k RAG knowledge base from the CLI")
     parser_rag.add_argument("query", type=str, help="Technical search query")
     parser_rag.add_argument("--top-k", type=int, default=3, help="Number of retrieved chunks")
+    parser_rag.add_argument(
+        "--mode",
+        choices=["hybrid", "lexical", "tfidf"],
+        default="hybrid",
+        help="Retrieval mode: hybrid BM25+lexical (default), lexical keyword coverage, or TF-IDF rerank",
+    )
+    parser_rag.add_argument(
+        "--no-expand",
+        action="store_true",
+        help="Disable forward thread expansion (return only directly ranked chunks)",
+    )
 
     return parser
 
@@ -325,6 +336,8 @@ def _cmd_chat(args: argparse.Namespace) -> None:
 
 
 def _cmd_rag(args: argparse.Namespace) -> None:
+    import time
+
     from ricc.rag.rag_pipeline import LocalRAGPipeline
 
     kb_path = settings.PARQUET_OUTPUT_DIR / "rag_knowledge_base.parquet"
@@ -332,8 +345,17 @@ def _cmd_rag(args: argparse.Namespace) -> None:
         print(f"RAG knowledge base not found at {kb_path}")
         sys.exit(1)
     rag = LocalRAGPipeline(kb_path)
-    hits = rag.search(args.query, top_k=args.top_k)
+    started = time.perf_counter()
+    hits = rag.search(
+        args.query,
+        top_k=args.top_k,
+        mode=getattr(args, "mode", "hybrid"),
+        expand=not getattr(args, "no_expand", False),
+    )
+    elapsed_ms = (time.perf_counter() - started) * 1000
+    retriever = getattr(rag, "retriever", "lexical")
     print(f"\nTop {len(hits)} RAG Results for: '{args.query}'\n" + "=" * 60)
+    print(f"Retriever: {retriever} | search: {elapsed_ms:.1f} ms")
     for i, hit in enumerate(hits, 1):
         print(f"[{i}] Score: {hit['score']:.3f} | Domain: {hit.get('domain', 'general')}")
         print(f"    {hit['content']}\n" + "-" * 60)

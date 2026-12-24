@@ -1,18 +1,40 @@
-"""Hybrid retrieval pipeline for Russian IT knowledge base.
+"""Fast hybrid retrieval over the RAG knowledge base.
 
-Lexical pre-filter + TF-IDF vector re-rank. Runs on CPU with only
-``scikit-learn`` (already a core dependency), no external vector DB needed.
+The retriever is a two-stage design that runs on CPU with the core
+dependencies (``pandas``, ``numpy``, ``scikit-learn`` and, when present,
+``scipy``):
 
-Design:
-* Stage 1 — fast vectorized ``str.contains`` pre-filter (up to 5k candidates).
-* Stage 2 — per-query TF-IDF fit on candidates + cosine re-rank.
-  Per-query fit keeps memory flat even for 325k-chunk KBs (no global
-  325k x 30k matrix in RAM) and degrades gracefully to lexical scores
-  when sklearn is missing or candidates are tiny.
+* Stage 1 — sparse **BM25** over ``title + content`` (raw lowercase tokens,
+  a small Russian/English stop list, 80k-feature vocabulary). One global
+  inverted index is built once and cached on disk, so a query is a single
+  sparse matrix-vector product plus a top-500 selection. On the 345,836-chunk
+  knowledge base this is ~10-20 ms per query instead of the 7.7 s median of
+  the previous per-query TF-IDF design.
+* Stage 2 — **lexical re-rank** of the BM25 candidates: the same keyword
+  coverage score the previous implementation used, so exact term matches in
+  title/content keep their value. Optional per-query TF-IDF cosine re-rank is
+  still available via ``mode="tfidf"``.
+* Stage 3 (default on) — **forward thread expansion**: each ranked chunk is
+  interleaved with its next chunk in the same thread, so a question chunk is
+  followed by the chunk that answers it even when only the question is a
+  strong lexical match.
+
+The old per-query ``str.contains`` pre-filter and per-query TF-IDF fit are
+gone: they scanned 325k+ Python strings and refit a vectorizer on every
+query, which is where the multi-second latency came from. If ``scipy`` or
+``sklearn`` is unavailable, or the BM25 index cannot be built, search
+degrades to the previous keyword-coverage ranking instead of failing.
+
+Held-out threads are still dropped at load time (evaluation honesty).
+The cache lives next to the parquet under ``dataset_output/intermediate/``
+(gitignored) and is validated against parquet size, mtime and row count;
+a stale or corrupt cache is rebuilt.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import re
 from pathlib import Path
@@ -20,19 +42,197 @@ from typing import Any
 
 import pandas as pd
 
+try:  # optional at runtime; the lexical path works without numpy too
+    import numpy as np
+except Exception:  # pragma: no cover - numpy is a hard dependency in practice
+    np = None  # type: ignore[assignment]
+
 logger = logging.getLogger(__name__)
 
 _PREFILTER_CAP = 5000
 _TFIDF_MAX_FEATURES = 20000
 
+# BM25 configuration (kept in the cache metadata so a change invalidates old caches).
+_BM25_K1 = 1.2
+_BM25_B = 0.75
+_BM25_MIN_DF = 2
+_BM25_MAX_FEATURES = 80000
+_BM25_CANDIDATES = 500
+_BM25_MAX_QUERY_TERMS = 12
+_CACHE_VERSION = 1
+_CACHE_MIN_CHUNKS = 1000
+
 _TOKEN_RE = re.compile(r"[a-zA-Zа-яА-ЯёЁ0-9]{3,}", re.UNICODE)
+_BM25_TOKEN_RE = re.compile(r"[a-zA-Zа-яА-ЯёЁ0-9_]+")
+_NUMERIC_SUFFIX_RE = re.compile(r"(\d+)$")
+
+# Stop words for the BM25 query terms. Deliberately short and generic: it is
+# used only to drop question words, not to stem or lemmatize. Kept in sync with
+# the offline experiments (logs/experiment_production.py).
+_STOP: frozenset[str] = frozenset(
+    {
+        "как",
+        "что",
+        "для",
+        "это",
+        "или",
+        "при",
+        "над",
+        "под",
+        "без",
+        "про",
+        "все",
+        "всё",
+        "его",
+        "она",
+        "они",
+        "так",
+        "там",
+        "тут",
+        "где",
+        "когда",
+        "зачем",
+        "почему",
+        "какой",
+        "какая",
+        "какие",
+        "какого",
+        "какую",
+        "можно",
+        "нужно",
+        "надо",
+        "могу",
+        "может",
+        "есть",
+        "быть",
+        "был",
+        "была",
+        "были",
+        "будет",
+        "этот",
+        "эта",
+        "эти",
+        "этого",
+        "этой",
+        "этих",
+        "такой",
+        "такая",
+        "такие",
+        "свой",
+        "своя",
+        "свои",
+        "вам",
+        "вас",
+        "ваш",
+        "ваша",
+        "ваши",
+        "мне",
+        "меня",
+        "мой",
+        "моя",
+        "мои",
+        "нам",
+        "нас",
+        "наш",
+        "наша",
+        "оно",
+        "чем",
+        "тем",
+        "кто",
+        "кого",
+        "кому",
+        "ещё",
+        "еще",
+        "уже",
+        "только",
+        "даже",
+        "если",
+        "чтобы",
+        "потому",
+        "поэтому",
+        "потом",
+        "сейчас",
+        "теперь",
+        "здесь",
+        "куда",
+        "откуда",
+        "сколько",
+        "раз",
+        "два",
+        "три",
+        "нет",
+        "да",
+        "не",
+        "ни",
+        "но",
+        "а",
+        "и",
+        "в",
+        "на",
+        "с",
+        "к",
+        "у",
+        "о",
+        "об",
+        "от",
+        "до",
+        "по",
+        "за",
+        "из",
+        "во",
+        "со",
+        "ко",
+        "же",
+        "ли",
+        "бы",
+        "то",
+        "вот",
+        "the",
+        "and",
+        "for",
+        "with",
+        "that",
+        "this",
+        "from",
+        "have",
+        "you",
+        "your",
+        "are",
+        "was",
+        "were",
+        "will",
+        "how",
+        "what",
+        "can",
+        "not",
+        "but",
+        "all",
+        "any",
+        "use",
+        "using",
+        "into",
+        "when",
+        "which",
+        "there",
+        "their",
+        "they",
+        "please",
+        "just",
+        "like",
+        "more",
+        "some",
+        "very",
+    }
+)
 
 
 def _extract_keywords(query: str) -> list[str]:
+    """Keyword coverage terms (>=3 chars, max 10) used by the lexical score."""
     return [w.lower() for w in _TOKEN_RE.findall(query.lower())][:10]
 
 
 def _lexical_scores(contents: pd.Series, keywords: list[str]) -> list[float]:
+    """Count keyword coverage in each row's text: 1.5 per matched keyword."""
     scores: list[float] = []
     for content in contents:
         c_lower = str(content).lower()
@@ -40,13 +240,41 @@ def _lexical_scores(contents: pd.Series, keywords: list[str]) -> list[float]:
     return scores
 
 
+def _bm25_query_terms(query: str) -> list[str]:
+    """BM25 query terms: lowercase tokens >=2 chars, stop-filtered, unique, max 12."""
+    terms: list[str] = []
+    for token in _BM25_TOKEN_RE.findall(query.lower()):
+        if len(token) < 2 or token in _STOP:
+            continue
+        if token not in terms:
+            terms.append(token)
+        if len(terms) >= _BM25_MAX_QUERY_TERMS:
+            break
+    return terms
+
+
+def _doc_tokens(title: str, content: str) -> str:
+    """Tokenize title+content exactly as the BM25 index expects."""
+    out: list[str] = []
+    for token in _BM25_TOKEN_RE.findall(f"{title} {content}".lower()):
+        if len(token) < 2 or token in _STOP:
+            continue
+        out.append(token)
+    return " ".join(out)
+
+
 class LocalRAGPipeline:
     """RAG engine for retrieval and context injection from knowledge chunks.
 
-    Backward compatible with the previous lexical-only version:
-    ``search(query, top_k, domain_filter)`` keeps its signature; a new
-    ``mode`` argument selects ``"hybrid"`` (default), ``"lexical"`` or
-    ``"tfidf"``.
+    ``search(query, top_k, domain_filter, mode)`` keeps its signature; a new
+    keyword-only ``expand`` switch controls forward thread expansion (on by
+    default for the BM25-backed modes). ``mode`` selects ``"hybrid"``
+    (default, BM25 + lexical re-rank), ``"lexical"`` (keyword coverage only)
+    or ``"tfidf"`` (BM25 candidates + per-query TF-IDF cosine re-rank).
+
+    Backward compatible knobs kept for callers/tests: ``use_tfidf=False``
+    forces the lexical path, and ``prefilter_cap`` is retained in the public
+    attributes (the BM25 path does not need a pre-filter cap).
     """
 
     def __init__(
@@ -66,8 +294,24 @@ class LocalRAGPipeline:
         # retrieval must never surface the canonical holdout). Production
         # exports already exclude them; this guards stale artifacts.
         self.exclude_thread_ids = set(exclude_thread_ids or set())
+        self._bm25: Any = None
+        self._bm25_ids: list[str] = []
+        self._bm25_row_of: dict[str, int] = {}
+        self._bm25_vocab: dict[str, int] = {}
+        self._bm25_build_sec: float = 0.0
+        self._bm25_loaded_from_cache: bool = False
+        self._bm25_attempted = False
+        self._thread_next: dict[str, str] = {}
+        self._ids: list[str] = []
+        self._titles: list[str] = []
+        self._contents: list[str] = []
+        self._domains: list[Any] = []
+        self._domains_present: set[Any] = set()
+        self._domain_rows_map: dict[Any, set[int]] = {}
+        self._row_of: dict[str, int] = {}
         self._load_knowledge_base()
 
+    # ------------------------------------------------------------------ loading
     def _load_knowledge_base(self) -> None:
         if not self.parquet_kb_path.exists():
             logger.warning("Knowledge base parquet not found at %s", self.parquet_kb_path)
@@ -83,6 +327,55 @@ class LocalRAGPipeline:
                 len(self.exclude_thread_ids),
             )
         logger.info("Loaded %s RAG knowledge chunks.", f"{len(self.df_kb):,}")
+        self._prepare_lists()
+        self._build_thread_map()
+
+    def _prepare_lists(self) -> None:
+        """Cache column values as Python lists for the hot retrieval paths."""
+        df = self.df_kb
+        n = len(df)
+        self._ids = df["chunk_id"].astype(str).tolist() if "chunk_id" in df.columns else [str(i) for i in range(n)]
+        self._titles = df["title"].astype(str).tolist() if "title" in df.columns else [""] * n
+        self._contents = df["content"].astype(str).tolist() if "content" in df.columns else [""] * n
+        self._domains = df["topic_domain"].tolist() if "topic_domain" in df.columns else ["general"] * n
+        # A filter that matches nothing falls back to the unfiltered base (legacy behavior).
+        self._domains_present = {d for d in self._domains if not (isinstance(d, float) and pd.isna(d))}
+        self._domain_rows_map = {}
+        for index, domain in enumerate(self._domains):
+            if isinstance(domain, float) and pd.isna(domain):
+                continue
+            self._domain_rows_map.setdefault(domain, set()).add(index)
+        self._row_of = {cid: i for i, cid in enumerate(self._ids)}
+
+    def _build_thread_map(self) -> None:
+        """Map each chunk to its forward neighbour in the same thread."""
+        self._thread_next = {}
+        df = self.df_kb
+        if df.empty or "chunk_id" not in df.columns or "thread_id" not in df.columns:
+            return
+        ids = df["chunk_id"].astype(str).tolist()
+        threads = df["thread_id"].tolist()
+        grouped: dict[Any, list[str]] = {}
+        for cid, tid in zip(ids, threads, strict=True):
+            if tid is None:
+                continue
+            try:
+                if pd.isna(tid):
+                    continue
+            except (TypeError, ValueError):
+                pass
+            grouped.setdefault(tid, []).append(cid)
+        for chunk_ids in grouped.values():
+            if len(chunk_ids) < 2:
+                continue
+
+            def _order(cid: str) -> tuple[int, int]:
+                match = _NUMERIC_SUFFIX_RE.search(cid)
+                return (0, int(match.group(1))) if match else (1, 0)
+
+            chunk_ids.sort(key=_order)
+            for current, nxt in zip(chunk_ids, chunk_ids[1:], strict=False):
+                self._thread_next[current] = nxt
 
     @property
     def df(self) -> pd.DataFrame:
@@ -97,97 +390,413 @@ class LocalRAGPipeline:
             "chunks": len(self.df_kb),
             "retriever": self.retriever,
             "use_tfidf": self.use_tfidf,
+            "bm25_index_built": self._bm25 is not None,
+            "bm25_build_sec": round(self._bm25_build_sec, 1),
+            "bm25_loaded_from_cache": self._bm25_loaded_from_cache,
             "domains": sorted(self.df_kb["topic_domain"].dropna().unique().tolist())
             if not self.df_kb.empty and "topic_domain" in self.df_kb.columns
             else [],
         }
 
+    # -------------------------------------------------------------- BM25 index
+    def _cache_dir(self) -> Path | None:
+        try:
+            # dataset_output/parquet/kb.parquet -> dataset_output/intermediate/rag_index
+            return self.parquet_kb_path.resolve().parent.parent / "intermediate" / "rag_index"
+        except OSError:  # pragma: no cover - exotic paths
+            return None
+
+    def _cache_key(self) -> str:
+        resolved = str(self.parquet_kb_path.resolve())
+        return hashlib.sha256(resolved.encode("utf-8")).hexdigest()[:12]
+
+    def _cache_paths(self) -> tuple[Path, Path] | None:
+        cache_dir = self._cache_dir()
+        if cache_dir is None:
+            return None
+        key = self._cache_key()
+        return cache_dir / f"bm25_{key}.npz", cache_dir / f"bm25_{key}.json"
+
+    def _parquet_fingerprint(self) -> dict[str, Any]:
+        stat = self.parquet_kb_path.stat()
+        return {"parquet_size": stat.st_size, "parquet_mtime_ns": stat.st_mtime_ns, "n_docs": len(self.df_kb)}
+
+    def _ensure_bm25(self) -> bool:
+        """Build (or load from cache) the global BM25 matrix. Returns success."""
+        if self._bm25 is not None:
+            return True
+        if self._bm25_attempted:
+            return False
+        self._bm25_attempted = True
+        if self.df_kb.empty or "content" not in self.df_kb.columns:
+            return False
+        if np is None:  # pragma: no cover - numpy missing
+            logger.warning("numpy unavailable; BM25 disabled, lexical fallback.")
+            return False
+        try:
+            import scipy.sparse as sp
+            from sklearn.feature_extraction.text import CountVectorizer
+        except Exception as exc:  # pragma: no cover - optional deps
+            logger.warning("BM25 dependencies unavailable (%s); lexical fallback.", exc)
+            return False
+
+        cacheable = (
+            self._cache_paths() is not None and len(self.df_kb) >= _CACHE_MIN_CHUNKS and not self.exclude_thread_ids
+        )
+        if cacheable:
+            loaded = self._load_bm25_cache(sp)
+            if loaded:
+                return True
+        try:
+            return self._build_bm25(sp, CountVectorizer)
+        except Exception as exc:  # pragma: no cover - defensive
+            logger.warning("BM25 build failed (%s); lexical fallback.", exc)
+            self._bm25 = None
+            return False
+
+    def _load_bm25_cache(self, sp: Any) -> bool:
+        paths = self._cache_paths()
+        if paths is None:
+            return False
+        npz_path, meta_path = paths
+        if not npz_path.exists() or not meta_path.exists():
+            return False
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            if meta.get("version") != _CACHE_VERSION:
+                return False
+            fingerprint = self._parquet_fingerprint()
+            for key, value in fingerprint.items():
+                if meta.get(key) != value:
+                    return False
+            if meta.get("k1") != _BM25_K1 or meta.get("b") != _BM25_B:
+                return False
+            ids = [str(x) for x in meta.get("ids", [])]
+            if len(ids) != len(self.df_kb) or set(ids) != set(self.df_kb["chunk_id"].astype(str)):
+                return False
+            matrix = sp.load_npz(npz_path)
+            if matrix.shape[0] != len(ids):
+                return False
+            vocab = {str(k): int(v) for k, v in meta.get("vocab", {}).items()}
+            if matrix.shape[1] != len(vocab):
+                return False
+            self._bm25 = matrix
+            self._bm25_ids = ids
+            self._bm25_row_of = {cid: i for i, cid in enumerate(ids)}
+            self._bm25_vocab = vocab
+            self._bm25_build_sec = float(meta.get("build_sec", 0.0))
+            self._bm25_loaded_from_cache = True
+            logger.info("Loaded BM25 index from cache (%s, %d docs).", npz_path.name, len(ids))
+            return True
+        except Exception as exc:  # corrupt cache -> rebuild silently
+            logger.info("BM25 cache unusable (%s); rebuilding.", exc)
+            return False
+
+    def _build_bm25(self, sp: Any, CountVectorizer: Any) -> bool:
+        import time
+
+        assert np is not None
+        started = time.perf_counter()
+        df = self.df_kb
+        ids = df["chunk_id"].astype(str).tolist()
+        titles = df["title"].astype(str).tolist() if "title" in df.columns else [""] * len(df)
+        contents = df["content"].astype(str).tolist()
+        docs = [_doc_tokens(title, content) for title, content in zip(titles, contents, strict=True)]
+        # Tiny knowledge bases (tests, synthetic fixtures) would lose nearly every
+        # term to min_df=2, so only apply the production minimum document frequency
+        # once the corpus is large enough for it to make sense.
+        min_df = _BM25_MIN_DF if len(docs) >= 100 else 1
+        vectorizer = CountVectorizer(
+            min_df=min_df,
+            max_features=_BM25_MAX_FEATURES,
+            token_pattern=r"(?u)\b\w\w+\b",
+            dtype=np.float32,
+        )
+        matrix = vectorizer.fit_transform(docs)
+        vocab = {str(k): int(v) for k, v in vectorizer.vocabulary_.items()}
+        n_docs = matrix.shape[0]
+        if n_docs == 0 or matrix.shape[1] == 0:
+            return False
+        doc_freq = np.bincount(matrix.indices, minlength=matrix.shape[1]).astype(np.float32)
+        idf = np.log((n_docs - doc_freq + 0.5) / (doc_freq + 0.5) + 1.0).astype(np.float32)
+        doc_len = np.asarray(matrix.sum(axis=1)).ravel().astype(np.float32)
+        avgdl = float(doc_len.mean())
+        rows = np.repeat(np.arange(n_docs), np.diff(matrix.indptr))
+        tf = matrix.data.astype(np.float32)
+        denom = tf + _BM25_K1 * (1.0 - _BM25_B + _BM25_B * doc_len[rows] / avgdl)
+        weights = sp.csr_matrix(
+            (idf[matrix.indices] * (tf * (_BM25_K1 + 1.0)) / denom, matrix.indices, matrix.indptr),
+            shape=matrix.shape,
+        )
+        self._bm25 = weights
+        self._bm25_ids = ids
+        self._bm25_row_of = {cid: i for i, cid in enumerate(ids)}
+        self._bm25_vocab = vocab
+        self._bm25_build_sec = time.perf_counter() - started
+        self._bm25_loaded_from_cache = False
+        logger.info("Built BM25 index over %d chunks in %.1f s.", len(ids), self._bm25_build_sec)
+        self._save_bm25_cache(weights, ids, vocab, avgdl, min_df)
+        return True
+
+    def _save_bm25_cache(self, matrix: Any, ids: list[str], vocab: dict[str, int], avgdl: float, min_df: int) -> None:
+        paths = self._cache_paths()
+        if paths is None or len(self.df_kb) < _CACHE_MIN_CHUNKS or self.exclude_thread_ids:
+            return
+        npz_path, meta_path = paths
+        try:
+            npz_path.parent.mkdir(parents=True, exist_ok=True)
+            import scipy.sparse as sp
+
+            sp.save_npz(npz_path, matrix)
+            meta = {
+                "version": _CACHE_VERSION,
+                "k1": _BM25_K1,
+                "b": _BM25_B,
+                "min_df": min_df,
+                "max_features": _BM25_MAX_FEATURES,
+                "avgdl": avgdl,
+                "build_sec": round(self._bm25_build_sec, 2),
+                "ids": ids,
+                "vocab": vocab,
+                **_parse_fingerprint(self._parquet_fingerprint()),
+            }
+            meta_path.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8", newline="\n")
+            logger.info("Saved BM25 index cache to %s.", npz_path)
+        except Exception as exc:  # cache is an optimization, never a failure
+            logger.warning("Could not write BM25 cache (%s); continuing without it.", exc)
+
+    # ------------------------------------------------------------------ search
     def search(
         self,
         query: str,
         top_k: int = 3,
         domain_filter: str | None = None,
         mode: str = "hybrid",
+        *,
+        expand: bool = True,
     ) -> list[dict[str, Any]]:
         """Retrieve top-k chunks. Never raises on retrieval errors — returns []."""
-        if self.df_kb.empty:
+        if not isinstance(query, str) or not query.strip():
+            return []
+        top_k = int(top_k)
+        if top_k <= 0:
             return []
         keywords = _extract_keywords(query)
         if not keywords:
             return []
-
-        df = self.df_kb
-        if domain_filter and "topic_domain" in df.columns:
-            filtered = df[df["topic_domain"] == domain_filter]
-            if not filtered.empty:
-                df = filtered
-
-        try:
-            regex_pattern = "|".join(re.escape(kw) for kw in keywords)
-            mask = df["content"].str.contains(regex_pattern, case=False, na=False, regex=True)
-            sub_df = df[mask]
-        except Exception:
-            sub_df = df
-
-        if sub_df.empty:
+        if self.df_kb.empty:
             return []
-        if len(sub_df) > self.prefilter_cap:
-            # Keep lexical-best candidates before vector re-rank.
-            tmp = sub_df.copy()
-            tmp["_lex"] = _lexical_scores(tmp["content"], keywords)
-            sub_df = tmp.sort_values(by="_lex", ascending=False).head(self.prefilter_cap).drop(columns=["_lex"])
 
-        use_vector = self.use_tfidf and mode in ("hybrid", "tfidf") and len(sub_df) >= 2
-        if use_vector:
-            ranked = self._tfidf_rerank(sub_df, query, keywords, mode=mode)
+        if mode == "lexical" or not self.use_tfidf:
+            self.retriever = "lexical"
+            return self._lexical_search(query, keywords, top_k, domain_filter)
+
+        if not self._ensure_bm25():
+            self.retriever = "lexical"
+            return self._lexical_search(query, keywords, top_k, domain_filter)
+
+        if mode == "tfidf":
+            ranked = self._tfidf_rerank(query, keywords, domain_filter)
             if ranked is not None:
                 self.retriever = "hybrid-tfidf"
-                return ranked[:top_k]
-        self.retriever = "lexical"
-        return self._lexical_top(sub_df, keywords, top_k)
+                if expand:
+                    return self._expand_hits(query, ranked, top_k, domain_filter)
+                return [self._hit_from_row(row, score) for row, score in ranked[:top_k]]
+            self.retriever = "lexical"
+            return self._lexical_search(query, keywords, top_k, domain_filter)
 
-    def _lexical_top(self, sub_df: pd.DataFrame, keywords: list[str], top_k: int) -> list[dict[str, Any]]:
-        scored = sub_df.copy()
-        scored["relevance_score"] = _lexical_scores(scored["content"], keywords)
-        top = scored.sort_values(by="relevance_score", ascending=False).head(top_k)
-        return [self._row_to_hit(row) for _, row in top.iterrows() if float(row["relevance_score"]) > 0]
+        if mode not in ("hybrid", ""):
+            # Unknown mode: behave like the default hybrid path instead of raising.
+            pass
+        ranked = self._hybrid_rank(query, keywords, domain_filter)
+        self.retriever = "hybrid-bm25"
+        if expand:
+            return self._expand_hits(query, ranked, top_k, domain_filter)
+        return [self._hit_from_row(row, score) for row, score in ranked[:top_k]]
+
+    def _domain_rows(self, domain_filter: str | None) -> list[int]:
+        """Row indices for the domain filter; falls back to all rows when empty."""
+        if domain_filter and "topic_domain" in self.df_kb.columns and domain_filter in self._domains_present:
+            return list(self._domain_rows_map.get(domain_filter, ()))
+        return list(range(len(self._ids)))
+
+    def _lexical_search(
+        self, query: str, keywords: list[str], top_k: int, domain_filter: str | None
+    ) -> list[dict[str, Any]]:
+        rows = self._domain_rows(domain_filter)
+        if not rows:
+            return []
+        contents = [self._contents[i] for i in rows]
+        try:
+            lex = _lexical_scores(pd.Series(contents, dtype=object), keywords)
+        except Exception as exc:  # pragma: no cover - defensive
+            logger.warning("Lexical scoring failed (%s); returning [].", exc)
+            return []
+        order = sorted(range(len(rows)), key=lambda i: -lex[i])
+        hits: list[dict[str, Any]] = []
+        for i in order:
+            score = lex[i]
+            if score <= 0:
+                break
+            hits.append(self._hit_from_row(rows[i], score))
+            if len(hits) >= top_k:
+                break
+        return hits
+
+    def _bm25_candidates(self, query: str) -> list[tuple[int, float]]:
+        """Top-K BM25 chunks (row index, score) with positive score, best first."""
+        assert np is not None
+        if not self._bm25_vocab:
+            return []
+        terms = _bm25_query_terms(query)
+        if not terms:
+            return []
+        vocab = self._bm25_vocab
+        qv = np.zeros(len(vocab), dtype=np.float32)
+        for term in terms:
+            index = vocab.get(term)
+            if index is not None:
+                qv[index] = 1.0
+        if not qv.any():
+            return []
+        scores = self._bm25 @ qv
+        n_docs = len(self._bm25_ids)
+        k = min(_BM25_CANDIDATES, n_docs)
+        if k <= 0:
+            return []
+        if k == n_docs:
+            idx = np.argsort(-scores)
+        else:
+            idx = np.argpartition(-scores, k - 1)[:k]
+            idx = idx[np.argsort(-scores[idx])]
+        row_of = self._bm25_row_of
+        out: list[tuple[int, float]] = []
+        for j in idx:
+            score = float(scores[j])
+            if score <= 0:
+                break
+            out.append((row_of[self._bm25_ids[j]], score))
+        return out
+
+    def _candidate_titles_contents(self, candidates: list[tuple[int, float]]) -> tuple[list[str], list[str]]:
+        titles = self._titles
+        contents = self._contents
+        out_t = [titles[row] for row, _ in candidates]
+        out_c = [contents[row] for row, _ in candidates]
+        return out_t, out_c
+
+    def _filter_candidates(
+        self, candidates: list[tuple[int, float]], domain_filter: str | None
+    ) -> list[tuple[int, float]]:
+        if not domain_filter or "topic_domain" not in self.df_kb.columns:
+            return candidates
+        if domain_filter not in self._domains_present:
+            return candidates
+        allowed = self._domain_rows_map.get(domain_filter, ())
+        if not allowed:
+            return candidates
+        filtered = [(row, score) for row, score in candidates if row in allowed]
+        return filtered if filtered else candidates
+
+    def _hybrid_rank(self, query: str, keywords: list[str], domain_filter: str | None) -> list[tuple[int, float]]:
+        candidates = self._filter_candidates(self._bm25_candidates(query), domain_filter)
+        if not candidates:
+            return []
+        titles, contents = self._candidate_titles_contents(candidates)
+        texts = [f"{title} {content}".lower() for title, content in zip(titles, contents, strict=True)]
+        lex = [sum(1.5 for kw in keywords if kw in text) for text in texts]
+        order = sorted(range(len(candidates)), key=lambda j: (-lex[j], -candidates[j][1]))
+        ranked: list[tuple[int, float]] = []
+        for j in order:
+            if lex[j] <= 0:
+                break
+            score = lex[j] + 0.5 * (candidates[j][1] / (1.0 + candidates[j][1]))
+            ranked.append((candidates[j][0], score))
+        return ranked
 
     def _tfidf_rerank(
-        self, sub_df: pd.DataFrame, query: str, keywords: list[str], *, mode: str
-    ) -> list[dict[str, Any]] | None:
+        self, query: str, keywords: list[str], domain_filter: str | None
+    ) -> list[tuple[int, float]] | None:
+        candidates = self._filter_candidates(self._bm25_candidates(query), domain_filter)
+        if not candidates:
+            return None
         try:
             from sklearn.feature_extraction.text import TfidfVectorizer
             from sklearn.metrics.pairwise import cosine_similarity
-        except Exception as e:  # pragma: no cover - missing optional dep
-            logger.warning("sklearn unavailable, lexical fallback: %s", e)
+        except Exception as exc:  # pragma: no cover - missing optional dep
+            logger.warning("sklearn unavailable, lexical fallback: %s", exc)
             return None
         try:
-            contents = sub_df["content"].astype(str).tolist()
+            titles, contents = self._candidate_titles_contents(candidates)
+            texts = [f"{title} {content}" for title, content in zip(titles, contents, strict=True)]
+            lower_texts = [text.lower() for text in texts]
             vectorizer = TfidfVectorizer(
                 max_features=_TFIDF_MAX_FEATURES,
                 ngram_range=(1, 2),
                 sublinear_tf=True,
             )
-            doc_matrix = vectorizer.fit_transform(contents + [query])
-            query_vec = doc_matrix[-1]
-            doc_vecs = doc_matrix[:-1]
-            cosines = cosine_similarity(doc_vecs, query_vec).ravel()
-            lex = _lexical_scores(sub_df["content"], keywords)
-            max_lex = max(lex) if max(lex) > 0 else 1.0
-            ranked = sub_df.copy()
-            if mode == "tfidf":
-                ranked["relevance_score"] = [round(float(c) * 10, 2) for c in cosines]
-            else:  # hybrid: 65% vector + 35% lexical (both 0..1, scaled to 0..10)
-                ranked["relevance_score"] = [
-                    round((0.65 * float(c) + 0.35 * (lx / max_lex)) * 10, 2) for c, lx in zip(cosines, lex, strict=True)
-                ]
-            ranked = ranked[ranked["relevance_score"] > 0].sort_values(by="relevance_score", ascending=False)
-            if ranked.empty:
+            matrix = vectorizer.fit_transform(texts + [query])
+            cosines = cosine_similarity(matrix[:-1], matrix[-1]).ravel()
+            lex = [sum(1.5 for kw in keywords if kw in text) for text in lower_texts]
+            max_lex = max(lex) if lex and max(lex) > 0 else 1.0
+            order = sorted(
+                range(len(candidates)),
+                key=lambda j: -(0.65 * float(cosines[j]) + 0.35 * (lex[j] / max_lex)),
+            )
+            ranked: list[tuple[int, float]] = []
+            for j in order:
+                combo = 0.65 * float(cosines[j]) + 0.35 * (lex[j] / max_lex)
+                if combo <= 0:
+                    continue
+                ranked.append((candidates[j][0], combo))
+            if not ranked:
                 return None
-            return [self._row_to_hit(row) for _, row in ranked.iterrows()]
-        except Exception as e:
-            logger.warning("TF-IDF rerank failed, lexical fallback: %s", e)
+            return ranked
+        except Exception as exc:
+            logger.warning("TF-IDF rerank failed, lexical fallback: %s", exc)
             return None
+
+    def _expand_hits(
+        self, query: str, ranked: list[tuple[int, float]], top_k: int, domain_filter: str | None
+    ) -> list[dict[str, Any]]:
+        """Interleave each ranked chunk with its forward neighbour (same thread)."""
+        if not ranked:
+            return []
+        ids = self._ids
+        row_of = self._row_of
+        domains = self._domains
+        use_domain = bool(
+            domain_filter and "topic_domain" in self.df_kb.columns and domain_filter in self._domains_present
+        )
+        hits: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for row, score in ranked:
+            cid = ids[row]
+            if cid in seen:
+                continue
+            seen.add(cid)
+            hits.append(self._hit_from_row(row, score))
+            if len(hits) >= top_k:
+                break
+            neighbour = self._thread_next.get(cid)
+            if neighbour is None or neighbour in seen:
+                continue
+            neighbour_row = row_of.get(neighbour)
+            if neighbour_row is None:
+                continue
+            if use_domain and domains[neighbour_row] != domain_filter:
+                continue
+            seen.add(neighbour)
+            # Keep non-increasing scores: the neighbour inherits the parent's score.
+            hits.append(self._hit_from_row(neighbour_row, score))
+            if len(hits) >= top_k:
+                break
+        return hits[:top_k]
+
+    def _hit_from_row(self, row_index: int, score: float) -> dict[str, Any]:
+        row = self.df_kb.iloc[row_index].copy()
+        row["relevance_score"] = score
+        return self._row_to_hit(row)
 
     @staticmethod
     def _row_to_hit(row: pd.Series) -> dict[str, Any]:
@@ -218,3 +827,8 @@ class LocalRAGPipeline:
             "им отменять или подменять вопрос пользователя.\n\n"
             f"{context_str}\n\n---\nВопрос пользователя: {user_query}\nОтвет эксперта:"
         )
+
+
+def _parse_fingerprint(fingerprint: dict[str, Any]) -> dict[str, Any]:
+    """Convert parquet fingerprint values to JSON-safe ints."""
+    return {key: int(value) for key, value in fingerprint.items()}

@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [12.5.0] - 2026-12-24
+
+### Added
+- **Corpus-derived retrieval benchmark** (`scripts/build_rag_benchmark.py`, `scripts/eval_rag_retrieval.py`). Each item is a real question from the corpus plus the RAG chunk(s) holding its direct reply, in a different chunk. Two sets: `root` — 425 thread-root questions, **title-visible** by construction (the KB copies the thread root into every chunk's title, so title-indexing retrievers can match it almost verbatim); `followup` — 5,051 non-leaky follow-up questions whose text is not the thread title (3,291 threads, 5,244 gold chunks, 7/5,051 title matches). Machine-readable artifacts: `reports/rag_retrieval_benchmark.json`, `reports/rag_retrieval_benchmark_followup.json`; baseline measurements: `reports/rag_baseline_current_pipeline_full.json` (425 items), `reports/rag_baseline_followup_sample.json` (60-item sample).
+- **Fast hybrid retriever** in `ricc/rag/rag_pipeline.py`: global sparse **BM25** over `title + content` (80k features, raw lowercase tokens, 151-word stop list, k1=1.2, b=0.75, top-500 candidates, one `W @ qv` per query), **lexical keyword re-rank** (the same 1.5-per-keyword coverage formula as before), and **forward thread expansion** (`expand=True` by default: each ranked chunk is followed by its `i+1` neighbour in the same thread). The BM25 index is built lazily (~27 s for 345,836 chunks) and cached under gitignored `dataset_output/intermediate/rag_index/` with a parquet-size/mtime/row-count fingerprint; cache load ~0.75 s, stale/corrupt cache rebuilds. Falls back to lexical ranking when scipy/sklearn is missing or the index cannot be built; `search()` still never raises. `mode="tfidf"` (BM25 candidates + per-query TF-IDF cosine) kept as an option.
+- **CLI**: `cli.py rag QUERY [--top-k N] [--mode hybrid|lexical|tfidf] [--no-expand]`, prints the retriever and search time.
+- **Tests**: `tests/test_rag_bm25.py` (23 tests: BM25 ranking, lexical mode, tfidf mode, forward expansion semantics, domain filter, fallbacks, held-out exclusion, cache round-trip/validation, query helpers), plus updated `tests/test_rag_pipeline.py` and `tests/test_branch_paths.py`. All use synthetic parquet fixtures; no `logs/` dependency.
+
+### Changed
+- **RAG retrieval latency: median 7.71 s → 17.4 ms per query** (p90 9.28 s → 19.3 ms; 425 root queries 54.6 min → 7.5 s; 5,051 follow-up queries ~17 ms each). The old per-query `str.contains` scan + per-query TF-IDF fit is gone. One-time index build ~27 s (break-even ≈ 4–5 queries), cached afterwards.
+- **Quality on the title-visible root set**: answer@10 11.3% → **82.4%** without expansion and **95.5%** with forward expansion (McNemar baseline vs new: a_only=0, b_only=302/358, p≈0). On the non-leaky follow-up set: **6.7%** without expansion (1,000-item sample), **71.8%** with expansion (full 5,051-item set: 6.1% / 71.6%); the 60-item sample gives 3.3% vs 5.0% baseline without expansion (McNemar p=1.0, **not significant**) and 66.7% with expansion. The expansion uses the KB's contiguous thread structure; with the same expansion the old baseline already reaches 92.9% (root) / 65.0% (follow-up 60), so the large non-leaky gain is mostly thread structure, not BM25.
+- **Dense retrieval evaluated and rejected** (negative result, documented in `reports/rag_final_eval.json` → `dense_negative_result`): `intfloat/multilingual-e5-small` on all 345,836 chunks scored 2.1% recall@10 on the root set and 0/60 on the follow-up sample, with an 892 s one-time embedding build (531 MB) and 930 s for 425 queries; BM25+dense hybrids reached 9.4–9.6% on root. Dense is **not** shipped: the delivered "hybrid" is BM25 + lexical re-rank + thread expansion.
+
+### Notes
+- Report: `reports/RAG_RETRIEVAL_UPGRADE.md`; docs: `docs/user-guide/rag-pipeline.md`, `docs/cli/commands.md`, `README.md`; full numbers: `reports/rag_final_eval.json`.
+- Baseline benchmark scripts and dense experiments remain in gitignored `logs/` as historical artifacts; production code does not depend on them.
+- The premise of a "20–30 second" TF-IDF baseline was **not** confirmed: the measured old-pipeline median was 7.71 s. The benchmark's `root` set is title-visible and is not a clean knowledge-retrieval evaluation; see the report for caveats.
+
 ## [12.4.25] - 2026-12-21
 
 ### Fixed

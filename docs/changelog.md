@@ -4,6 +4,17 @@ All notable changes to RICC are documented here.
 
 > Full history: [`CHANGELOG.md`](https://github.com/wwewtech/russian-it-community-corpus/blob/main/CHANGELOG.md) in the repository root. This page mirrors the most recent releases; the root changelog is the source of truth.
 
+## [12.5.0] - 2026-12-24
+
+### Added
+- **Corpus-derived retrieval benchmark** (`scripts/build_rag_benchmark.py`): `root` — 425 thread-root questions (title-visible by construction), `followup` — 5,051 non-leaky follow-up questions; gold = chunks with the direct reply in a different chunk. Baseline measured: median **7.71 s/query**, strict recall@10 11.3% root / 5.0% follow-up 60.
+- **Fast hybrid RAG retriever** (`ricc/rag/rag_pipeline.py`): global sparse BM25 over `title + content` (80k features, top-500 candidates), lexical keyword re-rank (same coverage formula as before), forward thread expansion (chunk `i+1` in the same thread), lexical fallback when scipy/sklearn is unavailable, index cache under gitignored `dataset_output/intermediate/rag_index/` (~27 s build once, ~0.75 s load). CLI: `rag --mode`, `--no-expand`, prints retriever and latency.
+
+### Changed
+- **RAG latency: 7.71 s → 17.4 ms median per query** (425 queries: 54.6 min → 7.5 s). Root answer@10 11.3% → 82.4% (95.5% with expansion). Non-leaky follow-up: 6.7% without expansion (60-item sample 3.3% vs 5.0% baseline, McNemar p=1.0, not significant), 71.8% with expansion (1,000 items; full 5,051: 6.1% / 71.6%). The non-leaky gain is mostly thread expansion, not BM25.
+- **Dense e5-small evaluated and rejected** (2.1% recall@10 root, 0/60 follow-up, 892 s build, 531 MB, 930 s for 425 queries): not shipped. The delivered "hybrid" is BM25 + lexical re-rank + thread expansion.
+- Report: `reports/RAG_RETRIEVAL_UPGRADE.md`; numbers: `reports/rag_final_eval.json`; docs: `docs/user-guide/rag-pipeline.md`. The "20–30 s" baseline premise was not confirmed (measured 7.71 s).
+
 ## [Unreleased]
 
 ### Added
