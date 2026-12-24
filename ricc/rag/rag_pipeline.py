@@ -236,7 +236,7 @@ def _is_missing_scalar(value: Any) -> bool:
     if value is None:
         return True
     if isinstance(value, float):
-        return pd.isna(value)
+        return bool(pd.isna(value))
     try:
         missing = pd.isna(value)
     except (TypeError, ValueError):
