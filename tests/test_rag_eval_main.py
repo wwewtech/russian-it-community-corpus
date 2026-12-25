@@ -221,6 +221,41 @@ def test_eval_main_writes_the_full_report(tmp_path: Path) -> None:
     assert control["root"]["next_chunk_is_gold"]["n"] + control["root"]["not_adjacent_control"]["n"] == 1
 
 
+def test_eval_main_rejects_missing_input_files(tmp_path: Path) -> None:
+    """Missing --kb/bench/baseline paths must fail clearly, not with FileNotFoundError."""
+    kb_path, base = _write_fixture(tmp_path)
+    out = tmp_path / "eval_missing_input.json"
+    cases = [
+        ("--kb", tmp_path / "no_such_kb.parquet"),
+        ("--root-bench", tmp_path / "no_root.json"),
+        ("--followup-bench", tmp_path / "no_follow.json"),
+        ("--baseline-root", tmp_path / "no_base_root.json"),
+        ("--baseline-followup", tmp_path / "no_base_follow.json"),
+    ]
+    for flag, missing in cases:
+        argv = [
+            "--kb",
+            str(kb_path),
+            "--root-bench",
+            str(base / "root_bench.json"),
+            "--followup-bench",
+            str(base / "follow_bench.json"),
+            "--baseline-root",
+            str(base / "base_root.json"),
+            "--baseline-followup",
+            str(base / "base_follow.json"),
+            "--skip-full",
+            "--skip-tfidf",
+            "--out",
+            str(out),
+        ]
+        # Replace the argument named by `flag` with the missing path.
+        idx = argv.index(flag)
+        argv[idx + 1] = str(missing)
+        with _isolated_stdout(), pytest.raises(SystemExit, match=f"{flag} file not found"):
+            main(argv)
+
+
 def test_eval_main_rejects_baseline_query_missing_from_benchmark(tmp_path: Path) -> None:
     kb_path, base = _write_fixture(tmp_path)
     baseline_follow = base / "base_follow.json"

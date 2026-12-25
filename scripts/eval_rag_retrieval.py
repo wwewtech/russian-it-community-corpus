@@ -359,6 +359,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--skip-tfidf", action="store_true", help="Skip the slower TF-IDF comparison run.")
     args = parser.parse_args(argv)
 
+    # Fail early with a clear message on missing inputs instead of a raw
+    # FileNotFoundError deep inside the retriever (or a raw KeyError on a
+    # malformed benchmark file).
+    for label, path in (
+        ("--kb", args.kb),
+        ("--root-bench", args.root_bench),
+        ("--followup-bench", args.followup_bench),
+        ("--baseline-root", args.baseline_root),
+        ("--baseline-followup", args.baseline_followup),
+    ):
+        if not path.is_file():
+            raise SystemExit(f"{label} file not found: {path}")
+
     root_report = _read_json(args.root_bench)
     root_items: list[dict[str, Any]] = root_report["items"]
     follow_items: list[dict[str, Any]] = _read_json(args.followup_bench)["items"]
