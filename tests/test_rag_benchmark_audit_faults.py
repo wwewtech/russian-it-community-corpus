@@ -161,6 +161,34 @@ def test_audit_detects_leak_filtered_metadata_drift(tmp_path: Path) -> None:
     assert root["problems"]["builder_drift"] == 1
 
 
+def test_audit_detects_duplicate_item_ids(tmp_path: Path) -> None:
+    paths = _prepare(tmp_path)
+    root_path = paths[2]
+    bench = json.loads(root_path.read_text(encoding="utf-8"))
+    bench["items"].append(dict(bench["items"][0]))
+    root_path.write_text(json.dumps(bench, ensure_ascii=False), encoding="utf-8")
+    report = _run_audit(paths)
+    root = report["benchmarks"]["root"]
+    assert root["problems"]["duplicate_ids"] == 1
+    assert root["problems"]["duplicate_thread_query"] == 1
+    assert root["reproduced_by_builder"] is False
+
+
+def test_audit_detects_counts_mismatch_and_funnel_break(tmp_path: Path) -> None:
+    paths = _prepare(tmp_path)
+    root_path = paths[2]
+    bench = json.loads(root_path.read_text(encoding="utf-8"))
+    bench["counts"]["gold_chunks_total"] = 999
+    # Break the funnel too: selected - collapsed no longer equals items + drops.
+    bench["counts"]["collapsed_duplicate_pairs"] += 1
+    root_path.write_text(json.dumps(bench, ensure_ascii=False), encoding="utf-8")
+    report = _run_audit(paths)
+    problems = report["benchmarks"]["root"]["problems"]
+    assert problems["counts_mismatch"] >= 1
+    assert problems["counts_funnel_mismatch"] == 1
+    assert report["benchmarks"]["root"]["reproduced_by_builder"] is False
+
+
 def test_audit_detects_content_leak_and_title_leak(tmp_path: Path) -> None:
     msg, kb = _write_fixture(tmp_path)
     # Reply chunk quotes the full question -> content leak; follow-up title holds

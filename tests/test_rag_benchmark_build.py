@@ -219,10 +219,38 @@ def test_title_visibility_counts_are_internally_consistent(tmp_path: Path) -> No
         assert vis["items_with_prefix40_in_gold_title"] <= counts["items"]
         assert 20 <= vis["kb_max_title_chars"] <= 200
         assert 10 <= vis["kb_title_content_cap_chars"] <= vis["kb_max_title_chars"]
+        # The root description must quote the derived numbers, not stale literals.
+        if not followup:
+            description = report["description"]
+            assert f"{vis['kb_title_content_cap_chars']}-char-truncated prefix" in description
+            assert f"only {vis['items_with_full_query_in_gold_title']} of {vis['items_total']} items" in description
         # A full-query match implies a 40-char prefix match.
         for item in report["items"]:
             if item["full_query_in_gold_title"]:
                 assert item["query_prefix40_in_gold_title"]
+
+
+def test_empty_corpus_builds_an_empty_benchmark_without_crashing(tmp_path: Path) -> None:
+    """Empty inputs must yield a well-formed empty report, not a ValueError."""
+    msg = tmp_path / "empty_messages.parquet"
+    kb = tmp_path / "empty_kb.parquet"
+    pd.DataFrame(columns=["msg_id", "thread_id", "reply_to_id", "text_clean", "is_question", "domain"]).to_parquet(
+        msg, index=False
+    )
+    pd.DataFrame(columns=["chunk_id", "thread_id", "content", "title", "topic_domain"]).to_parquet(kb, index=False)
+    for followup in (False, True):
+        report = build(msg, kb, followup=followup)
+        assert report["items"] == []
+        assert report["counts"]["items"] == 0
+        assert report["counts"]["selected_pairs"] == 0
+        assert report["title_visibility"] == {
+            "kb_max_title_chars": 0,
+            "kb_title_content_cap_chars": 0,
+            "kb_titles_truncated_with_ellipsis": 0,
+            "items_with_prefix40_in_gold_title": 0,
+            "items_with_full_query_in_gold_title": 0,
+            "items_total": 0,
+        }
 
 
 def test_followup_benchmark_gets_unique_ids_and_no_title_leak(tmp_path: Path) -> None:

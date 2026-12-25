@@ -389,6 +389,15 @@ def build(
         "query_in_gold_content": sum(1 for item in items if item["query_in_gold_content"]),
     }
     kind = "followup_question" if followup else "root_question"
+    title_series = kb["title"].astype(str)
+    title_lens = title_series.str.len()
+    truncated = title_series.str.endswith("...")
+    max_title = int(title_lens.max()) if len(title_series) else 0
+    # The KB truncates a long thread root to 90 characters and appends "..."
+    # (total width 93). Record both: 93 is the stored width, 90 is the most
+    # visible characters of the question. An empty KB has no titles at all.
+    content_cap = int((title_series[truncated].str.len() - 3).max()) if truncated.any() else max_title
+    full_title_items = sum(1 for item in items if item["full_query_in_gold_title"])
     description = (
         "Retrieve the RAG chunk that contains the community's reply to a real follow-up question from the corpus. "
         "The question is not a thread root, so its text is not in the thread title (non-leaky set). "
@@ -396,20 +405,12 @@ def build(
         "retrieval of the reply chunk in production conditions, not curated IT-fact QA."
         if followup
         else "Retrieve the RAG chunk that contains the community's reply to a real thread-root question from the "
-        "corpus. The question is the thread root and the shipped KB copies a 93-char-truncated prefix of it into "
-        "each chunk title, so retrievers that index titles can match the beginning of the question nearly verbatim "
-        "(prefix-visible set; the full query fits in the title for only 27 of 424 items). Questions and replies are "
-        "from a tech-community chat; most are conversational, so this measures retrieval in production conditions, "
-        "not curated IT-fact QA."
+        f"corpus. The question is the thread root and the shipped KB copies a {content_cap}-char-truncated prefix "
+        "of it into each chunk title, so retrievers that index titles can match the beginning of the question "
+        f"nearly verbatim (prefix-visible set; the full query fits in the title for only {full_title_items} of "
+        f"{len(items)} items). Questions and replies are from a tech-community chat; most are conversational, so "
+        "this measures retrieval in production conditions, not curated IT-fact QA."
     )
-    title_series = kb["title"].astype(str)
-    title_lens = title_series.str.len()
-    truncated = title_series.str.endswith("...")
-    max_title = int(title_lens.max())
-    # The KB truncates a long thread root to 90 characters and appends "..."
-    # (total width 93). Record both: 93 is the stored width, 90 is the most
-    # visible characters of the question.
-    content_cap = int((title_series[truncated].str.len() - 3).max()) if truncated.any() else max_title
     return {
         "schema_version": 2,
         "generated_at_utc": datetime.now(UTC).isoformat(timespec="seconds"),

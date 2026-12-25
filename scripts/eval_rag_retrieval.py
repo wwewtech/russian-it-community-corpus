@@ -169,6 +169,8 @@ def _evaluate(
     chunk ids, so ranks and thread hits can be re-derived from raw output).
     ``item_ids`` records the exact item order of the run.
     """
+    if not items:
+        raise SystemExit("cannot evaluate an empty item set (all rates would divide by zero)")
     hits: list[bool] = []
     ranks: list[int | None] = []
     thread_hits: list[bool] = []
@@ -261,6 +263,8 @@ def _recompute_baseline_summary(
     records: list[dict[str, Any]], items: list[dict[str, Any]], *, root_set: bool, top_k: int = _TOP_K
 ) -> dict[str, Any]:
     """Recompute the baseline metrics from the saved per-item records."""
+    if not items or not records:
+        raise SystemExit("cannot recompute a baseline summary from an empty record set")
     ranks: list[int | None] = []
     thread_hits: list[bool] = []
     top1_question = 0

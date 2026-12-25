@@ -84,6 +84,37 @@ def _tid_of() -> dict[str, int]:
     }
 
 
+def test_evaluate_rejects_an_empty_item_set() -> None:
+    """An empty set would divide by zero; it must fail with a clear message."""
+    stub = _StubRetriever({})
+    with pytest.raises(SystemExit, match="empty item set"):
+        _evaluate(stub, [], tid_of=_tid_of(), root_set=True, expand=False)  # type: ignore[arg-type]
+
+
+def test_recompute_baseline_summary_rejects_empty_records() -> None:
+    with pytest.raises(SystemExit, match="empty record set"):
+        _recompute_baseline_summary([], [], root_set=True)
+
+
+def test_adjacency_control_tolerates_empty_group() -> None:
+    """A set with no non-adjacent items must not divide by zero."""
+    control = _adjacency_control(
+        [
+            {"question_chunk_id": "t1_00", "gold_chunk_ids": ["t1_01"]},
+        ],
+        [True],
+        [True],
+        {"t1_00": "t1_01"},
+    )
+    assert control["next_chunk_is_gold"]["n"] == 1
+    assert control["not_adjacent_control"] == {
+        "n": 0,
+        "share_pct": 0.0,
+        "expand0_answer@10": None,
+        "expand1_answer@10": None,
+    }
+
+
 def test_root_set_removes_question_chunk_and_computes_mrr() -> None:
     # Baseline-style: question chunk is ranked first, answer chunk second.
     stub = _StubRetriever({"q1": ["t1_00", "t1_01"], "q2": ["t2_00", "t2_05"], "q3": ["t3_00"]})

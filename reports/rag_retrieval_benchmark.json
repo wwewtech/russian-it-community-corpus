@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_at_utc": "2026-12-25T18:10:38+00:00",
+  "generated_at_utc": "2026-12-25T20:16:55+00:00",
   "benchmark": "corpus_qa_reply_chunk_retrieval_root_question",
   "kind": "root_question",
   "title_visible": true,
@@ -13,7 +13,7 @@
     "items_total": 424
   },
   "leak_filtered": true,
-  "description": "Retrieve the RAG chunk that contains the community's reply to a real thread-root question from the corpus. The question is the thread root and the shipped KB copies a 93-char-truncated prefix of it into each chunk title, so retrievers that index titles can match the beginning of the question nearly verbatim (prefix-visible set; the full query fits in the title for only 27 of 424 items). Questions and replies are from a tech-community chat; most are conversational, so this measures retrieval in production conditions, not curated IT-fact QA.",
+  "description": "Retrieve the RAG chunk that contains the community's reply to a real thread-root question from the corpus. The question is the thread root and the shipped KB copies a 90-char-truncated prefix of it into each chunk title, so retrievers that index titles can match the beginning of the question nearly verbatim (prefix-visible set; the full query fits in the title for only 27 of 424 items). Questions and replies are from a tech-community chat; most are conversational, so this measures retrieval in production conditions, not curated IT-fact QA.",
   "corpus": {
     "messages_parquet": "dataset_output/parquet/full_clean_messages.parquet",
     "messages_sha256": "185077714b467246f353c8802f91535a31eb2ea78d6aaf88799ec577465ad7ad",

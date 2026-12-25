@@ -188,6 +188,33 @@ def audit(
             },
         }
         problems = cand["problems"]
+        # Benchmark-level invariants that the per-item loop cannot see.
+        if len({it["id"] for it in items}) != len(items):
+            problems["duplicate_ids"] += 1
+        if len({(int(it["thread_id"]), _norm(it["query"])) for it in items}) != len(items):
+            problems["duplicate_thread_query"] += 1
+        counts = bench.get("counts") or {}
+        # The counts funnel must close: every selected pair becomes an item or a
+        # counted drop. A mismatch means a drop reason is silently uncounted.
+        if all(
+            key in counts
+            for key in (
+                "selected_pairs",
+                "collapsed_duplicate_pairs",
+                "dropped_same_chunk_or_overlap",
+                "dropped_content_leak",
+                "dropped_title_leak",
+            )
+        ):
+            lhs = int(counts["selected_pairs"]) - int(counts["collapsed_duplicate_pairs"])
+            rhs = (
+                int(counts["items"])
+                + int(counts["dropped_same_chunk_or_overlap"])
+                + int(counts["dropped_content_leak"])
+                + int(counts["dropped_title_leak"])
+            )
+            if lhs != rhs:
+                problems["counts_funnel_mismatch"] += 1
         for it in items:
             tid = int(it["thread_id"])
             query = str(it["query"])
@@ -266,6 +293,19 @@ def audit(
                 prev = next((c for c in chunks.get(tid, []) if next_of.get(c) == qc), None)
                 if prev in gold:
                     cand["adjacency"]["prev_is_gold"] += 1
+        # Counts-metadata invariants: run after the item loop because some
+        # expected values (title/content leak counts) are filled there.
+        for field, expected in (
+            ("items", cand["items"]),
+            ("gold_chunks_total", cand["gold_chunks"]),
+            ("technical_items", cand["technical_items"]),
+            ("threads", cand["threads"]),
+            ("items_with_multiple_gold_chunks", cand["items_with_multiple_gold_chunks"]),
+            ("query_prefix40_in_gold_title", cand["leaks"]["title"]),
+            ("query_in_gold_content", cand["leaks"]["content"]),
+        ):
+            if field in counts and int(counts[field]) != expected:
+                problems["counts_mismatch"] += 1
         # baseline pairing
         base = json.loads(baseline_path.read_text(encoding="utf-8"))
         bench_by_query = {str(it["query"]): it for it in items}

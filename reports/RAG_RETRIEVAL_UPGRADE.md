@@ -12,7 +12,7 @@
 > сохранились** (см. §7 «Чувствительность к конструкции»). Baseline не перезапускался (это ~55 мин
 > на root): его сохранённые записи перепривязаны к новому бенчмарку **по тексту вопроса**, а
 > метрики пересчитаны против нового gold (`baseline.recomputed`). В v12.5.1 дополнительно
-> исправлены дефекты устойчивости ретривера (см. §3.6) и добавлено 120 тестов (см. §6).
+> исправлены дефекты устойчивости ретривера (см. §3.6) и добавлено 126 тестов (см. §6).
 
 ## Коротко
 
@@ -363,17 +363,20 @@ python -m pytest -q --no-cov tests/test_rag_bm25.py tests/test_rag_pipeline.py \
   baseline-запросы, 1 000 — seed 7); сверка `baseline.recomputed` (привязка по query,
   выпавший `ragq_089578`, расширенный gold); пересчёт McNemar;
   `plus_forward_expansion` (92.9 / 65.0); **согласованность adjacency-контроля**.
-- `tests/test_rag_benchmark_build.py` (**15**): end-to-end сборка на синтетике —
+- `tests/test_rag_benchmark_build.py` (**16**): end-to-end сборка на синтетике —
   отбор пар, уникальные id; **строгая локация**: префикс-only чанк не выбирается,
   ответ в двух чанках → оба в gold, вопрос процитирован в reply-чанке → чистый
   вопросный чанк, вопрос+ответ в одном чанке → drop, content/title-leak → drop (и
   `drop_leaky=False` их сохраняет), дубли вопросов схлопываются; `_forward_next_map`
   / `_expand_ids`; детерминированность и ограниченность выборки 1 000 (seed 7);
-  **согласованность `title_visibility`** (full-query ≤ prefix40 ≤ items; full ⇒ prefix40).
-- `tests/test_rag_eval_script.py` (**10**): `_evaluate` на stub (включая per-item
+  **согласованность `title_visibility`** (full-query ≤ prefix40 ≤ items; full ⇒ prefix40);
+  **пустой корпус → валидный пустой отчёт** (а не `ValueError`), описание цитирует
+  вычисленные числа, а не литералы.
+- `tests/test_rag_eval_script.py` (**13**): `_evaluate` на stub (включая per-item
   evidence); `_pair_baseline` (drop/gold-changed диагностика и отказ при дублях
-  query); `_adjacency_control` (разбиение на группы); baseline-hit helpers;
-  `_recompute_baseline_summary`; `_significance`.
+  query); `_adjacency_control` (разбиение на группы, пустая контрольная группа);
+  baseline-hit helpers; `_recompute_baseline_summary`; `_significance`;
+  **пустой набор items → понятный `SystemExit`** (а не `ZeroDivisionError`).
 - `tests/test_rag_eval_main.py` (**2**): end-to-end запуск `scripts/eval_rag_retrieval.main`
   на синтетической KB — реальный ретривер, привязка baseline, все векторы
   evidence одной длины, ключи significance, adjacency-контроль; отказ при
@@ -389,14 +392,13 @@ python -m pytest -q --no-cov tests/test_rag_bm25.py tests/test_rag_pipeline.py \
   232 650 заголовков ровно 93, 233 632 с `...`; полный вопрос в title 27/424,
   префикс 40 — 424/424, 394 вопроса длиннее 93 и 397 длиннее 90; граница
   `ragq_073370`: 91 сырой / 89 нормализованный → не полный матч).
-- `tests/test_rag_benchmark_audit_faults.py` (**9**): **инъекция дефектов** в
+- `tests/test_rag_benchmark_audit_faults.py` (**11**): **инъекция дефектов** в
   синтетический корпус — аудит обязан их поймать: question-чанк в gold, неверный
   question-чанк, gold из чужого треда/отсутствующий, content-leak, изменения
   baseline-привязки, несмежный layout тредов, **дрейф `title_visibility` и
-  `leak_filtered` в метаданных** (reproducibility-проверка теперь сравнивает и их).
-  Плюс чистый фикстур проходит с
-  `problems == {}` и `reproduced_by_builder == true`. Это доказывает, что аудит не
-  «всегда зелёный».
+  `leak_filtered`**, **дубли id**, **несходящаяся воронка и `counts`**. Плюс чистый
+  фикстур проходит с `problems == {}` и `reproduced_by_builder == true`. Это
+  доказывает, что аудит не «всегда зелёный».
 - `tests/test_rag_baseline_rerun.py` (**7**): строгий перезапуск старого пайплайна
   на 424 root-вопросах и 60 follow-up запросах — те же id/query, побитово те же
   hit-списки и summary, что и пересчёт из сохранённых записей; ранги выводятся из
@@ -415,15 +417,17 @@ python -m pytest -q --no-cov tests/test_rag_bm25.py tests/test_rag_pipeline.py \
   корпуса — вопросный чанк существует, в том же треде, содержит полный вопрос;
   gold-чанки существуют, в том же треде, не совпадают с вопросным; gold покрывает
   все reply-чанки (лишних/недостающих нет); 0 content-leak, 0 follow-up title-leak;
-  layout тредов; adjacency; привязка baseline. Результат: **0 проблем** на обоих
-  наборах.
+  layout тредов; adjacency; привязка baseline; **уникальность id и (thread, query)**,
+  **`counts`-метаданные и сходимость воронки** (`selected − collapsed == items +
+  dropped_*`), **дрейф метаданных** (сравниваются `title_visibility`, `title_visible`,
+  `leak_filtered`, `description`). Результат: **0 проблем** на обоих наборах.
 
-Итого по RAG-направлению: 23 + 30 + 15 + 15 + 10 + 2 + 7 + 9 + 7 + 29 + 26 = **173 теста**
-(`tests/test_rag_pipeline.py` — 30 существовавших). В v12.5.1 добавлено **120**:
+Итого по RAG-направлению: 23 + 30 + 15 + 16 + 13 + 2 + 7 + 11 + 7 + 29 + 26 = **179 тестов**
+(`tests/test_rag_pipeline.py` — 30 существовавших). В v12.5.1 добавлено **126**:
 53 в первом проходе (9 benchmark + 8 build + 7 eval + 29 branches), 26 robustness
-(конкурентность/контракт/кэш) и 38 в строгом проходе (+7 strict-builder, +3
-eval-helper, +6 benchmark guard, +7 audit, +9 audit fault-injection, +7
-baseline-rerun, +2 eval main). Полный сьют: **1,384 passed, 6 skipped, 144
+(конкурентность/контракт/кэш) и 43 в строгом проходе (+8 strict-builder, +6
+eval-helper, +6 benchmark guard, +7 audit, +11 audit fault-injection, +7
+baseline-rerun, +2 eval main). Полный сьют: **1,390 passed, 6 skipped, 144
 subtests passed**, покрытие **91.72%**; `ricc/rag/rag_pipeline.py` — **98%**;
 `mypy --strict` чист (124 файла); ruff — 211 файлов.
 
