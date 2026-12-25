@@ -87,11 +87,12 @@ reproduces **the same hit lists** and metrics (root 11.1% / MRR 0.0536 on 424
 items; follow-up 5.0% / 0.0135 on 60), confirming the query-text pairing.
 
 - The root set is **prefix-visible**, not fully title-visible: the shipped KB
-  copies the thread root into every chunk's title, but titles are hard-capped
-  at **93 characters** (232,650 of 345,836 chunks are exactly 93 chars). The
-  gold title is a prefix of 424/424 root queries, but the full question fits
-  in the title for only **27/424** (394 queries are longer than 93 chars); the
-  other 394 are matched on their first ~93 chars. It measures the KB as
+  copies the thread root into every chunk's title, but titles keep at most **90
+  content characters** and append `...` (93 stored chars total; 232,650 of
+  345,836 chunks are exactly 93 chars, 233,632 end with `...`). The gold title is
+  a prefix of 424/424 root queries, but the full question fits in the title for
+  only **27/424** (397 queries are longer than 90 raw chars; 394 are longer than
+  93); the rest are matched on their first ~90 chars. It measures the KB as
   shipped, not clean retrieval. On the non-leaky follow-up set without
   expansion the gain over baseline is small and not statistically significant
   (3.3% vs 5.0% on the 60-item sample, McNemar p=1.0); the large improvement

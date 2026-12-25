@@ -82,6 +82,12 @@ def _layout_audit(kb: pd.DataFrame) -> dict[str, Any]:
             non_contiguous += 1
     title_lens = kb["title"].astype(str).str.len()
     max_title = int(title_lens.max())
+    titles = kb["title"].astype(str)
+    truncated = titles.str.endswith("...")
+    # The KB truncates a long thread root to 90 characters and appends "..." for
+    # a total of 93. Record both numbers: "93" is the stored width, "90" is the
+    # most visible characters of the question.
+    content_cap = int((titles[truncated].str.len() - 3).max()) if truncated.any() else max_title
     return {
         "threads": len(chunks),
         "multi_chunk_threads": len(multi),
@@ -90,6 +96,8 @@ def _layout_audit(kb: pd.DataFrame) -> dict[str, Any]:
         "non_contiguous_multi_chunk_threads": non_contiguous,
         "max_title_chars": max_title,
         "titles_at_max_length": int((title_lens == max_title).sum()),
+        "titles_truncated_with_ellipsis": int(truncated.sum()),
+        "title_content_cap_chars": content_cap,
     }
 
 
@@ -109,6 +117,9 @@ def audit(
     kb_norm = {str(c): _norm(t) for c, t in zip(kb["chunk_id"], kb["content"], strict=True)}
     kb_title = {str(c): _norm(t) for c, t in zip(kb["chunk_id"], kb["title"], strict=True)}
     max_title = int(kb["title"].astype(str).str.len().max())
+    _titles = kb["title"].astype(str)
+    _trunc = _titles.str.endswith("...")
+    content_cap = int((_titles[_trunc].str.len() - 3).max()) if _trunc.any() else max_title
     kb_thread = {str(c): int(t) for c, t in zip(kb["chunk_id"], kb["thread_id"], strict=True)}
     chunks: dict[int, list[str]] = defaultdict(list)
     for cid, tid in zip(kb["chunk_id"], kb["thread_id"], strict=True):
@@ -173,6 +184,7 @@ def audit(
                 "prefix40_in_gold_title": 0,
                 "gold_title_is_query_prefix": 0,
                 "queries_longer_than_max_title": 0,
+                "queries_longer_than_content_cap": 0,
             },
         }
         problems = cand["problems"]
@@ -217,6 +229,8 @@ def audit(
                 vis["gold_title_is_query_prefix"] += 1
             if len(qn) > max_title:
                 vis["queries_longer_than_max_title"] += 1
+            if len(query) > content_cap:
+                vis["queries_longer_than_content_cap"] += 1
             if followup and any(qn[:40] in kb_title.get(g, "") for g in gold):
                 problems["followup_title_leak"] += 1
             if any(qn in kb_norm.get(g, "") for g in gold):

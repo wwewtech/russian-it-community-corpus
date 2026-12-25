@@ -218,6 +218,7 @@ def test_title_visibility_counts_are_internally_consistent(tmp_path: Path) -> No
         assert vis["items_with_full_query_in_gold_title"] <= vis["items_with_prefix40_in_gold_title"]
         assert vis["items_with_prefix40_in_gold_title"] <= counts["items"]
         assert 20 <= vis["kb_max_title_chars"] <= 200
+        assert 10 <= vis["kb_title_content_cap_chars"] <= vis["kb_max_title_chars"]
         # A full-query match implies a 40-char prefix match.
         for item in report["items"]:
             if item["full_query_in_gold_title"]:

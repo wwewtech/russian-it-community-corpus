@@ -74,6 +74,14 @@ def test_benchmark_schema_and_construction_metadata() -> None:
         )
         assert "full text" in report["criteria"]["question"]
         assert "full text" in report["criteria"]["reply"]
+        # The title_visibility block must agree with counts and with the real KB cap.
+        vis = report["title_visibility"]
+        assert vis["items_total"] == counts["items"]
+        assert vis["items_with_prefix40_in_gold_title"] == counts["query_prefix40_in_gold_title"]
+        assert vis["items_with_full_query_in_gold_title"] == counts["full_query_in_gold_title"]
+        assert vis["kb_max_title_chars"] == 93 and vis["kb_title_content_cap_chars"] == 90
+        assert vis["kb_titles_truncated_with_ellipsis"] == 233632
+        assert vis["items_with_prefix40_in_gold_title"] == sum(1 for it in items if it["query_prefix40_in_gold_title"])
     assert root["title_visible"] is True and follow["title_visible"] is False
 
 

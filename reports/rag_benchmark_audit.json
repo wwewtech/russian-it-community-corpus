@@ -13,7 +13,9 @@
     "threads_with_bad_suffix_order": 0,
     "non_contiguous_multi_chunk_threads": 0,
     "max_title_chars": 93,
-    "titles_at_max_length": 232650
+    "titles_at_max_length": 232650,
+    "titles_truncated_with_ellipsis": 233632,
+    "title_content_cap_chars": 90
   },
   "benchmarks": {
     "root": {
@@ -39,7 +41,8 @@
         "full_query_in_gold_title": 27,
         "prefix40_in_gold_title": 424,
         "gold_title_is_query_prefix": 424,
-        "queries_longer_than_max_title": 394
+        "queries_longer_than_max_title": 394,
+        "queries_longer_than_content_cap": 397
       },
       "baseline_pairing": {
         "saved_records": 425,
@@ -77,7 +80,8 @@
         "full_query_in_gold_title": 0,
         "prefix40_in_gold_title": 0,
         "gold_title_is_query_prefix": 0,
-        "queries_longer_than_max_title": 3500
+        "queries_longer_than_max_title": 3500,
+        "queries_longer_than_content_cap": 3567
       },
       "baseline_pairing": {
         "saved_records": 60,

@@ -1,11 +1,13 @@
 {
   "schema_version": 2,
-  "generated_at_utc": "2026-12-25T15:11:24+00:00",
+  "generated_at_utc": "2026-12-25T18:11:06+00:00",
   "benchmark": "corpus_qa_reply_chunk_retrieval_followup_question",
   "kind": "followup_question",
   "title_visible": false,
   "title_visibility": {
     "kb_max_title_chars": 93,
+    "kb_title_content_cap_chars": 90,
+    "kb_titles_truncated_with_ellipsis": 233632,
     "items_with_prefix40_in_gold_title": 0,
     "items_with_full_query_in_gold_title": 0,
     "items_total": 5041

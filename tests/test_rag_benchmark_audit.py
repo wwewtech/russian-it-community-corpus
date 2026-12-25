@@ -86,8 +86,15 @@ def test_audit_title_visibility_matches_benchmarks() -> None:
     root = _load("rag_retrieval_benchmark.json")
     follow = _load("rag_retrieval_benchmark_followup.json")
     assert audit["layout"]["max_title_chars"] == 93
+    assert audit["layout"]["title_content_cap_chars"] == 90
+    assert audit["layout"]["titles_truncated_with_ellipsis"] == 233632
     assert audit["layout"]["titles_at_max_length"] == 232650
     assert root["title_visibility"]["kb_max_title_chars"] == audit["layout"]["max_title_chars"]
+    assert root["title_visibility"]["kb_title_content_cap_chars"] == audit["layout"]["title_content_cap_chars"]
+    assert (
+        root["title_visibility"]["kb_titles_truncated_with_ellipsis"]
+        == audit["layout"]["titles_truncated_with_ellipsis"]
+    )
     for label, bench in (("root", root), ("followup", follow)):
         vis = audit["benchmarks"][label]["title_visibility"]
         counts = bench["counts"]
@@ -99,6 +106,37 @@ def test_audit_title_visibility_matches_benchmarks() -> None:
     assert audit["benchmarks"]["root"]["title_visibility"]["full_query_in_gold_title"] == 27
     assert audit["benchmarks"]["root"]["title_visibility"]["prefix40_in_gold_title"] == 424
     assert audit["benchmarks"]["root"]["title_visibility"]["queries_longer_than_max_title"] == 394
+    assert audit["benchmarks"]["root"]["title_visibility"]["queries_longer_than_content_cap"] == 397
+    # Full-title matches are exactly the root queries that fit under the raw
+    # 90-char content cap: 424 - 397 = 27.
+    root_short = sum(1 for it in root["items"] if len(it["query"]) <= 90)
+    assert root_short == 27
+    assert audit["benchmarks"]["root"]["title_visibility"]["queries_longer_than_content_cap"] + root_short == 424
+    assert audit["benchmarks"]["followup"]["title_visibility"]["queries_longer_than_content_cap"] == 3567
+
+
+def test_full_title_match_implies_query_fits_under_content_cap() -> None:
+    """A query found in full inside a title must fit the 90-char content cap.
+
+    The KB keeps at most 90 raw characters of the thread root and then appends
+    "...". The match test is on normalized text, so a raw query longer than 90
+    can never appear in full even when whitespace collapse brings the
+    normalized form under 90 (one such item exists: ``ragq_073370``, raw 91 /
+    normalized 89). That exact boundary is asserted here.
+    """
+    root = _load("rag_retrieval_benchmark.json")
+    cap = root["title_visibility"]["kb_title_content_cap_chars"]
+    assert cap == 90
+    full = [it for it in root["items"] if it["full_query_in_gold_title"]]
+    short = [it for it in root["items"] if len(it["query"]) <= cap]
+    assert len(full) == len(short) == 27
+    assert all(it["full_query_in_gold_title"] for it in short)
+    assert max(len(it["query"]) for it in full) <= cap
+    # No query longer than the content cap can ever match in full.
+    assert all(len(it["query"]) > cap for it in root["items"] if not it["full_query_in_gold_title"])
+    edge = next(it for it in root["items"] if it["id"] == "ragq_073370")
+    assert len(edge["query"]) == 91 and not edge["full_query_in_gold_title"]
+    assert len(" ".join(edge["query"].split())) == 89  # whitespace collapse only
 
 
 def test_audit_corpus_hashes_match_benchmark_metadata() -> None:

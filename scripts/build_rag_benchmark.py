@@ -402,6 +402,14 @@ def build(
         "from a tech-community chat; most are conversational, so this measures retrieval in production conditions, "
         "not curated IT-fact QA."
     )
+    title_series = kb["title"].astype(str)
+    title_lens = title_series.str.len()
+    truncated = title_series.str.endswith("...")
+    max_title = int(title_lens.max())
+    # The KB truncates a long thread root to 90 characters and appends "..."
+    # (total width 93). Record both: 93 is the stored width, 90 is the most
+    # visible characters of the question.
+    content_cap = int((title_series[truncated].str.len() - 3).max()) if truncated.any() else max_title
     return {
         "schema_version": 2,
         "generated_at_utc": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -409,11 +417,13 @@ def build(
         "kind": kind,
         # Kept for compatibility: root is "title-visible" in the coarse sense that
         # the KB copies the thread root into titles. It is really PREFIX-visible:
-        # titles are hard-capped at 93 chars, so the full question fits only for
-        # a minority of root items (see title_visibility / counts).
+        # titles are hard-capped at 93 chars (90 content + "..."), so the full
+        # question fits only for a minority of root items (see title_visibility).
         "title_visible": not followup,
         "title_visibility": {
-            "kb_max_title_chars": int(kb["title"].astype(str).str.len().max()),
+            "kb_max_title_chars": max_title,
+            "kb_title_content_cap_chars": content_cap,
+            "kb_titles_truncated_with_ellipsis": int(truncated.sum()),
             "items_with_prefix40_in_gold_title": sum(1 for item in items if item["query_prefix40_in_gold_title"]),
             "items_with_full_query_in_gold_title": sum(1 for item in items if item["full_query_in_gold_title"]),
             "items_total": len(items),
