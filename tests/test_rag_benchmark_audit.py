@@ -80,6 +80,27 @@ def test_audit_artifact_baseline_pairing_matches_eval() -> None:
     assert audit["benchmarks"]["followup"]["baseline_pairing"]["queries_dropped_by_strict_rebuild"] == []
 
 
+def test_audit_title_visibility_matches_benchmarks() -> None:
+    """The audit measures the same prefix/full title split the benchmark records."""
+    audit = _load("rag_benchmark_audit.json")
+    root = _load("rag_retrieval_benchmark.json")
+    follow = _load("rag_retrieval_benchmark_followup.json")
+    assert audit["layout"]["max_title_chars"] == 93
+    assert audit["layout"]["titles_at_max_length"] == 232650
+    assert root["title_visibility"]["kb_max_title_chars"] == audit["layout"]["max_title_chars"]
+    for label, bench in (("root", root), ("followup", follow)):
+        vis = audit["benchmarks"][label]["title_visibility"]
+        counts = bench["counts"]
+        assert vis["full_query_in_gold_title"] == counts["full_query_in_gold_title"]
+        assert vis["prefix40_in_gold_title"] == counts["query_prefix40_in_gold_title"]
+        assert vis["prefix40_in_gold_title"] == bench["title_visibility"]["items_with_prefix40_in_gold_title"]
+        assert vis["full_query_in_gold_title"] == bench["title_visibility"]["items_with_full_query_in_gold_title"]
+        assert vis["queries_longer_than_max_title"] <= bench["counts"]["items"]
+    assert audit["benchmarks"]["root"]["title_visibility"]["full_query_in_gold_title"] == 27
+    assert audit["benchmarks"]["root"]["title_visibility"]["prefix40_in_gold_title"] == 424
+    assert audit["benchmarks"]["root"]["title_visibility"]["queries_longer_than_max_title"] == 394
+
+
 def test_audit_corpus_hashes_match_benchmark_metadata() -> None:
     audit = _load("rag_benchmark_audit.json")
     root = _load("rag_retrieval_benchmark.json")

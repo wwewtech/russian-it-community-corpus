@@ -12,7 +12,7 @@
 > сохранились** (см. §7 «Чувствительность к конструкции»). Baseline не перезапускался (это ~55 мин
 > на root): его сохранённые записи перепривязаны к новому бенчмарку **по тексту вопроса**, а
 > метрики пересчитаны против нового gold (`baseline.recomputed`). В v12.5.1 дополнительно
-> исправлены дефекты устойчивости ретривера (см. §3.6) и добавлено 115 тестов (см. §6).
+> исправлены дефекты устойчивости ретривера (см. §3.6) и добавлено 117 тестов (см. §6).
 
 ## Коротко
 
@@ -358,12 +358,13 @@ python -m pytest -q --no-cov tests/test_rag_bm25.py tests/test_rag_pipeline.py \
   baseline-запросы, 1 000 — seed 7); сверка `baseline.recomputed` (привязка по query,
   выпавший `ragq_089578`, расширенный gold); пересчёт McNemar;
   `plus_forward_expansion` (92.9 / 65.0); **согласованность adjacency-контроля**.
-- `tests/test_rag_benchmark_build.py` (**14**): end-to-end сборка на синтетике —
+- `tests/test_rag_benchmark_build.py` (**15**): end-to-end сборка на синтетике —
   отбор пар, уникальные id; **строгая локация**: префикс-only чанк не выбирается,
   ответ в двух чанках → оба в gold, вопрос процитирован в reply-чанке → чистый
   вопросный чанк, вопрос+ответ в одном чанке → drop, content/title-leak → drop (и
   `drop_leaky=False` их сохраняет), дубли вопросов схлопываются; `_forward_next_map`
-  / `_expand_ids`; детерминированность и ограниченность выборки 1 000 (seed 7).
+  / `_expand_ids`; детерминированность и ограниченность выборки 1 000 (seed 7);
+  **согласованность `title_visibility`** (full-query ≤ prefix40 ≤ items; full ⇒ prefix40).
 - `tests/test_rag_eval_script.py` (**10**): `_evaluate` на stub (включая per-item
   evidence); `_pair_baseline` (drop/gold-changed диагностика и отказ при дублях
   query); `_adjacency_control` (разбиение на группы); baseline-hit helpers;
@@ -374,12 +375,13 @@ python -m pytest -q --no-cov tests/test_rag_bm25.py tests/test_rag_pipeline.py \
   baseline-запросе, которого нет в бенчмарке. **Поймал реальный баг:** `--skip-full`
   падал с `KeyError` в adjacency-контроле (полный follow-up прогон отсутствовал);
   исправлено.
-- `tests/test_rag_benchmark_audit.py` (**5**): сверка закоммиченного
+- `tests/test_rag_benchmark_audit.py` (**6**): сверка закоммиченного
   `reports/rag_benchmark_audit.json` с бенчмарками/eval — items, gold, id,
   technical, threads, леки, layout (9 873 multi-chunk, суффиксы `0..n-1`, max 36,
   подряд), adjacency совпадает с eval-контролем, привязка baseline совпадает,
   sha256 корпуса, **`reproduced_by_builder`** (билдер пересобирает бенчмарк без
-  дрейфа).
+  дрейфа), **title visibility** (max title 93, 232 650 заголовков ровно 93; полный
+  вопрос в title 27/424, префикс 40 — 424/424, 394 вопроса длиннее 93).
 - `tests/test_rag_benchmark_audit_faults.py` (**7**): **инъекция дефектов** в
   синтетический корпус — аудит обязан их поймать: question-чанк в gold, неверный
   question-чанк, gold из чужого треда/отсутствующий, content-leak, изменения
@@ -407,12 +409,12 @@ python -m pytest -q --no-cov tests/test_rag_bm25.py tests/test_rag_pipeline.py \
   layout тредов; adjacency; привязка baseline. Результат: **0 проблем** на обоих
   наборах.
 
-Итого по RAG-направлению: 23 + 30 + 15 + 14 + 10 + 2 + 5 + 7 + 7 + 29 + 26 = **168 тестов**
-(`tests/test_rag_pipeline.py` — 30 существовавших). В v12.5.1 добавлено **115**:
+Итого по RAG-направлению: 23 + 30 + 15 + 15 + 10 + 2 + 6 + 7 + 7 + 29 + 26 = **170 тестов**
+(`tests/test_rag_pipeline.py` — 30 существовавших). В v12.5.1 добавлено **117**:
 53 в первом проходе (9 benchmark + 8 build + 7 eval + 29 branches), 26 robustness
-(конкурентность/контракт/кэш) и 36 в строгом проходе (+6 strict-builder, +3
-eval-helper, +6 benchmark guard, +5 audit, +7 audit fault-injection, +7
-baseline-rerun, +2 eval main). Полный сьют: **1,379 passed, 6 skipped, 144
+(конкурентность/контракт/кэш) и 38 в строгом проходе (+7 strict-builder, +3
+eval-helper, +6 benchmark guard, +6 audit, +7 audit fault-injection, +7
+baseline-rerun, +2 eval main). Полный сьют: **1,381 passed, 6 skipped, 144
 subtests passed**, покрытие **91.72%**; `ricc/rag/rag_pipeline.py` — **98%**;
 `mypy --strict` чист (124 файла); ruff — 211 файлов.
 

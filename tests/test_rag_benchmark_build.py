@@ -205,6 +205,25 @@ def test_root_benchmark_selects_only_different_chunk_pairs(tmp_path: Path) -> No
     assert report["counts"]["gold_chunks_total"] == 1
 
 
+def test_title_visibility_counts_are_internally_consistent(tmp_path: Path) -> None:
+    """full-query-in-title can never exceed prefix40-in-title; both are counted."""
+    msg, kb = _write(tmp_path)
+    for followup in (False, True):
+        report = build(msg, kb, followup=followup)
+        counts = report["counts"]
+        vis = report["title_visibility"]
+        assert vis["items_total"] == counts["items"]
+        assert vis["items_with_prefix40_in_gold_title"] == counts["query_prefix40_in_gold_title"]
+        assert vis["items_with_full_query_in_gold_title"] == counts["full_query_in_gold_title"]
+        assert vis["items_with_full_query_in_gold_title"] <= vis["items_with_prefix40_in_gold_title"]
+        assert vis["items_with_prefix40_in_gold_title"] <= counts["items"]
+        assert 20 <= vis["kb_max_title_chars"] <= 200
+        # A full-query match implies a 40-char prefix match.
+        for item in report["items"]:
+            if item["full_query_in_gold_title"]:
+                assert item["query_prefix40_in_gold_title"]
+
+
 def test_followup_benchmark_gets_unique_ids_and_no_title_leak(tmp_path: Path) -> None:
     msg, kb = _write(tmp_path)
     report = build(msg, kb, followup=True)
