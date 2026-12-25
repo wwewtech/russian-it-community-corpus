@@ -95,7 +95,22 @@ def _write_fixture(tmp_path: Path) -> tuple[Path, Path]:
     root_bench = tmp_path / "root_bench.json"
     follow_bench = tmp_path / "follow_bench.json"
     root_bench.write_text(
-        json.dumps({"schema_version": 2, "leak_filtered": True, "counts": {"items": 1}, "items": root_items}),
+        json.dumps(
+            {
+                "schema_version": 2,
+                "leak_filtered": True,
+                "counts": {"items": 1},
+                "title_visibility": {
+                    "kb_max_title_chars": 93,
+                    "kb_title_content_cap_chars": 90,
+                    "kb_titles_truncated_with_ellipsis": 1,
+                    "items_with_prefix40_in_gold_title": 1,
+                    "items_with_full_query_in_gold_title": 0,
+                    "items_total": 1,
+                },
+                "items": root_items,
+            }
+        ),
         encoding="utf-8",
     )
     follow_bench.write_text(
@@ -169,6 +184,10 @@ def test_eval_main_writes_the_full_report(tmp_path: Path) -> None:
     assert report["schema_version"] == 3
     assert report["benchmark"]["counts"]["root_items"] == 1
     assert report["benchmark"]["counts"]["followup_items"] == 1
+    # The root description derives the content cap and full-title count from
+    # title_visibility instead of hardcoding them.
+    assert "90-char-truncated prefix" in report["benchmark"]["root"]
+    assert "only 0/1 items" in report["benchmark"]["root"]
 
     # The real retriever must have run and produced per-item evidence for every
     # run, with all vectors the same length.

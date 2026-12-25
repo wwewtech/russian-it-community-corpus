@@ -27,6 +27,44 @@ def _follow() -> dict:
     return _load("rag_retrieval_benchmark_followup.json")
 
 
+def test_eval_benchmark_counts_match_the_benchmark_files() -> None:
+    """The eval report's benchmark.counts must be derived from the benchmark JSON."""
+    report = _load("rag_final_eval.json")
+    root = _root()
+    follow = _follow()
+    counts = report["benchmark"]["counts"]
+    assert counts["root_items"] == len(root["items"]) == root["counts"]["items"]
+    assert counts["root_gold_chunks"] == root["counts"]["gold_chunks_total"]
+    assert counts["root_query_prefix40_in_gold_title"] == root["counts"]["query_prefix40_in_gold_title"]
+    assert counts["root_full_query_in_gold_title"] == root["counts"]["full_query_in_gold_title"]
+    assert counts["root_content_leaks"] == root["counts"]["query_in_gold_content"]
+    assert counts["followup_items"] == len(follow["items"]) == follow["counts"]["items"]
+    assert counts["followup_gold_chunks"] == follow["counts"]["gold_chunks_total"]
+    assert counts["followup_query_prefix40_in_gold_title"] == follow["counts"]["query_prefix40_in_gold_title"]
+    assert counts["followup_full_query_in_gold_title"] == follow["counts"]["full_query_in_gold_title"]
+    assert counts["followup_content_leaks"] == follow["counts"]["query_in_gold_content"]
+    assert counts["followup_threads"] == follow["counts"]["threads"]
+    # The description quoted in the eval report must mention the real counts.
+    assert "424" in report["benchmark"]["root"] and "5041" in report["benchmark"]["followup"].replace(",", "")
+    # The root description is derived from the benchmark's title_visibility.
+    vis = root["title_visibility"]
+    assert f"{vis['kb_title_content_cap_chars']}-char-truncated prefix" in report["benchmark"]["root"]
+    assert (
+        f"only {vis['items_with_full_query_in_gold_title']}/{len(root['items'])} items" in report["benchmark"]["root"]
+    )
+    # ...and the benchmark's own description must match the same numbers.
+    assert f"{vis['kb_title_content_cap_chars']}-char-truncated prefix" in root["description"]
+    assert f"only {vis['items_with_full_query_in_gold_title']} of {len(root['items'])} items" in root["description"]
+
+
+def test_eval_item_id_scheme_matches_the_ids() -> None:
+    report = _load("rag_final_eval.json")
+    assert "ragq_<thread_id>" in report["benchmark"]["item_id_scheme"]
+    assert "ragq_<thread_id>_<k>" in report["benchmark"]["item_id_scheme"]
+    for item in _follow()["items"]:
+        assert item["id"].startswith("ragq_")
+
+
 def test_benchmark_items_have_unique_ids() -> None:
     for report in (_root(), _follow()):
         items = report["items"]

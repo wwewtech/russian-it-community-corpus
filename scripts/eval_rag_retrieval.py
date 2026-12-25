@@ -3,9 +3,10 @@
 Runs the real ``LocalRAGPipeline`` (BM25 + lexical re-rank + forward thread
 expansion) over:
 
-* the root benchmark (prefix-visible; the shipped KB copies a 93-char-truncated
-  prefix of the thread root into every chunk's title, so prefix matching is a
-  shortcut; the full query fits in the title for only 27/424 items);
+* the root benchmark (prefix-visible; the shipped KB copies a 90-char-truncated
+  prefix of the thread root, plus "...", into every chunk's title, so prefix
+  matching is a shortcut; the full query fits in the title for only 27/424
+  items);
 * the 60 items the saved baseline was measured on;
 * a 1,000-question follow-up sample (seed 7, used during tuning);
 * the full follow-up benchmark.
@@ -358,8 +359,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--skip-tfidf", action="store_true", help="Skip the slower TF-IDF comparison run.")
     args = parser.parse_args(argv)
 
-    root_items: list[dict[str, Any]] = _read_json(args.root_bench)["items"]
+    root_report = _read_json(args.root_bench)
+    root_items: list[dict[str, Any]] = root_report["items"]
     follow_items: list[dict[str, Any]] = _read_json(args.followup_bench)["items"]
+    root_title_vis = root_report.get("title_visibility") or {}
+    root_content_cap = int(root_title_vis.get("kb_title_content_cap_chars", 0))
+    root_full_title = int(root_title_vis.get("items_with_full_query_in_gold_title", 0))
     baseline_root = _read_json(args.baseline_root)
     baseline_followup = _read_json(args.baseline_followup)
     follow_label = f"followup{len(follow_items)}"
@@ -536,15 +541,15 @@ def main(argv: list[str] | None = None) -> int:
         "honest_hybrid": _read_json(dense_hybrid_path) if dense_hybrid_path.exists() else None,
     }
 
-    root_bench_meta = _read_json(args.root_bench)
+    root_bench_meta = root_report
     follow_bench_meta = _read_json(args.followup_bench)
     output = {
         "schema_version": 3,
         "benchmark": {
             "root": (
                 f"{len(root_items)} thread-root questions, prefix-visible by construction "
-                "(the KB copies a 93-char-truncated prefix of the thread root into chunk titles; "
-                "the full query fits in the title for only 27/424 items)"
+                f"(the KB copies a {root_content_cap}-char-truncated prefix of the thread root into chunk titles; "
+                f"the full query fits in the title for only {root_full_title}/{len(root_items)} items)"
             ),
             "followup": (
                 f"{len(follow_items)} non-leaky follow-up questions (strict full-text construction, "
