@@ -4,16 +4,20 @@ All notable changes to RICC are documented here.
 
 > Full history: [`CHANGELOG.md`](https://github.com/wwewtech/russian-it-community-corpus/blob/main/CHANGELOG.md) in the repository root. This page mirrors the most recent releases; the root changelog is the source of truth.
 
-## [12.5.1] - 2026-12-24
+## [12.5.1] - 2026-12-25
 
 ### Added
-- **53 new tests** (all CI-safe, no real KB or `logs/` dependency): `tests/test_rag_benchmark.py` (9) guards the committed benchmark/eval artifacts and recomputes every reported rate and McNemar result from per-item `hits`; `tests/test_rag_benchmark_build.py` (8) builds both benchmarks end-to-end on synthetic parquet; `tests/test_rag_eval_script.py` (7) covers the metric and baseline helpers; `tests/test_rag_pipeline_branches.py` (29) covers corrupt columns, >500 candidates, fallbacks, cache validation and failure paths.
-- **Fairness evidence** in `reports/rag_final_eval.json` (`schema_version: 2`): per-item `hits` for every run, `baseline.recomputed` and `baseline.plus_forward_expansion`. With the same forward expansion the old baseline reaches 92.9% (root) / 65.0% (follow-up 60); new vs baseline+expansion: root 95.5% vs 92.9% (McNemar p=0.0074), follow-up 66.7% vs 65.0% (p=1.0, not significant).
+- **Strict benchmark construction** (`schema_version: 2`): question and reply are located by full normalized text (not an 80-char prefix), gold contains every chunk with the full reply, and leaky items are dropped (query inside a gold chunk; follow-up: 40-char query prefix in a gold title). Root 425 → **424**, follow-up 5,051 → **5,041**; every drop reason is counted and asserted by tests.
+- **Corpus audit** (`scripts/audit_rag_benchmark.py` → `reports/rag_benchmark_audit.json`): re-derives every item from the raw parquet; **0 construction problems**, 9,873 multi-chunk threads contiguous with `0..n-1` suffixes (max 36).
+- **Adjacency control** in `reports/rag_final_eval.json` (`schema_version: 3`): the expansion gain exists only where gold is the question chunk's `i+1` neighbour — root 414/424 (82.4% → 95.9%), follow-up 4,415/5,041 (5.9% → 81.1%); control groups do not improve (root 80.0% → 80.0%, n=10; follow-up 5.1% → 4.2%, n=626).
+- **94 new tests** (all CI-safe): benchmark guards (11), strict builder (14), eval helpers (9), audit guard (5), retriever robustness (26), branch paths (29). RAG test set: 147. Full suite: 1,358 passed, 6 skipped, coverage 91.72%; `rag_pipeline.py` 98%.
 
 ### Fixed
-- **Duplicate follow-up item ids** (2,753 of 5,051 items shared an id with another question in the same thread). Ids are now `ragq_<thread_id>_<k>` when a thread contributes several questions; content and order are unchanged and the 60-item baseline sample was re-paired by query/gold assertions.
-- **Retriever robustness**: `None`/`pd.NA` domains and thread ids, and unhashable corrupt cells, no longer leak into the domain filter or crash `LocalRAGPipeline.__init__` (`_is_missing_scalar`); `_sample_followup_thousand` no longer crashes on sets smaller than 1,000; the BM25+dense comparison now excludes question chunks from the dense index (7.3–9.4% root, below BM25+lexical).
-- **Numbers refreshed** after re-running the evaluation: 17–21 ms median (425 queries in 7.8–10.2 s, 5,051 in 93–104 s); quality numbers unchanged. `ricc/rag/rag_pipeline.py` coverage 93% → 98%; full suite 1,317 passed, 6 skipped, 91.71%.
+- **Duplicate follow-up item ids** (2,753 of 5,051 items shared an id in the same thread); ids are now `ragq_<thread_id>_<k>` when a thread contributes several questions.
+- **Concurrent lazy index build**: 8 parallel first searches used to give 7 lexical fallbacks while 1 thread built the index; a lock now serializes the build so all reuse it (failed build → all lexical, one attempt).
+- **`search()` never raises on hostile arguments**: `top_k=None/NaN/inf/list` → `[]`, non-string `domain_filter` → unfiltered fallback; corrupt unhashable KB cells no longer crash `__init__`; atomic cache writes and order-validated cache ids; `format_rag_prompt` tolerates missing keys.
+- **Baseline pairing**: saved baseline records are paired to the rebuilt benchmark by query text; recomputed root 11.1% / MRR 0.0536 on 424 items (same 60 follow-up queries: 5.0% / 0.0135). `_sample_followup_thousand` bounded by set size; BM25+dense comparison excludes question chunks (7.3–9.4% root).
+- **Numbers on the strict benchmark**: root 11.1% → 82.3% → 95.5%; follow-up 60: 5.0% → 3.3% → 66.7%; 1,000: 5.0% → 71.7%; 5,041: 5.8% → 71.5%; median 16.8–17.4 ms. Baseline+expansion vs new+expansion: 92.9% vs 95.5% (root, p=0.0074), 65.0% vs 66.7% (follow-up, p=1.0).
 
 ## [12.5.0] - 2026-12-24
 

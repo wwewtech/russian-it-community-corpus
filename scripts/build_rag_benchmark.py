@@ -108,7 +108,14 @@ def _pair_records(
     *,
     followup: bool,
 ) -> list[dict[str, Any]]:
-    """Build located question->reply records for one question kind."""
+    """Build located question->reply records for one question kind.
+
+    Locations use the FULL normalized message text, not a prefix: a question
+    quoted inside some other message must not be mistaken for the question
+    chunk, and a reply that appears in two chunks must mark both. Each record
+    therefore carries ``qchunks``/``rchunks`` (all matching chunks) next to the
+    historical ``qchunk``/``rchunk`` (first match) fields.
+    """
     if followup:
         questions = msgs[msgs["is_question"] & msgs["reply_to_id"].notna()].copy()
     else:
@@ -122,48 +129,56 @@ def _pair_records(
     pair_records = cast(list[dict[str, Any]], pairs.to_dict("records"))
     for rec in pair_records:
         chunks = thread_chunks.get(int(rec["thread_id"]), [])
-        qn = _norm(str(rec["q"]))[:80]
-        rn = _norm(str(rec["a"]))[:80]
-        rec["qchunk"] = next((cid for cid, nc in chunks if qn and qn in nc), None)
-        rec["rchunk"] = next((cid for cid, nc in chunks if rn and rn in nc), None)
+        qn = _norm(str(rec["q"]))
+        rn = _norm(str(rec["a"]))
+        qchunks = [cid for cid, nc in chunks if qn and qn in nc]
+        rchunks = [cid for cid, nc in chunks if rn and rn in nc]
+        rec["qchunks"] = qchunks
+        rec["rchunks"] = rchunks
+        rec["qchunk"] = qchunks[0] if qchunks else None
+        rec["rchunk"] = rchunks[0] if rchunks else None
     return pair_records
 
 
-def _items_from_records(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Collapse located pairs to one item per (thread, question) with a gold chunk set.
+def _item_groups(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Collapse located pairs to raw items (no ids), one per (thread, question).
 
-    Item ids are unique: ``ragq_<thread_id>`` when the thread contributes one
-    question, and ``ragq_<thread_id>_<k>`` (1-based, in question order) when it
-    contributes several. The ``_<k>`` suffix is required because a thread can
-    contain up to 15 distinct benchmark questions; without it ids collide and
-    any downstream join on ``id`` becomes ambiguous.
+    Rules:
+    * ``qchunks`` = every chunk containing the full question text;
+    * ``rchunks`` = every chunk containing the full text of a qualifying reply;
+    * the question chunk is the first question chunk that is NOT a reply chunk;
+      when the question is quoted inside every question chunk, the first question
+      chunk is used and the overlapping reply chunk is excluded from gold;
+    * gold = all reply chunks except the question chunk; empty gold drops the
+      item (question and answer are not in separate chunks).
+
+    Records may carry either the list fields or the legacy singular
+    ``qchunk``/``rchunk`` fields (the latter is treated as a one-element list).
     """
     grouped: dict[tuple[int, str], list[dict[str, Any]]] = defaultdict(list)
     for rec in records:
         grouped[(int(rec["thread_id"]), str(rec["q"]))].append(rec)
-    questions_per_thread: dict[int, int] = defaultdict(int)
-    for thread_id, _ in grouped:
-        questions_per_thread[thread_id] += 1
     items: list[dict[str, Any]] = []
-    seen_per_thread: dict[int, int] = defaultdict(int)
     for (thread_id, question), group in sorted(grouped.items()):
-        gold = sorted({str(rec["rchunk"]) for rec in group if rec.get("rchunk") is not None})
+        qchunks: list[str] = []
+        rchunks: list[str] = []
+        for rec in group:
+            for cid in rec.get("qchunks") or ([rec["qchunk"]] if rec.get("qchunk") else []):
+                if str(cid) not in qchunks:
+                    qchunks.append(str(cid))
+            for cid in rec.get("rchunks") or ([rec["rchunk"]] if rec.get("rchunk") else []):
+                if str(cid) not in rchunks:
+                    rchunks.append(str(cid))
+        separate = [cid for cid in qchunks if cid not in rchunks]
+        if not qchunks:
+            continue
+        question_chunk = separate[0] if separate else qchunks[0]
+        gold = sorted(cid for cid in rchunks if cid != question_chunk)
         if not gold:
             continue
-        question_chunk = next(
-            (str(rec["qchunk"]) for rec in group if rec.get("qchunk") is not None),
-            "",
-        )
-        seen_per_thread[thread_id] += 1
-        item_id = (
-            f"ragq_{thread_id:06d}"
-            if questions_per_thread[thread_id] == 1
-            else f"ragq_{thread_id:06d}_{seen_per_thread[thread_id]:02d}"
-        )
         low = question.lower()
         items.append(
             {
-                "id": item_id,
                 "thread_id": thread_id,
                 "query": question,
                 "gold_chunk_ids": gold,
@@ -175,15 +190,68 @@ def _items_from_records(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "reply_messages": len(group),
             }
         )
-    # Explicit order: by thread, then question text (the historical id order
-    # was stable-sorted by the same key, so adding the id suffix must not
-    # reorder items).
-    items.sort(key=lambda item: (item["thread_id"], item["query"]))
     return items
 
 
-def build(messages_path: Path, kb_path: Path, *, followup: bool = False) -> dict[str, Any]:
-    """Build one retrieval benchmark variant (root/title-visible or follow-up/non-leaky)."""
+def _assign_ids(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Give every item a unique id and a deterministic order.
+
+    ``ragq_<thread_id>`` when the thread contributes one item, and
+    ``ragq_<thread_id>_<k>`` (1-based, in question order) when it contributes
+    several; the ``_<k>`` suffix prevents collisions when one thread holds up to
+    15 benchmark questions. Items are ordered by (thread_id, question text).
+    """
+    questions_per_thread: dict[int, int] = defaultdict(int)
+    for item in items:
+        questions_per_thread[int(item["thread_id"])] += 1
+    seen_per_thread: dict[int, int] = defaultdict(int)
+    out: list[dict[str, Any]] = []
+    for item in sorted(items, key=lambda it: (int(it["thread_id"]), str(it["query"]))):
+        thread_id = int(item["thread_id"])
+        seen_per_thread[thread_id] += 1
+        item_id = (
+            f"ragq_{thread_id:06d}"
+            if questions_per_thread[thread_id] == 1
+            else f"ragq_{thread_id:06d}_{seen_per_thread[thread_id]:02d}"
+        )
+        out.append({"id": item_id, **item})
+    return out
+
+
+def _items_from_records(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Collapse located pairs to one item per (thread, question) with unique ids."""
+    return _assign_ids(_item_groups(records))
+
+
+def build(
+    messages_path: Path,
+    kb_path: Path,
+    *,
+    followup: bool = False,
+    drop_leaky: bool = True,
+) -> dict[str, Any]:
+    """Build one retrieval benchmark variant (root/title-visible or follow-up/non-leaky).
+
+    Construction rules (``schema_version`` 2):
+
+    * every thread must have at least two KB chunks;
+    * a question is ``is_question=True`` with the right ``reply_to_id`` kind,
+      20–400 chars and a ``?``; it must be found in full (normalized text) in at
+      least one chunk, and its direct reply must be at least 100 raw chars and
+      also be found in full;
+    * the question chunk is the first full-text question chunk that is NOT a
+      reply chunk; if every question chunk also holds a reply, the pair is not
+      a separate-chunk pair and is dropped;
+    * gold = every chunk holding the full text of any qualifying direct reply,
+      except the question chunk; gold must be non-empty;
+    * with ``drop_leaky=True`` (default) an item is dropped when the full query
+      text also occurs inside a gold chunk (a reply quoting the question) or,
+      for the non-leaky follow-up set, when a 40-char query prefix occurs in a
+      gold title.
+
+    The builder counts every drop reason in ``counts`` so the filtering is
+    auditable rather than silent.
+    """
     msgs = pd.read_parquet(
         messages_path,
         columns=["msg_id", "thread_id", "reply_to_id", "text_clean", "is_question", "domain"],
@@ -199,31 +267,93 @@ def build(messages_path: Path, kb_path: Path, *, followup: bool = False) -> dict
 
     all_records = _pair_records(msgs, thread_chunks, followup=followup)
     in_multi = [rec for rec in all_records if int(rec["thread_id"]) in multi]
-    located = [rec for rec in in_multi if rec["qchunk"] is not None and rec["rchunk"] is not None]
-    different = [rec for rec in located if rec["qchunk"] != rec["rchunk"]]
+    located = [rec for rec in in_multi if rec["qchunks"] and rec["rchunks"]]
 
     # Substantive question and reply; the question must ask something.
     selected = [
-        rec
-        for rec in different
-        if len(str(rec["a"])) >= 100 and 20 <= len(str(rec["q"])) <= 400 and "?" in str(rec["q"])
+        rec for rec in located if len(str(rec["a"])) >= 100 and 20 <= len(str(rec["q"])) <= 400 and "?" in str(rec["q"])
     ]
-    # Does the retriever see the query text inside the gold chunk's title?
+
+    # Group by (thread, question) so gold and leak flags aggregate over all
+    # qualifying replies of that question.
+    grouped: dict[tuple[int, str], list[dict[str, Any]]] = defaultdict(list)
     for rec in selected:
-        qn = _norm(str(rec["q"]))[:40]
-        rec["query_in_gold_title"] = bool(qn and qn in _norm(title_by.get(str(rec["rchunk"]), "")))
-    items = _items_from_records(selected)
+        grouped[(int(rec["thread_id"]), str(rec["q"]))].append(rec)
+
+    drops = {
+        "same_chunk_or_overlap": 0,
+        "content_leak": 0,
+        "title_leak": 0,
+    }
+    raw_items: list[dict[str, Any]] = []
+    for (thread_id, question), group in sorted(grouped.items()):
+        qchunks: list[str] = []
+        rchunks: list[str] = []
+        for rec in group:
+            for cid in rec["qchunks"]:
+                if str(cid) not in qchunks:
+                    qchunks.append(str(cid))
+            for cid in rec["rchunks"]:
+                if str(cid) not in rchunks:
+                    rchunks.append(str(cid))
+        separate = [cid for cid in qchunks if cid not in rchunks]
+        # Prefer a question chunk that holds no qualifying reply; when the
+        # question is quoted inside a reply chunk, the first question chunk is
+        # still the question chunk and the overlap is handled per reply below.
+        question_chunk = separate[0] if separate else qchunks[0]
+        gold = sorted(cid for cid in rchunks if cid != question_chunk)
+        if not gold:
+            drops["same_chunk_or_overlap"] += 1
+            continue
+        qn = _norm(question)
+        content_by_cid = dict(thread_chunks[thread_id])
+        content_leak = any(qn in content_by_cid.get(g, "") for g in gold)
+        title_leak = any(qn[:40] in _norm(title_by.get(g, "")) for g in gold)
+        if drop_leaky and content_leak:
+            drops["content_leak"] += 1
+            continue
+        if drop_leaky and followup and title_leak:
+            drops["title_leak"] += 1
+            continue
+        low = question.lower()
+        raw_items.append(
+            {
+                "thread_id": thread_id,
+                "query": question,
+                "gold_chunk_ids": gold,
+                "question_chunk_id": question_chunk,
+                "query_in_gold_title": title_leak,
+                "query_in_gold_content": content_leak,
+                "domain": str(group[0]["domain"]),
+                "technical_marker": any(marker in low for marker in TECH_MARKERS),
+                "reply_chunks": len(gold),
+                "reply_messages": len(group),
+            }
+        )
+    items = _assign_ids(raw_items)
 
     criteria = {
         "question": (
-            "is_question=True, reply_to_id NOT null (follow-up), length 20-400 chars, contains '?'"
+            "is_question=True, reply_to_id NOT null (follow-up), length 20-400 chars, contains '?', full text present in a KB chunk"
             if followup
-            else "is_question=True, reply_to_id is null (thread root), length 20-400 chars, contains '?'"
+            else "is_question=True, reply_to_id is null (thread root), length 20-400 chars, contains '?', full text present in a KB chunk"
         ),
-        "reply": "direct reply to the question in the same thread, length >= 100 chars",
-        "chunk": "question chunk and reply chunk must both exist and differ (multi-chunk threads only)",
-        "gold": "all RAG chunks containing at least one direct reply to the question",
+        "reply": (
+            "direct reply to the question in the same thread, length >= 100 chars, full text present in a KB chunk"
+        ),
+        "chunk": (
+            "question chunk = first full-text question chunk that is not a reply chunk; "
+            "gold = every full-text reply chunk except the question chunk; "
+            "question and gold must be disjoint (multi-chunk threads only)"
+        ),
+        "gold": "all RAG chunks containing the full text of at least one direct reply to the question",
         "one_item_per": "unique (thread_id, question)",
+        "leaks": (
+            "dropped: full query text inside a gold chunk, or (follow-up only) a 40-char query prefix "
+            "inside a gold chunk title"
+            if drop_leaky
+            else "not filtered (leak flags recorded per item)"
+        ),
         "technical_marker": "loose substring match against TECH_MARKERS; informational subset, not a curated IT exam",
     }
     selected_domains = pd.Series([str(rec["domain"]) for rec in selected]).value_counts()
@@ -231,13 +361,19 @@ def build(messages_path: Path, kb_path: Path, *, followup: bool = False) -> dict
         "question_reply_pairs": int(len(all_records)),
         "multi_chunk_pairs": int(len(in_multi)),
         "located_pairs": int(len(located)),
-        "different_chunk_pairs": int(len(different)),
         "selected_pairs": int(len(selected)),
+        "collapsed_duplicate_pairs": int(len(selected) - len(grouped)),
+        "dropped_same_chunk_or_overlap": drops["same_chunk_or_overlap"],
+        "dropped_content_leak": drops["content_leak"],
+        "dropped_title_leak": drops["title_leak"],
         "items": len(items),
         "technical_items": sum(1 for item in items if item["technical_marker"]),
         "threads": len({item["thread_id"] for item in items}),
         "multi_chunk_threads_in_kb": len(multi),
         "gold_chunks_total": sum(len(item["gold_chunk_ids"]) for item in items),
+        "items_with_multiple_gold_chunks": sum(1 for item in items if len(item["gold_chunk_ids"]) > 1),
+        "query_in_gold_title": sum(1 for item in items if item["query_in_gold_title"]),
+        "query_in_gold_content": sum(1 for item in items if item["query_in_gold_content"]),
     }
     kind = "followup_question" if followup else "root_question"
     description = (
@@ -253,11 +389,12 @@ def build(messages_path: Path, kb_path: Path, *, followup: bool = False) -> dict
         "curated IT-fact QA."
     )
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "generated_at_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "benchmark": f"corpus_qa_reply_chunk_retrieval_{kind}",
         "kind": kind,
         "title_visible": not followup,
+        "leak_filtered": drop_leaky,
         "description": description,
         "corpus": {
             "messages_parquet": str(messages_path).replace("\\", "/"),

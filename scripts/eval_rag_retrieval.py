@@ -3,12 +3,11 @@
 Runs the real ``LocalRAGPipeline`` (BM25 + lexical re-rank + forward thread
 expansion) over:
 
-* the 425-question root benchmark (title-visible; the shipped KB copies the
-  thread root into every chunk's title, so title matching is a shortcut);
-* a 60-question sample of the non-leaky follow-up benchmark, the same sample
-  the current-pipeline baseline was measured on;
+* the root benchmark (title-visible; the shipped KB copies the thread root
+  into every chunk's title, so title matching is a shortcut);
+* the 60 items the saved baseline was measured on;
 * a 1,000-question follow-up sample (seed 7, used during tuning);
-* the full 5,051-question follow-up benchmark.
+* the full follow-up benchmark.
 
 Metrics mirror the saved baseline runs: ``answer@10`` (any gold chunk in the
 top 10), ``mrr`` over the rank of the first gold chunk, ``thread_context_hit@10``
@@ -19,7 +18,10 @@ exactly like the baseline run did.
 The saved baseline runs also give a fairness comparison: the same forward
 thread expansion is applied to the OLD baseline's top-10 hits, which separates
 "the new retriever is better" from "thread expansion is what helps". Paired
-McNemar tests cover both the plain and the expanded comparisons.
+McNemar tests cover both the plain and the expanded comparisons. The output
+also carries an adjacency control split: items whose gold chunk is the question
+chunk's immediate forward neighbour vs items where it is not, so the expansion
+effect can be separated from general retrieval quality.
 
 Every per-item hit vector is written to the output, so the summary rates and
 the significance tests can be recomputed from the artifact alone
@@ -68,6 +70,42 @@ def _sample_followup_thousand(items: list[dict[str, Any]]) -> list[dict[str, Any
     n = min(_FOLLOWUP_TUNE_SAMPLE, len(items))
     indices = rng.choice(len(items), n, replace=False)
     return [items[int(i)] for i in indices]
+
+
+def _pair_baseline(
+    records: list[dict[str, Any]], items: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    """Pair saved baseline records with benchmark items by query text.
+
+    The strict benchmark rebuild can drop an item and can widen a gold set (the
+    full-text location finds replies the earlier 80-char-prefix location
+    missed), so positional pairing is not valid. Each saved baseline query must
+    still exist in the benchmark; the diagnostics list dropped queries and
+    queries whose gold changed. Metrics are recomputed against the current gold.
+    """
+    by_query = {str(item["query"]): item for item in items}
+    paired_records: list[dict[str, Any]] = []
+    paired_items: list[dict[str, Any]] = []
+    dropped: list[str] = []
+    gold_changed: list[str] = []
+    for record in records:
+        item = by_query.get(str(record["query"]))
+        if item is None:
+            dropped.append(str(record.get("id", "")))
+            continue
+        if sorted(item["gold_chunk_ids"]) != sorted(record["gold"]):
+            gold_changed.append(str(record.get("id", "")))
+        paired_records.append(record)
+        paired_items.append(item)
+    if not paired_records:
+        raise SystemExit("no saved baseline records match the benchmark")
+    diagnostics = {
+        "saved_records": len(records),
+        "paired_records": len(paired_records),
+        "queries_dropped_by_strict_rebuild": dropped,
+        "queries_with_gold_changed": gold_changed,
+    }
+    return paired_items, paired_records, diagnostics
 
 
 def _thread_of(chunk_id: str, tid_of: dict[str, int]) -> int | None:
@@ -248,6 +286,41 @@ def _significance(base: list[bool], new: list[bool]) -> dict[str, Any]:
     }
 
 
+def _adjacency_control(
+    items: list[dict[str, Any]],
+    hits_expand0: list[bool],
+    hits_expand1: list[bool],
+    next_of: dict[str, str],
+) -> dict[str, Any]:
+    """Split answer@10 by whether gold is the question chunk's forward neighbour.
+
+    Forward expansion can only help when the gold chunk is the question chunk's
+    immediate ``i+1`` neighbour; items where it is not are the control group.
+    """
+    adjacent: list[tuple[bool, bool]] = []
+    control: list[tuple[bool, bool]] = []
+    for item, h0, h1 in zip(items, hits_expand0, hits_expand1, strict=True):
+        neighbour = next_of.get(str(item.get("question_chunk_id", "")))
+        is_adjacent = neighbour is not None and neighbour in set(item["gold_chunk_ids"])
+        (adjacent if is_adjacent else control).append((bool(h0), bool(h1)))
+
+    def _summary(pairs: list[tuple[bool, bool]]) -> dict[str, Any]:
+        n = len(pairs)
+        if not n:
+            return {"n": 0, "share_pct": 0.0, "expand0_answer@10": None, "expand1_answer@10": None}
+        a0 = sum(1 for h0, _ in pairs if h0) / n * 100
+        a1 = sum(1 for _, h1 in pairs if h1) / n * 100
+        return {
+            "n": n,
+            "share_pct": round(n / len(items) * 100, 1),
+            "expand0_answer@10": round(a0, 1),
+            "expand1_answer@10": round(a1, 1),
+            "delta_pp": round(a1 - a0, 1),
+        }
+
+    return {"next_chunk_is_gold": _summary(adjacent), "not_adjacent_control": _summary(control)}
+
+
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "buffer"):
         sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
@@ -258,32 +331,38 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--baseline-root", type=Path, default=_ROOT / "reports/rag_baseline_current_pipeline_full.json")
     parser.add_argument("--baseline-followup", type=Path, default=_ROOT / "reports/rag_baseline_followup_sample.json")
     parser.add_argument("--out", type=Path, default=_ROOT / "reports/rag_final_eval.json")
-    parser.add_argument("--skip-full", action="store_true", help="Skip the 5,051-item full follow-up set.")
+    parser.add_argument("--skip-full", action="store_true", help="Skip the full follow-up set.")
     parser.add_argument("--skip-tfidf", action="store_true", help="Skip the slower TF-IDF comparison run.")
     args = parser.parse_args(argv)
 
     root_items: list[dict[str, Any]] = _read_json(args.root_bench)["items"]
     follow_items: list[dict[str, Any]] = _read_json(args.followup_bench)["items"]
-    sample60 = _sample_followup_sixty(follow_items)
-    sample1000 = _sample_followup_thousand(follow_items)
     baseline_root = _read_json(args.baseline_root)
     baseline_followup = _read_json(args.baseline_followup)
+    follow_label = f"followup{len(follow_items)}"
 
-    # The saved baselines were recorded before follow-up item ids became unique
-    # (threads with several benchmark questions used to share ``ragq_<thread>``).
-    # The sample is selected by position and the baseline records are paired by
-    # that same position; verify the pairing by query text and gold chunks so an
-    # accidental reordering cannot pass silently.
-    baseline_records: list[dict[str, Any]] = baseline_followup["records"]
-    if len(sample60) != len(baseline_records):
-        raise SystemExit("60-item follow-up sample no longer matches the saved baseline sample length")
-    for item, record in zip(sample60, baseline_records, strict=True):
-        if item["query"] != record["query"]:
-            raise SystemExit("baseline sample is no longer aligned by query text")
-        if sorted(item["gold_chunk_ids"]) != sorted(record["gold"]):
-            raise SystemExit("baseline sample gold chunks changed")
-    if [it["id"] for it in root_items] != [rec["id"] for rec in baseline_root["records"]]:
-        raise SystemExit("root benchmark ids no longer match the saved baseline run")
+    # The saved baselines were recorded on an earlier (pre-strict) benchmark
+    # revision, so they are paired with the current items by query text. Every
+    # saved baseline query must still exist and keep the same gold; an item
+    # dropped by the strict leak filter simply drops out of the paired metrics.
+    base_root_items, base_root_records, root_pairing = _pair_baseline(baseline_root["records"], root_items)
+    base_follow_sample_items, base_follow_records, follow_pairing = _pair_baseline(
+        baseline_followup["records"], follow_items
+    )
+    # The 60-item follow-up sample is the 60 queries the baseline was measured
+    # on (not a positional slice of the rebuilt set): baseline and new must be
+    # paired on the same items.
+    sample60 = base_follow_sample_items
+    sample1000 = _sample_followup_thousand(follow_items)
+    print(
+        f"baseline pairing: root {len(base_root_records)}/{len(baseline_root['records'])} records "
+        f"(dropped {len(root_pairing['queries_dropped_by_strict_rebuild'])}, gold-changed "
+        f"{len(root_pairing['queries_with_gold_changed'])}), "
+        f"followup {len(base_follow_records)}/{len(baseline_followup['records'])} records "
+        f"(dropped {len(follow_pairing['queries_dropped_by_strict_rebuild'])}, gold-changed "
+        f"{len(follow_pairing['queries_with_gold_changed'])})",
+        flush=True,
+    )
     if len({it["id"] for it in root_items}) != len(root_items) or len({it["id"] for it in follow_items}) != len(
         follow_items
     ):
@@ -339,35 +418,44 @@ def main(argv: list[str] | None = None) -> int:
         run(f"followup1000|hybrid|expand={int(expand)}", sample1000, root_set=False, expand=expand)
     if not args.skip_full:
         for expand in (False, True):
-            run(f"followup5051|hybrid|expand={int(expand)}", follow_items, root_set=False, expand=expand)
+            run(f"{follow_label}|hybrid|expand={int(expand)}", follow_items, root_set=False, expand=expand)
     if not args.skip_tfidf:
         run("root|tfidf|expand=0", root_items, root_set=True, expand=False, mode="tfidf")
         run("root|tfidf|expand=1", root_items, root_set=True, expand=True, mode="tfidf")
         run("followup1000|tfidf|expand=0", sample1000, root_set=False, expand=False, mode="tfidf")
 
-    base_root_hits = _baseline_answer_hits(baseline_root["records"], root_items)
-    base_follow_hits = _baseline_answer_hits(baseline_followup["records"], sample60)
-    base_root_exp_hits = _baseline_expanded_hits(baseline_root["records"], root_items, next_of)
-    base_follow_exp_hits = _baseline_expanded_hits(baseline_followup["records"], sample60, next_of)
+    base_root_hits = _baseline_answer_hits(base_root_records, base_root_items)
+    base_follow_hits = _baseline_answer_hits(base_follow_records, base_follow_sample_items)
+    base_root_exp_hits = _baseline_expanded_hits(base_root_records, base_root_items, next_of)
+    base_follow_exp_hits = _baseline_expanded_hits(base_follow_records, base_follow_sample_items, next_of)
     baseline = {
         "note": (
             "Measured with the previous per-query str.contains pre-filter + per-query TF-IDF LocalRAGPipeline. "
-            "The saved summaries are reproduced in 'recomputed'; 'plus_forward_expansion' applies the same "
-            "forward thread expansion to the baseline's recorded top-10 hits (the question chunk is not removed)."
+            "The saved summaries are reproduced in 'recomputed'; saved records are paired to the current "
+            "benchmark by query text (the strict rebuild can drop an item, so positional pairing is not used). "
+            "'plus_forward_expansion' applies the same forward thread expansion to the baseline's recorded "
+            "top-10 hits (the question chunk is not removed)."
         ),
         "root": baseline_root["summary"],
         "followup60": baseline_followup["summary"],
+        "paired_counts": {
+            "root": len(base_root_records),
+            "root_saved": len(baseline_root["records"]),
+            "followup60": len(base_follow_records),
+            "followup60_saved": len(baseline_followup["records"]),
+        },
+        "pairing": {"root": root_pairing, "followup60": follow_pairing},
         "recomputed": {
-            "root": _recompute_baseline_summary(baseline_root["records"], root_items, root_set=True),
-            "followup60": _recompute_baseline_summary(baseline_followup["records"], sample60, root_set=False),
+            "root": _recompute_baseline_summary(base_root_records, base_root_items, root_set=True),
+            "followup60": _recompute_baseline_summary(base_follow_records, base_follow_sample_items, root_set=False),
         },
         "plus_forward_expansion": {
             "root": {
-                "answer@10": round(sum(base_root_exp_hits) / len(root_items) * 100, 1),
+                "answer@10": round(sum(base_root_exp_hits) / len(base_root_exp_hits) * 100, 1),
                 "hits": base_root_exp_hits,
             },
             "followup60": {
-                "answer@10": round(sum(base_follow_exp_hits) / len(sample60) * 100, 1),
+                "answer@10": round(sum(base_follow_exp_hits) / len(base_follow_exp_hits) * 100, 1),
                 "hits": base_follow_exp_hits,
             },
         },
@@ -389,6 +477,19 @@ def main(argv: list[str] | None = None) -> int:
             base_follow_exp_hits, all_hits["followup60|hybrid|expand=1"]
         ),
     }
+    # Adjacency control: is the improvement from expansion confined to items
+    # where the gold chunk IS the question chunk's immediate forward neighbour?
+    adjacency = {
+        "root": _adjacency_control(
+            root_items, all_hits["root|hybrid|expand=0"], all_hits["root|hybrid|expand=1"], next_of
+        ),
+        follow_label: _adjacency_control(
+            follow_items,
+            all_hits[f"{follow_label}|hybrid|expand=0"],
+            all_hits[f"{follow_label}|hybrid|expand=1"],
+            next_of,
+        ),
+    }
 
     dense_path = _ROOT / "logs/rag_dense_results.json"
     dense_followup_path = _ROOT / "logs/rag_dense_followup.json"
@@ -406,18 +507,26 @@ def main(argv: list[str] | None = None) -> int:
         "honest_hybrid": _read_json(dense_hybrid_path) if dense_hybrid_path.exists() else None,
     }
 
+    root_bench_meta = _read_json(args.root_bench)
+    follow_bench_meta = _read_json(args.followup_bench)
     output = {
-        "schema_version": 2,
+        "schema_version": 3,
         "benchmark": {
             "root": (
-                "425 thread-root questions, title-visible by construction "
+                f"{len(root_items)} thread-root questions, title-visible by construction "
                 "(the KB copies the thread root into chunk titles)"
             ),
             "followup": (
-                "5,051 non-leaky follow-up questions (7/5,051 have a title match); "
-                "full set and two samples (60 positional, 1,000 seed 7)"
+                f"{len(follow_items)} non-leaky follow-up questions (strict full-text construction, "
+                "leak-filtered); full set and two samples (60 positional, 1,000 seed 7)"
             ),
             "top_k": _TOP_K,
+            "construction": {
+                "schema_version": root_bench_meta.get("schema_version"),
+                "leak_filtered": root_bench_meta.get("leak_filtered"),
+                "root_counts": root_bench_meta.get("counts"),
+                "followup_counts": follow_bench_meta.get("counts"),
+            },
             "item_id_scheme": (
                 "ragq_<thread_id> for a thread with one benchmark question; "
                 "ragq_<thread_id>_<k> (1-based, question order) when a thread contributes several"
@@ -426,9 +535,11 @@ def main(argv: list[str] | None = None) -> int:
                 "root_items": len(root_items),
                 "root_gold_chunks": sum(len(it["gold_chunk_ids"]) for it in root_items),
                 "root_title_leaks": sum(1 for it in root_items if it["query_in_gold_title"]),
+                "root_content_leaks": sum(1 for it in root_items if it.get("query_in_gold_content")),
                 "followup_items": len(follow_items),
                 "followup_gold_chunks": sum(len(it["gold_chunk_ids"]) for it in follow_items),
                 "followup_title_leaks": sum(1 for it in follow_items if it["query_in_gold_title"]),
+                "followup_content_leaks": sum(1 for it in follow_items if it.get("query_in_gold_content")),
                 "followup_threads": len({it["thread_id"] for it in follow_items}),
             },
             "metric_note": (
@@ -457,6 +568,7 @@ def main(argv: list[str] | None = None) -> int:
         "baseline": baseline,
         "new": results,
         "significance": significance,
+        "adjacency_control": adjacency,
         "dense_negative_result": dense,
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)

@@ -279,6 +279,220 @@ def test_pair_records_only_matches_within_same_thread() -> None:
         assert rec["qchunk"] is not None and rec["rchunk"] is not None
 
 
+# ------------------------------------------------------------ strict construction
+
+
+def _strict_messages(rows: list[dict[str, object]] | None = None) -> pd.DataFrame:
+    base = [
+        {
+            "msg_id": 1,
+            "thread_id": 11,
+            "reply_to_id": float("nan"),
+            "text_clean": ROOT_Q,
+            "is_question": True,
+            "domain": "devops_infra",
+        },
+        {
+            "msg_id": 2,
+            "thread_id": 11,
+            "reply_to_id": 1.0,
+            "text_clean": ROOT_A,
+            "is_question": False,
+            "domain": "devops_infra",
+        },
+        {
+            "msg_id": 3,
+            "thread_id": 12,
+            "reply_to_id": float("nan"),
+            "text_clean": "Тред про keepalive",
+            "is_question": False,
+            "domain": "devops_infra",
+        },
+        {
+            "msg_id": 4,
+            "thread_id": 12,
+            "reply_to_id": 3.0,
+            "text_clean": FOLLOW_Q,
+            "is_question": True,
+            "domain": "devops_infra",
+        },
+        {
+            "msg_id": 5,
+            "thread_id": 12,
+            "reply_to_id": 4.0,
+            "text_clean": FOLLOW_A,
+            "is_question": False,
+            "domain": "devops_infra",
+        },
+    ]
+    return pd.DataFrame(base + (rows or []))
+
+
+def test_strict_location_uses_full_text_not_80_char_prefix(tmp_path: Path) -> None:
+    """A chunk that only quotes the first 80 chars must not be the question chunk."""
+    long_q = ROOT_Q + " " + "дополнительное уточнение про конфигурацию upstream и таймауты " * 2
+    # Thread 11: chunk _00 quotes only the first 80 chars; chunk _01 holds the
+    # full question; chunk _02 holds the reply.
+    kb = pd.DataFrame(
+        [
+            {"chunk_id": "rag_kb_000011_00", "thread_id": 11, "title": "t", "content": long_q[:80] + " (цитата)"},
+            {"chunk_id": "rag_kb_000011_01", "thread_id": 11, "title": "t", "content": long_q},
+            {"chunk_id": "rag_kb_000011_02", "thread_id": 11, "title": "t", "content": ROOT_A},
+        ]
+    )
+    msgs = _strict_messages()
+    msgs.loc[msgs["msg_id"] == 1, "text_clean"] = long_q
+    msg = tmp_path / "m.parquet"
+    kbp = tmp_path / "k.parquet"
+    msgs.to_parquet(msg, index=False)
+    kb.to_parquet(kbp, index=False)
+    report = build(msg, kbp, followup=False, drop_leaky=False)
+    item = next(it for it in report["items"] if it["thread_id"] == 11)
+    assert item["question_chunk_id"] == "rag_kb_000011_01", "prefix-only chunk must not be chosen"
+    assert item["gold_chunk_ids"] == ["rag_kb_000011_02"]
+
+
+def test_strict_reply_in_two_chunks_marks_both_as_gold(tmp_path: Path) -> None:
+    kb = pd.DataFrame(
+        [
+            {"chunk_id": "rag_kb_000011_00", "thread_id": 11, "title": "t", "content": ROOT_Q},
+            {"chunk_id": "rag_kb_000011_01", "thread_id": 11, "title": "t", "content": ROOT_A},
+            # The same reply text appears again in a later chunk (repost).
+            {"chunk_id": "rag_kb_000011_02", "thread_id": 11, "title": "t", "content": ROOT_A + " " + FOLLOW_A},
+        ]
+    )
+    msg = tmp_path / "m.parquet"
+    kbp = tmp_path / "k.parquet"
+    _strict_messages().to_parquet(msg, index=False)
+    kb.to_parquet(kbp, index=False)
+    report = build(msg, kbp, followup=False, drop_leaky=False)
+    item = next(it for it in report["items"] if it["thread_id"] == 11)
+    assert item["gold_chunk_ids"] == ["rag_kb_000011_01", "rag_kb_000011_02"]
+    assert item["reply_chunks"] == 2
+
+
+def test_strict_question_chunk_prefers_non_reply_chunk(tmp_path: Path) -> None:
+    """Question quoted in a reply chunk: the non-reply question chunk wins."""
+    kb = pd.DataFrame(
+        [
+            # Chunk 00 quotes the question (it is also a reply chunk); chunk 01 is the question.
+            {"chunk_id": "rag_kb_000011_00", "thread_id": 11, "title": "t", "content": ROOT_A + "\n" + ROOT_Q},
+            {"chunk_id": "rag_kb_000011_01", "thread_id": 11, "title": "t", "content": ROOT_Q},
+        ]
+    )
+    msg = tmp_path / "m.parquet"
+    kbp = tmp_path / "k.parquet"
+    _strict_messages().to_parquet(msg, index=False)
+    kb.to_parquet(kbp, index=False)
+    report = build(msg, kbp, followup=False, drop_leaky=False)
+    item = next(it for it in report["items"] if it["thread_id"] == 11)
+    assert item["question_chunk_id"] == "rag_kb_000011_01"
+    assert item["gold_chunk_ids"] == ["rag_kb_000011_00"]
+
+
+def test_strict_drops_question_and_reply_in_same_chunk(tmp_path: Path) -> None:
+    kb = pd.DataFrame(
+        [
+            {"chunk_id": "rag_kb_000011_00", "thread_id": 11, "title": "t", "content": "другое"},
+            {"chunk_id": "rag_kb_000011_01", "thread_id": 11, "title": "t", "content": ROOT_Q + "\n" + ROOT_A},
+        ]
+    )
+    msg = tmp_path / "m.parquet"
+    kbp = tmp_path / "k.parquet"
+    _strict_messages().to_parquet(msg, index=False)
+    kb.to_parquet(kbp, index=False)
+    report = build(msg, kbp, followup=False, drop_leaky=False)
+    assert not [it for it in report["items"] if it["thread_id"] == 11]
+    assert report["counts"]["dropped_same_chunk_or_overlap"] >= 1
+
+
+def test_strict_drops_content_leak_and_followup_title_leak(tmp_path: Path) -> None:
+    # Root thread 11: the reply quotes the full question, and is the only gold
+    # chunk -> content leak. Follow-up thread 12: the reply chunk title contains
+    # the 40-char question prefix -> title leak.
+    kb = pd.DataFrame(
+        [
+            {"chunk_id": "rag_kb_000011_00", "thread_id": 11, "title": "t", "content": ROOT_Q},
+            {"chunk_id": "rag_kb_000011_01", "thread_id": 11, "title": "t", "content": ROOT_Q + "\n" + ROOT_A},
+            {"chunk_id": "rag_kb_000012_00", "thread_id": 12, "title": "t", "content": "Тред про keepalive"},
+            {"chunk_id": "rag_kb_000012_01", "thread_id": 12, "title": "t", "content": FOLLOW_Q},
+            {"chunk_id": "rag_kb_000012_02", "thread_id": 12, "title": FOLLOW_Q[:60], "content": FOLLOW_A},
+        ]
+    )
+    msg = tmp_path / "m.parquet"
+    kbp = tmp_path / "k.parquet"
+    _strict_messages().to_parquet(msg, index=False)
+    kb.to_parquet(kbp, index=False)
+    root = build(msg, kbp, followup=False, drop_leaky=True)
+    assert not [it for it in root["items"] if it["thread_id"] == 11]
+    assert root["counts"]["dropped_content_leak"] == 1
+    follow = build(msg, kbp, followup=True, drop_leaky=True)
+    assert not [it for it in follow["items"] if it["thread_id"] == 12]
+    assert follow["counts"]["dropped_title_leak"] == 1
+    assert follow["counts"]["query_in_gold_title"] == 0
+    # Without the filter the flags are recorded, not dropped.
+    unfiltered = build(msg, kbp, followup=True, drop_leaky=False)
+    item = next(it for it in unfiltered["items"] if it["thread_id"] == 12)
+    assert item["query_in_gold_title"] is True
+    assert unfiltered["leak_filtered"] is False
+
+
+def test_strict_same_query_twice_merges_gold(tmp_path: Path) -> None:
+    """Two identical question messages in one thread collapse to one item."""
+    rows = [
+        {
+            "msg_id": 6,
+            "thread_id": 12,
+            "reply_to_id": 5.0,
+            "text_clean": FOLLOW_Q2,
+            "is_question": True,
+            "domain": "devops_infra",
+        },
+        {
+            "msg_id": 7,
+            "thread_id": 12,
+            "reply_to_id": 6.0,
+            "text_clean": FOLLOW_A2,
+            "is_question": False,
+            "domain": "devops_infra",
+        },
+        {
+            "msg_id": 8,
+            "thread_id": 12,
+            "reply_to_id": 6.0,
+            "text_clean": "Дополнительный ответ на тот же вопрос. " * 4,
+            "is_question": False,
+            "domain": "devops_infra",
+        },
+    ]
+    kb = pd.DataFrame(
+        [
+            {"chunk_id": "rag_kb_000012_00", "thread_id": 12, "title": "t", "content": "Тред про keepalive"},
+            {"chunk_id": "rag_kb_000012_01", "thread_id": 12, "title": "t", "content": FOLLOW_Q + "\n" + FOLLOW_Q2},
+            {"chunk_id": "rag_kb_000012_02", "thread_id": 12, "title": "t", "content": FOLLOW_A + "\n" + FOLLOW_A2},
+            {
+                "chunk_id": "rag_kb_000012_03",
+                "thread_id": 12,
+                "title": "t",
+                "content": "Дополнительный ответ на тот же вопрос. " * 4,
+            },
+        ]
+    )
+    msg = tmp_path / "m.parquet"
+    kbp = tmp_path / "k.parquet"
+    _strict_messages(rows).to_parquet(msg, index=False)
+    kb.to_parquet(kbp, index=False)
+    report = build(msg, kbp, followup=True, drop_leaky=True)
+    items = [it for it in report["items"] if it["thread_id"] == 12]
+    assert len(items) == 2
+    # 3 qualifying (question, reply) pairs collapse into 2 items: two replies to
+    # FOLLOW_Q2 merge into one gold set.
+    q2 = next(it for it in items if it["query"] == FOLLOW_Q2)
+    assert q2["gold_chunk_ids"] == ["rag_kb_000012_02", "rag_kb_000012_03"]
+    assert q2["reply_chunks"] == 2
+    assert report["counts"]["collapsed_duplicate_pairs"] == 1
+
+
 # ------------------------------------------------------------------ eval helpers
 
 

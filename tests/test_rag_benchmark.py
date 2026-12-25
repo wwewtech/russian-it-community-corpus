@@ -19,16 +19,24 @@ def _load(name: str) -> dict:
     return json.loads((REPORTS / name).read_text(encoding="utf-8"))
 
 
+def _root() -> dict:
+    return _load("rag_retrieval_benchmark.json")
+
+
+def _follow() -> dict:
+    return _load("rag_retrieval_benchmark_followup.json")
+
+
 def test_benchmark_items_have_unique_ids() -> None:
-    for name in ("rag_retrieval_benchmark.json", "rag_retrieval_benchmark_followup.json"):
-        items = _load(name)["items"]
+    for report in (_root(), _follow()):
+        items = report["items"]
         ids = [item["id"] for item in items]
-        assert len(ids) == len(set(ids)), f"{name}: duplicate item ids"
+        assert len(ids) == len(set(ids)), f"{report['benchmark']}: duplicate item ids"
 
 
 def test_benchmark_id_scheme_matches_thread_question_count() -> None:
-    for name in ("rag_retrieval_benchmark.json", "rag_retrieval_benchmark_followup.json"):
-        items = _load(name)["items"]
+    for report in (_root(), _follow()):
+        items = report["items"]
         per_thread: dict[int, list[str]] = {}
         for item in items:
             per_thread.setdefault(item["thread_id"], []).append(item["id"])
@@ -40,49 +48,103 @@ def test_benchmark_id_scheme_matches_thread_question_count() -> None:
                 assert sorted(ids) == sorted(f"{prefix}_{k:02d}" for k in range(1, len(ids) + 1))
 
 
-def test_benchmark_core_invariants() -> None:
-    for name in ("rag_retrieval_benchmark.json", "rag_retrieval_benchmark_followup.json"):
-        report = _load(name)
+def test_benchmark_schema_and_construction_metadata() -> None:
+    root, follow = _root(), _follow()
+    for report in (root, follow):
+        assert report["schema_version"] == 2
+        assert report["leak_filtered"] is True
+        assert report["criteria"]["leaks"].startswith("dropped:")
+        counts = report["counts"]
         items = report["items"]
-        assert len(items) == report["counts"]["items"]
-        assert sum(1 for it in items if it["technical_marker"]) == report["counts"]["technical_items"]
-        assert sum(len(it["gold_chunk_ids"]) for it in items) == report["counts"]["gold_chunks_total"]
+        assert counts["items"] == len(items)
+        assert counts["gold_chunks_total"] == sum(len(it["gold_chunk_ids"]) for it in items)
+        assert counts["technical_items"] == sum(1 for it in items if it["technical_marker"])
+        assert counts["threads"] == len({it["thread_id"] for it in items})
+        assert counts["items_with_multiple_gold_chunks"] == sum(1 for it in items if len(it["gold_chunk_ids"]) > 1)
+        assert counts["query_in_gold_title"] == sum(1 for it in items if it["query_in_gold_title"])
+        assert counts["query_in_gold_content"] == sum(1 for it in items if it["query_in_gold_content"])
+        # Every drop reason is explicit: selected pairs collapse into items or drops.
+        assert (
+            counts["selected_pairs"] - counts["collapsed_duplicate_pairs"]
+            == counts["items"]
+            + counts["dropped_same_chunk_or_overlap"]
+            + counts["dropped_content_leak"]
+            + counts["dropped_title_leak"]
+        )
+        assert "full text" in report["criteria"]["question"]
+        assert "full text" in report["criteria"]["reply"]
+    assert root["title_visible"] is True and follow["title_visible"] is False
+
+
+def test_benchmark_core_invariants() -> None:
+    for report in (_root(), _follow()):
+        items = report["items"]
         for item in items:
             assert item["query"] and item["gold_chunk_ids"]
             assert item["question_chunk_id"] not in item["gold_chunk_ids"]
             assert len(item["gold_chunk_ids"]) == item["reply_chunks"]
             assert item["gold_chunk_ids"] == sorted(set(item["gold_chunk_ids"]))
-            assert len(item["query"]) <= 400 and "?" in item["query"]
+            assert 20 <= len(item["query"]) <= 400 and "?" in item["query"]
+            assert item["query_in_gold_title"] is False or report["title_visible"]
+        # Strict construction filters all leaks: root is title-visible by design
+        # (the KB copies the root into every title), follow-up has none.
         title_leaks = sum(1 for it in items if it["query_in_gold_title"])
+        content_leaks = sum(1 for it in items if it["query_in_gold_content"])
+        assert content_leaks == 0, "no item may have the query inside a gold chunk"
         if report["title_visible"]:
             assert title_leaks == len(items)
         else:
-            assert title_leaks <= len(items) * 0.01, "follow-up set must stay non-leaky"
+            assert title_leaks == 0, "follow-up set must be fully non-leaky"
+
+
+def test_benchmark_counts_and_leaks() -> None:
+    root, follow = _root(), _follow()
+    assert root["counts"]["items"] == 424 and root["counts"]["gold_chunks_total"] == 754
+    assert follow["counts"]["items"] == 5041 and follow["counts"]["gold_chunks_total"] == 5234
+    assert root["counts"]["threads"] == 424 and follow["counts"]["threads"] == 3284
+    assert root["counts"]["dropped_content_leak"] == 1
+    assert root["counts"]["dropped_title_leak"] == 0
+    assert follow["counts"]["dropped_content_leak"] == 8
+    assert follow["counts"]["dropped_title_leak"] == 6
+    assert root["counts"]["query_in_gold_title"] == 424
+    assert follow["counts"]["query_in_gold_title"] == 0
 
 
 def test_reported_rates_match_per_item_hits() -> None:
     report = _load("rag_final_eval.json")
-    expected_n = {"root": 425, "followup60": 60, "followup1000": 1000, "followup5051": 5051}
+    n_by_prefix = {
+        "root": len(_root()["items"]),
+        "followup60": 60,
+        "followup1000": 1000,
+        "followup5041": len(_follow()["items"]),
+    }
     for label, entry in report["new"].items():
         hits = entry["hits"]
-        assert len(hits) == entry["n"] == expected_n[label.split("|")[0]]
+        assert len(hits) == entry["n"] == n_by_prefix[label.split("|")[0]]
         assert round(sum(hits) / len(hits) * 100, 1) == entry["answer@10"]
     base = report["baseline"]
-    assert len(base["hits"]["root"]) == 425 and len(base["hits"]["followup60"]) == 60
-    assert round(sum(base["hits"]["root"]) / 425 * 100, 1) == base["recomputed"]["root"]["answer@10"]
-    assert round(sum(base["hits"]["followup60"]) / 60 * 100, 1) == base["recomputed"]["followup60"]["answer@10"]
+    for key in ("root", "followup60"):
+        assert len(base["hits"][key]) == base["recomputed"][key]["n"] == len(base["hits"][key])
+        assert round(sum(base["hits"][key]) / len(base["hits"][key]) * 100, 1) == base["recomputed"][key]["answer@10"]
 
 
 def test_recomputed_baseline_matches_saved_summary() -> None:
     report = _load("rag_final_eval.json")
     root_saved = report["baseline"]["root"]
     root_re = report["baseline"]["recomputed"]["root"]
-    assert root_re["answer@10"] == root_saved["strict_recall@10"]
-    assert root_re["mrr"] == root_saved["strict_mrr"]
+    # The saved baseline was measured on 425 items; one item (a leak under the
+    # strict construction) is dropped, so counts differ by one while rates are
+    # recomputed on the surviving 424.
+    assert report["baseline"]["pairing"]["root"]["queries_dropped_by_strict_rebuild"] == ["ragq_089578"]
+    assert root_re["n"] == 424
+    assert root_re["top1_question_chunk"] == root_saved["top1_question_chunk"] == 342
     assert root_re["thread_context_hit@10"] == root_saved["thread_context_hit@10"]
-    assert root_re["top1_question_chunk"] == root_saved["top1_question_chunk"]
+    # Dropping the leaked item can shift the median by one rounding step; the
+    # recomputed value must stay within a tenth of a second of the saved one.
+    assert abs(root_re["median_sec"] - root_saved["median_sec"]) <= 0.1
     follow_saved = report["baseline"]["followup60"]
     follow_re = report["baseline"]["recomputed"]["followup60"]
+    assert follow_re["n"] == 60
     assert follow_re["answer@10"] == follow_saved["recall@10"]
     assert follow_re["mrr"] == follow_saved["mrr"]
 
@@ -131,33 +193,44 @@ def test_baseline_expansion_fairness_numbers_present() -> None:
     assert len(exp["followup60"]["hits"]) == len(report["baseline"]["hits"]["followup60"])
 
 
+def test_adjacency_control_is_consistent() -> None:
+    report = _load("rag_final_eval.json")
+    control = report["adjacency_control"]
+    root = control["root"]
+    assert root["next_chunk_is_gold"]["n"] + root["not_adjacent_control"]["n"] == len(_root()["items"])
+    follow = control["followup5041"]
+    assert follow["next_chunk_is_gold"]["n"] + follow["not_adjacent_control"]["n"] == len(_follow()["items"])
+    # The expansion effect must be concentrated in adjacent items; the control
+    # group must not show a positive jump (that would mean expansion helps even
+    # when the gold chunk is not the i+1 neighbour).
+    for label, entry in (("root", root), ("followup5041", follow)):
+        assert entry["next_chunk_is_gold"]["share_pct"] > 80, label
+        assert entry["not_adjacent_control"]["delta_pp"] <= 5.0, label
+
+
 def test_baseline_artifacts_pair_with_benchmarks() -> None:
-    from scripts.eval_rag_retrieval import _sample_followup_sixty
+    from scripts.eval_rag_retrieval import _pair_baseline
 
-    root_items = _load("rag_retrieval_benchmark.json")["items"]
+    root_items = _root()["items"]
     base_root = _load("rag_baseline_current_pipeline_full.json")["records"]
-    assert [it["id"] for it in root_items] == [rec["id"] for rec in base_root]
+    paired_items, paired_records, diagnostics = _pair_baseline(base_root, root_items)
+    assert diagnostics["saved_records"] == 425
+    assert diagnostics["paired_records"] == 424
+    assert diagnostics["queries_dropped_by_strict_rebuild"] == ["ragq_089578"]
+    assert len(diagnostics["queries_with_gold_changed"]) == 2
+    assert all(item["query"] == rec["query"] for item, rec in zip(paired_items, paired_records, strict=True))
 
-    follow_items = _load("rag_retrieval_benchmark_followup.json")["items"]
-    sample = _sample_followup_sixty(follow_items)
+    follow_items = _follow()["items"]
     base_follow = _load("rag_baseline_followup_sample.json")["records"]
-    assert len(sample) == len(base_follow) == 60
-    for item, record in zip(sample, base_follow, strict=True):
+    f_items, f_records, f_diag = _pair_baseline(base_follow, follow_items)
+    assert f_diag["saved_records"] == f_diag["paired_records"] == 60
+    assert f_diag["queries_dropped_by_strict_rebuild"] == []
+    assert f_diag["queries_with_gold_changed"] == []
+    for item, record in zip(f_items, f_records, strict=True):
         assert item["query"] == record["query"]
         assert sorted(item["gold_chunk_ids"]) == sorted(record["gold"])
         assert item["id"] == record["id"]
     assert len({rec["id"] for rec in base_follow}) == 60
-
-
-def test_benchmark_counts_and_leaks() -> None:
-    root = _load("rag_retrieval_benchmark.json")
-    follow = _load("rag_retrieval_benchmark_followup.json")
-    assert root["counts"]["items"] == 425 and root["counts"]["gold_chunks_total"] == 754
-    assert follow["counts"]["items"] == 5051 and follow["counts"]["gold_chunks_total"] == 5244
-    assert root["counts"]["threads"] == 425 and follow["counts"]["threads"] == 3291
-    assert root["title_visible"] is True and follow["title_visible"] is False
-    assert sum(1 for it in root["items"] if it["query_in_gold_title"]) == 425
-    assert sum(1 for it in follow["items"] if it["query_in_gold_title"]) == 7
 
 
 if __name__ == "__main__":

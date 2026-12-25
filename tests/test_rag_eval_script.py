@@ -11,11 +11,13 @@ from __future__ import annotations
 from typing import Any
 
 from scripts.eval_rag_retrieval import (
+    _adjacency_control,
     _baseline_answer_hits,
     _baseline_expanded_hits,
     _evaluate,
     _expand_ids,
     _forward_next_map,
+    _pair_baseline,
     _recompute_baseline_summary,
     _significance,
 )
@@ -216,3 +218,47 @@ def test_significance_helper_shapes() -> None:
     assert sig["a_only_pass"] == 0 and sig["b_only_pass"] == 1
     assert sig["p_value"] == 1.0 and sig["significant"] is False
     assert sig["variant_a"] == "base" and sig["variant_b"] == "new"
+
+
+def test_pair_baseline_by_query_reports_drops_and_gold_changes() -> None:
+    items = [
+        {"id": "q1", "thread_id": 1, "query": "one?", "gold_chunk_ids": ["g1"], "question_chunk_id": "q1"},
+        {"id": "q2", "thread_id": 2, "query": "two?", "gold_chunk_ids": ["g2", "g2b"], "question_chunk_id": "q2"},
+        {"id": "new", "thread_id": 3, "query": "new?", "gold_chunk_ids": ["g3"], "question_chunk_id": "q3"},
+    ]
+    records = [
+        {"id": "q1", "query": "one?", "gold": ["g1"]},
+        {"id": "q2", "query": "two?", "gold": ["g2"]},  # gold widened by the strict rebuild
+        {"id": "qdrop", "query": "dropped?", "gold": ["gx"]},
+    ]
+    paired_items, paired_records, diag = _pair_baseline(records, items)
+    assert [it["id"] for it in paired_items] == ["q1", "q2"]
+    assert [rec["id"] for rec in paired_records] == ["q1", "q2"]
+    assert diag == {
+        "saved_records": 3,
+        "paired_records": 2,
+        "queries_dropped_by_strict_rebuild": ["qdrop"],
+        "queries_with_gold_changed": ["q2"],
+    }
+
+
+def test_adjacency_control_splits_adjacent_and_control_items() -> None:
+    items = [
+        {"thread_id": 1, "question_chunk_id": "x_00", "gold_chunk_ids": ["x_01"]},  # adjacent
+        {"thread_id": 1, "question_chunk_id": "x_00", "gold_chunk_ids": ["x_00", "x_01"]},  # adjacent
+        {"thread_id": 2, "question_chunk_id": "y_00", "gold_chunk_ids": ["y_02"]},  # not adjacent
+        {"thread_id": 2, "question_chunk_id": "y_00", "gold_chunk_ids": ["y_00", "y_02"]},  # not adjacent
+    ]
+    next_of = {"x_00": "x_01", "y_00": "y_01"}
+    h0 = [False, True, False, True]
+    h1 = [True, True, True, True]
+    control = _adjacency_control(items, h0, h1, next_of)
+    adj = control["next_chunk_is_gold"]
+    ctl = control["not_adjacent_control"]
+    assert adj["n"] == 2 and round(adj["share_pct"], 1) == 50.0
+    assert adj["expand0_answer@10"] == 50.0 and adj["expand1_answer@10"] == 100.0
+    assert ctl["n"] == 2 and ctl["expand0_answer@10"] == 50.0 and ctl["expand1_answer@10"] == 100.0
+    # An item whose gold is not the neighbour must not gain from expansion:
+    # in the control group here expansion still hits only because the hits say so;
+    # the helper reports the raw numbers, the test only pins the split.
+    assert adj["share_pct"] == 50.0 and ctl["share_pct"] == 50.0

@@ -69,10 +69,22 @@ and caveats are in `reports/RAG_RETRIEVAL_UPGRADE.md`.
 
 | Set | Baseline answer@10 | New hybrid @10 | New + expansion @10 | Baseline median | New median |
 |---|---|---|---|---|---|
-| Root (425, title-visible) | 11.3% | 82.4% | 95.5% | 7.71 s | 18–21 ms |
-| Follow-up sample (60, non-leaky) | 5.0% | 3.3% | 66.7% | 7.48 s | 17–19 ms |
-| Follow-up (1,000, non-leaky) | — | 6.7% | 71.8% | — | 18 ms |
-| Follow-up (5,051, non-leaky) | — | 6.1% | 71.6% | — | 18–19 ms |
+| Root (424, title-visible) | 11.1% | 82.3% | 95.5% | 7.71 s | 17 ms |
+| Follow-up sample (60, non-leaky) | 5.0% | 3.3% | 66.7% | 7.48 s | 17 ms |
+| Follow-up (1,000, non-leaky) | — | 5.0% | 71.7% | — | 17 ms |
+| Follow-up (5,041, non-leaky) | — | 5.8% | 71.5% | — | 17 ms |
+
+The benchmark is rebuilt with a **strict** construction (schema version 2): the
+question and reply are located by their **full normalized text** (not an
+80-char prefix), gold contains **every** chunk holding the full reply, and
+leaky items are dropped (query text inside a gold chunk; for follow-up, a
+40-char query prefix in a gold title). This removed 1 root item (a content
+leak) and 10 follow-up items and added 11 follow-up items, so the root set is
+424 and the follow-up set 5,041. The saved baseline was not re-run; its records
+are paired to the rebuilt benchmark **by query text** (`baseline.pairing`), and
+metrics are recomputed against the new gold (`baseline.recomputed`: root
+11.1% / MRR 0.0536 on 424 items; identical 5.0% / 0.0135 on the same 60
+follow-up queries).
 
 - The root set is **title-visible**: the shipped KB copies the thread root into
   every chunk's title, so a title-indexing retriever matches the question
@@ -82,6 +94,13 @@ and caveats are in `reports/RAG_RETRIEVAL_UPGRADE.md`.
   McNemar p=1.0); the large improvement comes from the forward thread
   expansion, which uses the thread structure of the KB and the fact that the
   answer is in the next chunk.
+- **Adjacency control** (`adjacency_control` in `rag_final_eval.json`): the
+  expansion gain is concentrated in items whose gold chunk IS the question
+  chunk's `i+1` neighbour — 414/424 root (97.6%, 82.4% → 95.9%) and
+  4,415/5,041 follow-up (87.6%, 5.9% → 81.1%). On the remaining items it does
+  not help: root 80.0% → 80.0% (n=10), follow-up 5.1% → 4.2% (n=626, −1.0 pp).
+  The expansion gain is therefore a property of the KB layout, not better
+  semantic search.
 - Fair comparison "expansion vs expansion": the old baseline with the same
   forward expansion reaches 92.9% (root) and 65.0% (follow-up 60); the new
   retriever is better on the title-visible root set (95.5%, McNemar p=0.0074)
@@ -92,6 +111,12 @@ and caveats are in `reports/RAG_RETRIEVAL_UPGRADE.md`.
   892 s one-time embedding build, 531 MB embedding matrix and 930 s for 425
   queries; re-scoring BM25 candidates with dense embeddings (alpha 0.3–0.85)
   reached only 7.3–9.4% on root. It is not shipped.
+- The benchmark is audited against the raw corpus by
+  `scripts/audit_rag_benchmark.py` (committed result:
+  `reports/rag_benchmark_audit.json`): every question chunk contains the full
+  question in the right thread, every gold chunk holds a full qualifying reply
+  and belongs to the same thread, gold is exactly the set of reply chunks, and
+  there are 0 content leaks and 0 follow-up title leaks on both sets.
 
 ## Consumers
 
