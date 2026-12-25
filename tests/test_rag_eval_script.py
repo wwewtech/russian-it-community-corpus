@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from scripts.eval_rag_retrieval import (
     _adjacency_control,
     _baseline_answer_hits,
@@ -251,6 +253,17 @@ def test_pair_baseline_by_query_reports_drops_and_gold_changes() -> None:
         "queries_dropped_by_strict_rebuild": ["qdrop"],
         "queries_with_gold_changed": ["q2"],
     }
+
+
+def test_pair_baseline_rejects_duplicate_queries() -> None:
+    """Two items with the same query text would make query pairing ambiguous."""
+    items = [
+        {"id": "q1", "thread_id": 1, "query": "same?", "gold_chunk_ids": ["g1"], "question_chunk_id": "q1"},
+        {"id": "q2", "thread_id": 2, "query": "same?", "gold_chunk_ids": ["g2"], "question_chunk_id": "q2"},
+    ]
+    records = [{"id": "q1", "query": "same?", "gold": ["g1"]}]
+    with pytest.raises(SystemExit, match="not unique"):
+        _pair_baseline(records, items)
 
 
 def test_adjacency_control_splits_adjacent_and_control_items() -> None:

@@ -84,6 +84,8 @@ def _pair_baseline(
     queries whose gold changed. Metrics are recomputed against the current gold.
     """
     by_query = {str(item["query"]): item for item in items}
+    if len(by_query) != len(items):
+        raise SystemExit("benchmark queries are not unique; grouping baseline records by query would be ambiguous")
     paired_records: list[dict[str, Any]] = []
     paired_items: list[dict[str, Any]] = []
     dropped: list[str] = []

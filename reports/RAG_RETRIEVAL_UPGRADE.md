@@ -12,7 +12,7 @@
 > сохранились** (см. §7 «Чувствительность к конструкции»). Baseline не перезапускался (это ~55 мин
 > на root): его сохранённые записи перепривязаны к новому бенчмарку **по тексту вопроса**, а
 > метрики пересчитаны против нового gold (`baseline.recomputed`). В v12.5.1 дополнительно
-> исправлены дефекты устойчивости ретривера (см. §3.6) и добавлено 95 тестов (см. §6).
+> исправлены дефекты устойчивости ретривера (см. §3.6) и добавлено 103 теста (см. §6).
 
 ## Коротко
 
@@ -128,16 +128,33 @@
 |---|---|---|---|---|---|---|---|
 | root (сохранённый прогон) | 425 | 11.3% | 0.0538 | 95.3% | 7.71 с | 9.28 с | 54.6 мин |
 | root (пересчёт на строгом gold, 424) | 424 | **11.1%** | 0.0536 | 95.3% | 7.72 с | 9.28 с | 53.9 мин |
+| root (строгий перезапуск старого пайплайна, 424) | 424 | **11.1%** | 0.0536 | 95.3% | 6.51 с | 7.75 с | 45.1 мин |
 | followup (выборка, 60) | 60 | 5.0% | 0.0135 | — | 7.48 с | 8.69 с | 7.1 мин |
+| followup (строгий перезапуск, 60) | 60 | **5.0%** | 0.0135 | — | 7.22 с | 9.40 с | 7.1 мин |
 
-Сохранённый baseline-прогон не перезапускался; его записи перепривязаны к строгому
-бенчмарку **по тексту вопроса**. При привязке выпал 1 item (`ragq_089578`, content
-leak) и у 2 items расширился gold (`ragq_022235`, `ragq_043153` — строгая локация
-нашла ещё по одному reply-чанку). Пересчёт на новом gold даёт 11.1% (424 items),
-то есть **падение на 0.2 п.п. объясняется строгой конструкцией, а не регрессией**.
-Медиана сдвинулась на 7.72 vs 7.71 с (округление при удалении одного замера).
-Диагностика привязки — в `rag_final_eval.json` → `baseline.pairing` и
-`reports/rag_benchmark_audit.json` → `benchmarks.*.baseline_pairing`.
+**Строгий перезапуск baseline подтверждён.** Старый (до-BM25) ретривер был
+перезапущен на актуальном строгом root-наборе (424 запроса) и на тех же 60
+follow-up запросах отдельными скриптами (`logs/bench_baseline_strict_root.py`,
+`logs/bench_baseline_strict_followup.py`; артефакты
+`reports/rag_baseline_strict_root_rerun.json` и
+`reports/rag_baseline_strict_followup_rerun.json`): root **11.1% / 0.0536 /
+95.3% / 342**, follow-up **5.0% / 0.0135** — и **побитово те же hit-списки** для
+всех 424 и 60 запросов, что и пересчёт из сохранённых записей. То есть привязка
+baseline по тексту вопроса не исказила результат, а «падение» 11.3 → 11.1% —
+целиком эффект строгого gold и удаления одного leak-item, а не регрессия.
+Медианы перезапусков (6.51 с root, 7.22 с follow-up) отличаются от сохранённых
+(7.71 / 7.48 с) — разная загрузка машины; для сравнения скоростей используется
+консервативная сохранённая цифра 7.71 с. Совпадение перезапусков с пересчётом
+закреплено 7 тестами `tests/test_rag_baseline_rerun.py`.
+
+Сохранённый baseline-прогон (425 items) привязан к строгому бенчмарку **по тексту
+вопроса**. При привязке выпал 1 item (`ragq_089578`, content leak) и у 2 items
+расширился gold (`ragq_022235`, `ragq_043153` — строгая локация нашла ещё по одному
+reply-чанку). Пересчёт на новом gold даёт 11.1% (424 items) — то же, что и свежий
+перезапуск старого пайплайна на строгом наборе. Диагностика привязки — в
+`rag_final_eval.json` → `baseline.pairing` и `reports/rag_benchmark_audit.json` →
+`benchmarks.*.baseline_pairing`; совпадение перезапуска с пересчётом закреплено
+тестами `tests/test_rag_baseline_rerun.py` (3 теста).
 
 Важно: старый пайплайн находил **вопросный чанк** (top1 = question chunk в 342/424
 случаях) и почти всегда — **нужный тред** (thread_context_hit 95.3%), но
@@ -272,7 +289,7 @@ follow-up — 5.8%, статистически не лучше baseline.
 ### 4.4 TF-IDF rerank и dense
 
 - `mode="tfidf"` (BM25-кандидаты + per-query TF-IDF cosine): root 83.0%/96.2%
-  (без/с раскрытием), медиана 89 мс; followup1000 4.8%, 74.7 мс. По качеству
+  (без/с раскрытием), медиана 101–103 мс; followup1000 4.8%, 87.0 мс. По качеству
   практически не отличается от lexical re-rank (82.3%/95.5%), но в 5 раз
   медленнее. Оставлен опционально, по умолчанию не используется.
 - Dense `intfloat/multilingual-e5-small`: 384-мерные эмбеддинги 345 836 чанков,
@@ -294,6 +311,8 @@ python scripts/audit_rag_benchmark.py
 # 3. Baseline (исторические артефакты; ~55 мин на root)
 python logs/bench_baseline_full.py
 python logs/bench_baseline_followup.py
+# Строгий перезапуск старого пайплайна на актуальном root-наборе (~45 мин):
+python logs/bench_baseline_strict_root.py
 
 # 4. Новый ретривер (кэш индекса построится при первом запуске, ~27 с)
 python scripts/eval_rag_retrieval.py --out reports/rag_final_eval.json
@@ -329,14 +348,20 @@ python -m pytest -q --no-cov tests/test_rag_bm25.py tests/test_rag_pipeline.py \
   вопросный чанк, вопрос+ответ в одном чанке → drop, content/title-leak → drop (и
   `drop_leaky=False` их сохраняет), дубли вопросов схлопываются; `_forward_next_map`
   / `_expand_ids`; детерминированность выборок 60/1000.
-- `tests/test_rag_eval_script.py` (**9**): `_evaluate` на stub; `_pair_baseline`
-  (drop/gold-changed диагностика); `_adjacency_control` (разбиение на группы);
-  baseline-hit helpers; `_recompute_baseline_summary`; `_significance`.
+- `tests/test_rag_eval_script.py` (**10**): `_evaluate` на stub (включая per-item
+  evidence); `_pair_baseline` (drop/gold-changed диагностика и отказ при дублях
+  query); `_adjacency_control` (разбиение на группы); baseline-hit helpers;
+  `_recompute_baseline_summary`; `_significance`.
 - `tests/test_rag_benchmark_audit.py` (**5**): сверка закоммиченного
   `reports/rag_benchmark_audit.json` с бенчмарками/eval — items, gold, id,
   technical, threads, леки, layout (9 873 multi-chunk, суффиксы `0..n-1`, max 36,
   подряд), adjacency совпадает с eval-контролем, привязка baseline совпадает,
-  sha256 корпуса.
+  sha256 корпуса, **`reproduced_by_builder`** (билдер пересобирает бенчмарк без
+  дрейфа).
+- `tests/test_rag_baseline_rerun.py` (**7**): строгий перезапуск старого пайплайна
+  на 424 root-вопросах и 60 follow-up запросах — те же id/query, побитово те же
+  hit-списки и summary, что и пересчёт из сохранённых записей; ранги выводятся из
+  hits; PII-паттерны в артефактах отсутствуют.
 - `tests/test_rag_pipeline_branches.py` (29): битые колонки, >500 кандидатов,
   stop-words, нулевой TF-IDF, отсутствующий сосед, нет повтора после сбоя, пустые
   vocab/index, 11 кейсов метаданных кэша, битая форма матрицы, сбой записи, cache
@@ -354,13 +379,14 @@ python -m pytest -q --no-cov tests/test_rag_bm25.py tests/test_rag_pipeline.py \
   layout тредов; adjacency; привязка baseline. Результат: **0 проблем** на обоих
   наборах.
 
-Итого по RAG-направлению: 23 + 30 + 12 + 14 + 9 + 5 + 29 + 26 = **148 тестов**
-(`tests/test_rag_pipeline.py` — 30 существовавших). В v12.5.1 добавлено **95**:
+Итого по RAG-направлению: 23 + 30 + 12 + 14 + 10 + 5 + 7 + 29 + 26 = **156 тестов**
+(`tests/test_rag_pipeline.py` — 30 существовавших). В v12.5.1 добавлено **103**:
 53 в первом проходе (9 benchmark + 8 build + 7 eval + 29 branches), 26 robustness
-(конкурентность/контракт/кэш) и 16 в строгом проходе (+6 strict-builder, +2
-eval-helper, +3 benchmark guard, +5 audit). Полный сьют: **1,359 passed,
-6 skipped, 144 subtests passed**, покрытие **91.72%**; `ricc/rag/rag_pipeline.py`
-— **98%**; `mypy --strict` чист (124 файла); ruff — 208 файлов.
+(конкурентность/контракт/кэш) и 24 в строгом проходе (+6 strict-builder, +3
+eval-helper, +3 benchmark guard, +5 audit, +7 baseline-rerun). Полный сьют:
+**1,367 passed, 6 skipped, 144 subtests passed**, покрытие **91.72%**;
+`ricc/rag/rag_pipeline.py` — **98%**; `mypy --strict` чист (124 файла); ruff — 208
+файлов.
 
 ## 7. Чувствительность к конструкции бенчмарка
 

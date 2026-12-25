@@ -163,7 +163,6 @@ def audit(
             "adjacency": {"next_is_gold": 0, "not_adjacent": 0, "prev_is_gold": 0},
             "leaks": {"content": 0, "title": 0},
             "question_full_in_multiple_chunks": 0,
-            "reply_chunk_also_question": 0,
         }
         problems = cand["problems"]
         for it in items:
@@ -205,12 +204,15 @@ def audit(
             if qrows.empty:
                 problems["question_message_not_found"] += 1
             else:
-                qid = int(qrows.iloc[0]["msg_id"])
+                qids = [int(v) for v in qrows["msg_id"].tolist()]
                 if not bool(qrows.iloc[0]["is_question"]):
                     problems["question_not_flagged"] += 1
                 if followup == bool(pd.isna(qrows.iloc[0]["reply_to_id"])):
                     problems["root_followup_mismatch"] += 1
-                qual = [tn for raw, tn in replies.get((tid, qid), []) if len(raw) >= 100]
+                # A thread can hold several messages with the same text (reposts);
+                # the builder aggregates the replies of all of them, so the audit
+                # must union them too.
+                qual = [tn for q in qids for raw, tn in replies.get((tid, q), []) if len(raw) >= 100]
                 if not qual:
                     problems["no_qualifying_reply"] += 1
                 expected = {c for c in chunks.get(tid, []) if c != qc and any(tn in kb_norm.get(c, "") for tn in qual)}
