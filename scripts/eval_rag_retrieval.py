@@ -169,14 +169,17 @@ def _evaluate(
 
     The evidence carries everything needed to recompute the summary without the
     KB: ``hits`` (answer@10), ``ranks`` (first gold rank, None = miss),
-    ``thread_hits`` (thread_context_hit@10), ``top1_question`` (root set only)
-    and ``latency_ms`` (latency statistics).
+    ``thread_hits`` (thread_context_hit@10), ``top1_question`` (root set only),
+    ``latency_ms`` (latency statistics) and ``top_ids`` (the actual returned
+    chunk ids, so ranks and thread hits can be re-derived from raw output).
+    ``item_ids`` records the exact item order of the run.
     """
     hits: list[bool] = []
     ranks: list[int | None] = []
     thread_hits: list[bool] = []
     top1_question: list[bool] = []
     latencies_ms: list[float] = []
+    top_ids: list[list[str]] = []
     for item in items:
         gold = set(item["gold_chunk_ids"])
         question_chunk = item.get("question_chunk_id") if root_set else None
@@ -184,6 +187,7 @@ def _evaluate(
         top = rag.search(item["query"], top_k=top_k, mode=mode, expand=expand)
         latencies_ms.append((time.perf_counter() - started) * 1000)
         ids = [hit["chunk_id"] for hit in top]
+        top_ids.append(ids)
         hits.append(any(chunk in gold for chunk in ids))
         if root_set:
             top1_question.append(bool(question_chunk and ids and ids[0] == question_chunk))
@@ -207,10 +211,12 @@ def _evaluate(
     if root_set:
         summary["top1_question_chunk"] = sum(top1_question)
     evidence: dict[str, list[Any]] = {
+        "item_ids": [str(item["id"]) for item in items],
         "hits": hits,
         "ranks": ranks,
         "thread_hits": thread_hits,
         "latency_ms": [round(value, 3) for value in latencies_ms],
+        "top_ids": top_ids,
     }
     if root_set:
         evidence["top1_question"] = top1_question

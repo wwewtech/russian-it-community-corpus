@@ -107,6 +107,8 @@ def test_root_set_removes_question_chunk_and_computes_mrr() -> None:
     assert evidence["ranks"] == [1, 1, None]
     assert evidence["thread_hits"] == [True, True, True]
     assert evidence["top1_question"] == [True, True, True]
+    assert evidence["item_ids"] == ["q1", "q2", "q3"]
+    assert evidence["top_ids"] == [["t1_00", "t1_01"], ["t2_00", "t2_05"], ["t3_00"]]
     assert len(evidence["latency_ms"]) == 3
     assert round(sum(evidence["latency_ms"]), 2) >= 0
 

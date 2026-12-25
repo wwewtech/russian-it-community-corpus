@@ -128,6 +128,67 @@ def test_reported_rates_match_per_item_hits() -> None:
         assert round(sum(base["hits"][key]) / len(base["hits"][key]) * 100, 1) == base["recomputed"][key]["answer@10"]
 
 
+def test_eval_sample_membership_is_reproducible_from_item_ids() -> None:
+    """The 60/1,000/full follow-up runs must cover exactly the expected items."""
+    import numpy as np
+
+    report = _load("rag_final_eval.json")
+    root_ids = [it["id"] for it in _root()["items"]]
+    follow_ids = [it["id"] for it in _follow()["items"]]
+    baseline_ids = [rec["id"] for rec in _load("rag_baseline_followup_sample.json")["records"]]
+    rng = np.random.default_rng(7)
+    thousand = [follow_ids[int(i)] for i in rng.choice(len(follow_ids), 1000, replace=False)]
+
+    assert report["new"]["root|hybrid|expand=0"]["item_ids"] == root_ids
+    assert report["new"]["root|hybrid|expand=1"]["item_ids"] == root_ids
+    assert report["new"]["followup60|hybrid|expand=0"]["item_ids"] == baseline_ids
+    assert report["new"]["followup60|hybrid|expand=1"]["item_ids"] == baseline_ids
+    assert report["new"]["followup1000|hybrid|expand=0"]["item_ids"] == thousand
+    assert report["new"]["followup1000|hybrid|expand=1"]["item_ids"] == thousand
+    assert report["new"]["followup5041|hybrid|expand=0"]["item_ids"] == follow_ids
+    assert report["new"]["followup5041|hybrid|expand=1"]["item_ids"] == follow_ids
+    # tfidf runs use the same item order as their hybrid counterparts.
+    assert report["new"]["root|tfidf|expand=0"]["item_ids"] == root_ids
+    assert report["new"]["followup1000|tfidf|expand=0"]["item_ids"] == thousand
+
+
+def test_item_ids_match_evidence_vector_lengths() -> None:
+    report = _load("rag_final_eval.json")
+    for label, entry in report["new"].items():
+        ids = entry["item_ids"]
+        assert len(ids) == entry["n"] == len(set(ids)), f"{label}: duplicate item ids"
+        assert len(ids) == len(entry["hits"]) == len(entry["ranks"]) == len(entry["thread_hits"])
+        assert len(ids) == len(entry["latency_ms"]) == len(entry["top_ids"])
+
+
+def test_ranks_and_thread_hits_derive_from_raw_top_ids() -> None:
+    """Re-derive MRR, answer@10 and thread-hit from the raw returned chunk ids."""
+    report = _load("rag_final_eval.json")
+    root_by_id = {it["id"]: it for it in _root()["items"]}
+    follow_by_id = {it["id"]: it for it in _follow()["items"]}
+    for label, entry in report["new"].items():
+        is_root = label.startswith("root")
+        benchmark = root_by_id if is_root else follow_by_id
+        expected_hits: list[bool] = []
+        expected_ranks: list[int | None] = []
+        expected_thread: list[bool] = []
+        for item_id, ids in zip(entry["item_ids"], entry["top_ids"], strict=True):
+            item = benchmark[item_id]
+            gold = set(item["gold_chunk_ids"])
+            assert len(ids) <= 10
+            expected_hits.append(any(cid in gold for cid in ids))
+            if is_root:
+                qc = item["question_chunk_id"]
+                ranked = [cid for cid in ids if cid != qc]
+            else:
+                ranked = ids
+            expected_ranks.append(next((i + 1 for i, cid in enumerate(ranked) if cid in gold), None))
+            expected_thread.append(any(cid.startswith(f"rag_kb_{int(item['thread_id']):06d}") for cid in ids))
+        assert expected_hits == entry["hits"], label
+        assert expected_ranks == entry["ranks"], label
+        assert expected_thread == entry["thread_hits"], label
+
+
 def test_every_reported_rate_is_recomputable_from_per_item_evidence() -> None:
     """MRR, thread-hit, top-1 and latency must be derivable from the JSON alone."""
     report = _load("rag_final_eval.json")
