@@ -12,7 +12,7 @@
 > сохранились** (см. §7 «Чувствительность к конструкции»). Baseline не перезапускался (это ~55 мин
 > на root): его сохранённые записи перепривязаны к новому бенчмарку **по тексту вопроса**, а
 > метрики пересчитаны против нового gold (`baseline.recomputed`). В v12.5.1 дополнительно
-> исправлены дефекты устойчивости ретривера (см. §3.6) и добавлено 113 тестов (см. §6).
+> исправлены дефекты устойчивости ретривера (см. §3.6) и добавлено 115 тестов (см. §6).
 
 ## Коротко
 
@@ -349,11 +349,17 @@ python -m pytest -q --no-cov tests/test_rag_bm25.py tests/test_rag_pipeline.py \
   ответ в двух чанках → оба в gold, вопрос процитирован в reply-чанке → чистый
   вопросный чанк, вопрос+ответ в одном чанке → drop, content/title-leak → drop (и
   `drop_leaky=False` их сохраняет), дубли вопросов схлопываются; `_forward_next_map`
-  / `_expand_ids`; детерминированность выборок 60/1000.
+  / `_expand_ids`; детерминированность и ограниченность выборки 1 000 (seed 7).
 - `tests/test_rag_eval_script.py` (**10**): `_evaluate` на stub (включая per-item
   evidence); `_pair_baseline` (drop/gold-changed диагностика и отказ при дублях
   query); `_adjacency_control` (разбиение на группы); baseline-hit helpers;
   `_recompute_baseline_summary`; `_significance`.
+- `tests/test_rag_eval_main.py` (**2**): end-to-end запуск `scripts/eval_rag_retrieval.main`
+  на синтетической KB — реальный ретривер, привязка baseline, все векторы
+  evidence одной длины, ключи significance, adjacency-контроль; отказ при
+  baseline-запросе, которого нет в бенчмарке. **Поймал реальный баг:** `--skip-full`
+  падал с `KeyError` в adjacency-контроле (полный follow-up прогон отсутствовал);
+  исправлено.
 - `tests/test_rag_benchmark_audit.py` (**5**): сверка закоммиченного
   `reports/rag_benchmark_audit.json` с бенчмарками/eval — items, gold, id,
   technical, threads, леки, layout (9 873 multi-chunk, суффиксы `0..n-1`, max 36,
@@ -387,14 +393,14 @@ python -m pytest -q --no-cov tests/test_rag_bm25.py tests/test_rag_pipeline.py \
   layout тредов; adjacency; привязка baseline. Результат: **0 проблем** на обоих
   наборах.
 
-Итого по RAG-направлению: 23 + 30 + 15 + 14 + 10 + 5 + 7 + 7 + 29 + 26 = **166 тестов**
-(`tests/test_rag_pipeline.py` — 30 существовавших). В v12.5.1 добавлено **113**:
+Итого по RAG-направлению: 23 + 30 + 15 + 14 + 10 + 2 + 5 + 7 + 7 + 29 + 26 = **168 тестов**
+(`tests/test_rag_pipeline.py` — 30 существовавших). В v12.5.1 добавлено **115**:
 53 в первом проходе (9 benchmark + 8 build + 7 eval + 29 branches), 26 robustness
-(конкурентность/контракт/кэш) и 34 в строгом проходе (+6 strict-builder, +3
+(конкурентность/контракт/кэш) и 36 в строгом проходе (+6 strict-builder, +3
 eval-helper, +6 benchmark guard, +5 audit, +7 audit fault-injection, +7
-baseline-rerun). Полный сьют: **1,377 passed, 6 skipped, 144 subtests passed**,
-покрытие **91.72%**; `ricc/rag/rag_pipeline.py` — **98%**; `mypy --strict` чист
-(124 файла); ruff — 209 файлов.
+baseline-rerun, +2 eval main). Полный сьют: **1,379 passed, 6 skipped, 144
+subtests passed**, покрытие **91.72%**; `ricc/rag/rag_pipeline.py` — **98%**;
+`mypy --strict` чист (124 файла); ruff — 211 файлов.
 
 ## 7. Чувствительность к конструкции бенчмарка
 

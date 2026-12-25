@@ -17,7 +17,6 @@ from scripts.build_rag_benchmark import _items_from_records, _pair_records, buil
 from scripts.eval_rag_retrieval import (
     _expand_ids,
     _forward_next_map,
-    _sample_followup_sixty,
     _sample_followup_thousand,
 )
 
@@ -515,12 +514,12 @@ def test_expand_ids_interleaves_forward_only() -> None:
 
 def test_followup_samples_are_deterministic_and_bounded() -> None:
     items = [{"id": f"q{i}", "thread_id": i, "query": f"q{i}", "gold_chunk_ids": [f"g{i}"]} for i in range(1500)]
-    sixty = _sample_followup_sixty(items)
     thousand = _sample_followup_thousand(items)
-    assert len(sixty) == 60 and [it["id"] for it in sixty] == [it["id"] for it in _sample_followup_sixty(items)]
-    step = max(1, len(items) // 60)
-    assert [it["id"] for it in sixty] == [it["id"] for it in items[::step][:60]]
     assert len(thousand) == 1000 and len({it["id"] for it in thousand}) == 1000
     assert [it["id"] for it in thousand] == [it["id"] for it in _sample_followup_thousand(items)]
-    # Small sets are bounded by their size (the 60-item run needs the first 1,000 sample).
+    # Small sets are bounded by their size.
     assert len(_sample_followup_thousand(items[:250])) == 250
+    # The 60-item follow-up sample is the set of queries the saved baseline was
+    # measured on (not a positional slice of the rebuilt benchmark), so its
+    # membership is pinned by the committed baseline artifact in
+    # tests/test_rag_benchmark.py.

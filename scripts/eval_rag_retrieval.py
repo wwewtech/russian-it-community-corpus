@@ -50,7 +50,6 @@ from ricc.rag.rag_pipeline import LocalRAGPipeline
 
 _ROOT = Path(__file__).resolve().parent.parent
 _TOP_K = 10
-_FOLLOWUP_SAMPLE = 60
 _FOLLOWUP_TUNE_SAMPLE = 1000
 _FOLLOWUP_SEED = 7
 _SUFFIX_RE = re.compile(r"(\d+)$")
@@ -58,11 +57,6 @@ _SUFFIX_RE = re.compile(r"(\d+)$")
 
 def _read_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
-
-
-def _sample_followup_sixty(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    step = max(1, len(items) // _FOLLOWUP_SAMPLE)
-    return items[::step][:_FOLLOWUP_SAMPLE]
 
 
 def _sample_followup_thousand(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -503,17 +497,20 @@ def main(argv: list[str] | None = None) -> int:
     }
     # Adjacency control: is the improvement from expansion confined to items
     # where the gold chunk IS the question chunk's immediate forward neighbour?
-    adjacency = {
+    # The full follow-up run is optional (--skip-full), so only include it when
+    # it actually ran.
+    adjacency: dict[str, Any] = {
         "root": _adjacency_control(
             root_items, all_hits["root|hybrid|expand=0"], all_hits["root|hybrid|expand=1"], next_of
         ),
-        follow_label: _adjacency_control(
+    }
+    if not args.skip_full:
+        adjacency[follow_label] = _adjacency_control(
             follow_items,
             all_hits[f"{follow_label}|hybrid|expand=0"],
             all_hits[f"{follow_label}|hybrid|expand=1"],
             next_of,
-        ),
-    }
+        )
 
     dense_path = _ROOT / "logs/rag_dense_results.json"
     dense_followup_path = _ROOT / "logs/rag_dense_followup.json"
