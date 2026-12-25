@@ -2,13 +2,17 @@
 
 Two variants are built from the same corpus and the same RAG knowledge base:
 
-* ``root`` (title-visible): a benchmark item is a thread-root question whose
-  direct replies (a) exist in the same thread, (b) are long enough to be an
-  answer, and (c) live in a *different* RAG chunk than the question. The
-  shipped KB copies the thread root into each chunk's ``title``, so a retriever
-  that indexes titles can match the question almost verbatim. This set measures
-  the shipped KB as-is, title included; it is NOT a clean knowledge-retrieval
-  test.
+* ``root`` (title-visible / prefix-visible): a benchmark item is a thread-root
+  question whose direct replies (a) exist in the same thread, (b) are long
+  enough to be an answer, and (c) live in a *different* RAG chunk than the
+  question. The shipped KB copies a **93-char-truncated prefix** of the thread
+  root into each chunk's ``title`` (titles are hard-capped at 93 chars: 232,650
+  of 345,836 KB chunks are exactly 93 chars), so a retriever that indexes titles
+  can match the beginning of the question almost verbatim. For the 424 root
+  items the gold title is always a prefix of the normalized query (424/424), and
+  the full query fits in the title for only **27/424** (the other 394 queries
+  are longer than 93 chars). This set measures the shipped KB as-is, title
+  included; it is NOT a clean knowledge-retrieval test.
 * ``followup`` (non-leaky): the question is itself a reply (``reply_to_id`` is
   not null), so its text is not the thread title. This is the honest set for
   comparing retrievers without the title shortcut.
@@ -183,7 +187,10 @@ def _item_groups(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "query": question,
                 "gold_chunk_ids": gold,
                 "question_chunk_id": question_chunk,
-                "query_in_gold_title": bool(group[0].get("query_in_gold_title", False)),
+                "query_prefix40_in_gold_title": bool(
+                    group[0].get("query_prefix40_in_gold_title", group[0].get("query_in_gold_title", False))
+                ),
+                "full_query_in_gold_title": bool(group[0].get("full_query_in_gold_title", False)),
                 "domain": str(group[0]["domain"]),
                 "technical_marker": any(marker in low for marker in TECH_MARKERS),
                 "reply_chunks": len(gold),
@@ -308,11 +315,15 @@ def build(
         qn = _norm(question)
         content_by_cid = dict(thread_chunks[thread_id])
         content_leak = any(qn in content_by_cid.get(g, "") for g in gold)
-        title_leak = any(qn[:40] in _norm(title_by.get(g, "")) for g in gold)
+        # Title visibility is measured on a 40-char prefix: the KB hard-caps
+        # titles at 93 chars, so the full question usually does not fit. The
+        # full-query flag is recorded separately and honestly.
+        prefix40_leak = any(qn[:40] in _norm(title_by.get(g, "")) for g in gold)
+        full_title = any(qn in _norm(title_by.get(g, "")) for g in gold)
         if drop_leaky and content_leak:
             drops["content_leak"] += 1
             continue
-        if drop_leaky and followup and title_leak:
+        if drop_leaky and followup and prefix40_leak:
             drops["title_leak"] += 1
             continue
         low = question.lower()
@@ -322,7 +333,8 @@ def build(
                 "query": question,
                 "gold_chunk_ids": gold,
                 "question_chunk_id": question_chunk,
-                "query_in_gold_title": title_leak,
+                "query_prefix40_in_gold_title": prefix40_leak,
+                "full_query_in_gold_title": full_title,
                 "query_in_gold_content": content_leak,
                 "domain": str(group[0]["domain"]),
                 "technical_marker": any(marker in low for marker in TECH_MARKERS),
@@ -372,28 +384,40 @@ def build(
         "multi_chunk_threads_in_kb": len(multi),
         "gold_chunks_total": sum(len(item["gold_chunk_ids"]) for item in items),
         "items_with_multiple_gold_chunks": sum(1 for item in items if len(item["gold_chunk_ids"]) > 1),
-        "query_in_gold_title": sum(1 for item in items if item["query_in_gold_title"]),
+        "query_prefix40_in_gold_title": sum(1 for item in items if item["query_prefix40_in_gold_title"]),
+        "full_query_in_gold_title": sum(1 for item in items if item["full_query_in_gold_title"]),
         "query_in_gold_content": sum(1 for item in items if item["query_in_gold_content"]),
     }
     kind = "followup_question" if followup else "root_question"
     description = (
         "Retrieve the RAG chunk that contains the community's reply to a real follow-up question from the corpus. "
-        "The question is not a thread root, so its text is not the thread title (non-leaky set). "
+        "The question is not a thread root, so its text is not in the thread title (non-leaky set). "
         "Questions and replies are from a tech-community chat; most are conversational, so this measures "
         "retrieval of the reply chunk in production conditions, not curated IT-fact QA."
         if followup
         else "Retrieve the RAG chunk that contains the community's reply to a real thread-root question from the "
-        "corpus. The question is the thread root and the shipped KB copies it into the chunk title, so retrievers "
-        "that index titles can match it nearly verbatim (title-visible set). Questions and replies are from a "
-        "tech-community chat; most are conversational, so this measures retrieval in production conditions, not "
-        "curated IT-fact QA."
+        "corpus. The question is the thread root and the shipped KB copies a 93-char-truncated prefix of it into "
+        "each chunk title, so retrievers that index titles can match the beginning of the question nearly verbatim "
+        "(prefix-visible set; the full query fits in the title for only 27 of 424 items). Questions and replies are "
+        "from a tech-community chat; most are conversational, so this measures retrieval in production conditions, "
+        "not curated IT-fact QA."
     )
     return {
         "schema_version": 2,
         "generated_at_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "benchmark": f"corpus_qa_reply_chunk_retrieval_{kind}",
         "kind": kind,
+        # Kept for compatibility: root is "title-visible" in the coarse sense that
+        # the KB copies the thread root into titles. It is really PREFIX-visible:
+        # titles are hard-capped at 93 chars, so the full question fits only for
+        # a minority of root items (see title_visibility / counts).
         "title_visible": not followup,
+        "title_visibility": {
+            "kb_max_title_chars": int(kb["title"].astype(str).str.len().max()),
+            "items_with_prefix40_in_gold_title": sum(1 for item in items if item["query_prefix40_in_gold_title"]),
+            "items_with_full_query_in_gold_title": sum(1 for item in items if item["full_query_in_gold_title"]),
+            "items_total": len(items),
+        },
         "leak_filtered": drop_leaky,
         "description": description,
         "corpus": {

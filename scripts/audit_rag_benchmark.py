@@ -80,12 +80,16 @@ def _layout_audit(kb: pd.DataFrame) -> dict[str, Any]:
         positions = [row_of[cid] for cid in ids]
         if positions != list(range(positions[0], positions[0] + len(positions))):
             non_contiguous += 1
+    title_lens = kb["title"].astype(str).str.len()
+    max_title = int(title_lens.max())
     return {
         "threads": len(chunks),
         "multi_chunk_threads": len(multi),
         "max_chunks_per_thread": max_chunks,
         "threads_with_bad_suffix_order": bad_suffix,
         "non_contiguous_multi_chunk_threads": non_contiguous,
+        "max_title_chars": max_title,
+        "titles_at_max_length": int((title_lens == max_title).sum()),
     }
 
 
@@ -104,6 +108,7 @@ def audit(
     kb = pd.read_parquet(kb_path, columns=["chunk_id", "thread_id", "content", "title"])
     kb_norm = {str(c): _norm(t) for c, t in zip(kb["chunk_id"], kb["content"], strict=True)}
     kb_title = {str(c): _norm(t) for c, t in zip(kb["chunk_id"], kb["title"], strict=True)}
+    max_title = int(kb["title"].astype(str).str.len().max())
     kb_thread = {str(c): int(t) for c, t in zip(kb["chunk_id"], kb["thread_id"], strict=True)}
     chunks: dict[int, list[str]] = defaultdict(list)
     for cid, tid in zip(kb["chunk_id"], kb["thread_id"], strict=True):
@@ -163,6 +168,12 @@ def audit(
             "adjacency": {"next_is_gold": 0, "not_adjacent": 0, "prev_is_gold": 0},
             "leaks": {"content": 0, "title": 0},
             "question_full_in_multiple_chunks": 0,
+            "title_visibility": {
+                "full_query_in_gold_title": 0,
+                "prefix40_in_gold_title": 0,
+                "gold_title_is_query_prefix": 0,
+                "queries_longer_than_max_title": 0,
+            },
         }
         problems = cand["problems"]
         for it in items:
@@ -194,6 +205,18 @@ def audit(
                 cand["leaks"]["content"] += 1
             if any(qn[:40] in kb_title.get(g, "") for g in gold):
                 cand["leaks"]["title"] += 1
+            # How visible is the query in the gold title? KB titles are truncated
+            # at ~93 chars, so a long question is usually only a PREFIX match.
+            vis = cand["title_visibility"]
+            gold_titles = [kb_title.get(g, "") for g in gold]
+            if any(qn in t for t in gold_titles):
+                vis["full_query_in_gold_title"] += 1
+            if any(qn[:40] in t for t in gold_titles):
+                vis["prefix40_in_gold_title"] += 1
+            if any(t and qn.startswith(t[:80]) for t in gold_titles):
+                vis["gold_title_is_query_prefix"] += 1
+            if len(qn) > max_title:
+                vis["queries_longer_than_max_title"] += 1
             if followup and any(qn[:40] in kb_title.get(g, "") for g in gold):
                 problems["followup_title_leak"] += 1
             if any(qn in kb_norm.get(g, "") for g in gold):

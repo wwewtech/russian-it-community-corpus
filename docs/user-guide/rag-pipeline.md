@@ -69,10 +69,10 @@ and caveats are in `reports/RAG_RETRIEVAL_UPGRADE.md`.
 
 | Set | Baseline answer@10 | New hybrid @10 | New + expansion @10 | Baseline median | New median |
 |---|---|---|---|---|---|
-| Root (424, title-visible) | 11.1% | 82.3% | 95.5% | 7.71 s | 17–21 ms |
-| Follow-up sample (60, non-leaky) | 5.0% | 3.3% | 66.7% | 7.48 s | 17–21 ms |
-| Follow-up (1,000, non-leaky) | — | 5.0% | 71.7% | — | 17–21 ms |
-| Follow-up (5,041, non-leaky) | — | 5.8% | 71.5% | — | 17–21 ms |
+| Root (424, prefix-visible) | 11.1% | 82.3% | 95.5% | 7.71 s | 16–22 ms |
+| Follow-up sample (60, non-leaky) | 5.0% | 3.3% | 66.7% | 7.48 s | 16–22 ms |
+| Follow-up (1,000, non-leaky) | — | 5.0% | 71.7% | — | 16–22 ms |
+| Follow-up (5,041, non-leaky) | — | 5.8% | 71.5% | — | 16–22 ms |
 
 The benchmark is rebuilt with a **strict** construction (schema version 2): the
 question and reply are located by their **full normalized text** (not an
@@ -80,20 +80,23 @@ question and reply are located by their **full normalized text** (not an
 leaky items are dropped (query text inside a gold chunk; for follow-up, a
 40-char query prefix in a gold title). This removed 1 root item (a content
 leak) and 10 follow-up items and added 11 follow-up items, so the root set is
-424 and the follow-up set 5,041. The saved baseline was not re-run; its records
-are paired to the rebuilt benchmark **by query text** (`baseline.pairing`), and
-metrics are recomputed against the new gold (`baseline.recomputed`: root
-11.1% / MRR 0.0536 on 424 items; identical 5.0% / 0.0135 on the same 60
-follow-up queries).
+424 and the follow-up set 5,041. The saved baseline was re-measured on the
+strict root set and the same 60 follow-up queries
+(`reports/rag_baseline_strict_{root,followup}_rerun.json`): the fresh re-run
+reproduces **the same hit lists** and metrics (root 11.1% / MRR 0.0536 on 424
+items; follow-up 5.0% / 0.0135 on 60), confirming the query-text pairing.
 
-- The root set is **title-visible**: the shipped KB copies the thread root into
-  every chunk's title, so a title-indexing retriever matches the question
-  almost verbatim. It measures the KB as shipped, not clean retrieval. On the
-  non-leaky follow-up set without expansion the gain over baseline is small
-  and not statistically significant (3.3% vs 5.0% on the 60-item sample,
-  McNemar p=1.0); the large improvement comes from the forward thread
-  expansion, which uses the thread structure of the KB and the fact that the
-  answer is in the next chunk.
+- The root set is **prefix-visible**, not fully title-visible: the shipped KB
+  copies the thread root into every chunk's title, but titles are hard-capped
+  at **93 characters** (232,650 of 345,836 chunks are exactly 93 chars). The
+  gold title is a prefix of 424/424 root queries, but the full question fits
+  in the title for only **27/424** (394 queries are longer than 93 chars); the
+  other 394 are matched on their first ~93 chars. It measures the KB as
+  shipped, not clean retrieval. On the non-leaky follow-up set without
+  expansion the gain over baseline is small and not statistically significant
+  (3.3% vs 5.0% on the 60-item sample, McNemar p=1.0); the large improvement
+  comes from the forward thread expansion, which uses the thread structure of
+  the KB and the fact that the answer is in the next chunk.
 - **Adjacency control** (`adjacency_control` in `rag_final_eval.json`): the
   expansion gain is concentrated in items whose gold chunk IS the question
   chunk's `i+1` neighbour — 414/424 root (97.6%, 82.4% → 95.9%) and
@@ -103,7 +106,7 @@ follow-up queries).
   semantic search.
 - Fair comparison "expansion vs expansion": the old baseline with the same
   forward expansion reaches 92.9% (root) and 65.0% (follow-up 60); the new
-  retriever is better on the title-visible root set (95.5%, McNemar p=0.0074)
+  retriever is better on the prefix-visible root set (95.5%, McNemar p=0.0074)
   and statistically indistinguishable on the non-leaky follow-up sample
   (66.7% vs 65.0%, p=1.0).
 - Dense retrieval (`intfloat/multilingual-e5-small`) was evaluated and

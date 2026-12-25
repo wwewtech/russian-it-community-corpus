@@ -77,7 +77,8 @@ def _write_fixture(tmp_path: Path) -> tuple[Path, Path]:
             "query": ROOT_Q,
             "gold_chunk_ids": ["rag_kb_000001_01"],
             "question_chunk_id": "rag_kb_000001_00",
-            "query_in_gold_title": True,
+            "query_prefix40_in_gold_title": True,
+            "full_query_in_gold_title": False,
         }
     ]
     follow_items = [
@@ -87,7 +88,8 @@ def _write_fixture(tmp_path: Path) -> tuple[Path, Path]:
             "query": FOLLOW_Q,
             "gold_chunk_ids": ["rag_kb_000002_02"],
             "question_chunk_id": "rag_kb_000002_01",
-            "query_in_gold_title": False,
+            "query_prefix40_in_gold_title": False,
+            "full_query_in_gold_title": False,
         }
     ]
     root_bench = tmp_path / "root_bench.json"

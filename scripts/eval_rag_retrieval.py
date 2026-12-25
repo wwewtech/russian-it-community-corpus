@@ -3,8 +3,9 @@
 Runs the real ``LocalRAGPipeline`` (BM25 + lexical re-rank + forward thread
 expansion) over:
 
-* the root benchmark (title-visible; the shipped KB copies the thread root
-  into every chunk's title, so title matching is a shortcut);
+* the root benchmark (prefix-visible; the shipped KB copies a 93-char-truncated
+  prefix of the thread root into every chunk's title, so prefix matching is a
+  shortcut; the full query fits in the title for only 27/424 items);
 * the 60 items the saved baseline was measured on;
 * a 1,000-question follow-up sample (seed 7, used during tuning);
 * the full follow-up benchmark.
@@ -179,7 +180,10 @@ def _evaluate(
         question_chunk = item.get("question_chunk_id") if root_set else None
         started = time.perf_counter()
         top = rag.search(item["query"], top_k=top_k, mode=mode, expand=expand)
-        latencies_ms.append((time.perf_counter() - started) * 1000)
+        # Round the latency once, here. Summary statistics and the per-item
+        # evidence then use the *same* values, so a recomputation from the JSON
+        # cannot differ at a rounding boundary (e.g. 16.6501 -> 16.7 vs 16.65 -> 16.6).
+        latencies_ms.append(round((time.perf_counter() - started) * 1000, 3))
         ids = [hit["chunk_id"] for hit in top]
         top_ids.append(ids)
         hits.append(any(chunk in gold for chunk in ids))
@@ -209,7 +213,7 @@ def _evaluate(
         "hits": hits,
         "ranks": ranks,
         "thread_hits": thread_hits,
-        "latency_ms": [round(value, 3) for value in latencies_ms],
+        "latency_ms": latencies_ms,
         "top_ids": top_ids,
     }
     if root_set:
@@ -534,8 +538,9 @@ def main(argv: list[str] | None = None) -> int:
         "schema_version": 3,
         "benchmark": {
             "root": (
-                f"{len(root_items)} thread-root questions, title-visible by construction "
-                "(the KB copies the thread root into chunk titles)"
+                f"{len(root_items)} thread-root questions, prefix-visible by construction "
+                "(the KB copies a 93-char-truncated prefix of the thread root into chunk titles; "
+                "the full query fits in the title for only 27/424 items)"
             ),
             "followup": (
                 f"{len(follow_items)} non-leaky follow-up questions (strict full-text construction, "
@@ -556,11 +561,19 @@ def main(argv: list[str] | None = None) -> int:
             "counts": {
                 "root_items": len(root_items),
                 "root_gold_chunks": sum(len(it["gold_chunk_ids"]) for it in root_items),
-                "root_title_leaks": sum(1 for it in root_items if it["query_in_gold_title"]),
+                "root_query_prefix40_in_gold_title": sum(
+                    1 for it in root_items if it.get("query_prefix40_in_gold_title")
+                ),
+                "root_full_query_in_gold_title": sum(1 for it in root_items if it.get("full_query_in_gold_title")),
                 "root_content_leaks": sum(1 for it in root_items if it.get("query_in_gold_content")),
                 "followup_items": len(follow_items),
                 "followup_gold_chunks": sum(len(it["gold_chunk_ids"]) for it in follow_items),
-                "followup_title_leaks": sum(1 for it in follow_items if it["query_in_gold_title"]),
+                "followup_query_prefix40_in_gold_title": sum(
+                    1 for it in follow_items if it.get("query_prefix40_in_gold_title")
+                ),
+                "followup_full_query_in_gold_title": sum(
+                    1 for it in follow_items if it.get("full_query_in_gold_title")
+                ),
                 "followup_content_leaks": sum(1 for it in follow_items if it.get("query_in_gold_content")),
                 "followup_threads": len({it["thread_id"] for it in follow_items}),
             },

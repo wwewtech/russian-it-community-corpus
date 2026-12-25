@@ -194,10 +194,13 @@ def test_root_benchmark_selects_only_different_chunk_pairs(tmp_path: Path) -> No
     assert item["question_chunk_id"] == "rag_kb_000001_00"
     assert item["gold_chunk_ids"] == ["rag_kb_000001_01"]
     assert item["query"] == ROOT_Q
-    assert item["query_in_gold_title"] is True
+    assert item["query_prefix40_in_gold_title"] is True
+    assert item["full_query_in_gold_title"] is True
     assert item["technical_marker"] is True
     assert item["reply_chunks"] == 1
     assert report["title_visible"] is True
+    assert report["title_visibility"]["kb_max_title_chars"] > 0
+    assert report["title_visibility"]["items_with_prefix40_in_gold_title"] == 1
     assert report["counts"]["items"] == 1
     assert report["counts"]["gold_chunks_total"] == 1
 
@@ -211,8 +214,10 @@ def test_followup_benchmark_gets_unique_ids_and_no_title_leak(tmp_path: Path) ->
     assert [it["id"] for it in items] == ["ragq_000002_01", "ragq_000002_02"]
     assert len({it["id"] for it in items}) == 2
     assert all(it["gold_chunk_ids"] == ["rag_kb_000002_02"] for it in items)
-    assert all(it["query_in_gold_title"] is False for it in items)
+    assert all(it["query_prefix40_in_gold_title"] is False for it in items)
+    assert all(it["full_query_in_gold_title"] is False for it in items)
     assert report["title_visible"] is False
+    assert report["title_visibility"]["items_with_prefix40_in_gold_title"] == 0
     assert report["counts"]["items"] == 2
 
 
@@ -257,8 +262,9 @@ def test_items_from_records_dedupes_and_sorts(tmp_path: Path) -> None:
     assert items[1]["gold_chunk_ids"] == ["rag_kb_000007_01", "rag_kb_000007_02"]
     assert items[0]["gold_chunk_ids"] == ["rag_kb_000007_01"]
     assert items[1]["reply_chunks"] == 2 and items[1]["reply_messages"] == 2
-    # No title flag on a record without the flag -> False, never missing.
-    assert items[0]["query_in_gold_title"] is False
+    # No title flags on a record without them -> False, never missing.
+    assert items[0]["query_prefix40_in_gold_title"] is False
+    assert items[0]["full_query_in_gold_title"] is False
 
 
 def test_pair_records_only_matches_within_same_thread() -> None:
@@ -428,11 +434,11 @@ def test_strict_drops_content_leak_and_followup_title_leak(tmp_path: Path) -> No
     follow = build(msg, kbp, followup=True, drop_leaky=True)
     assert not [it for it in follow["items"] if it["thread_id"] == 12]
     assert follow["counts"]["dropped_title_leak"] == 1
-    assert follow["counts"]["query_in_gold_title"] == 0
+    assert follow["counts"]["query_prefix40_in_gold_title"] == 0
     # Without the filter the flags are recorded, not dropped.
     unfiltered = build(msg, kbp, followup=True, drop_leaky=False)
     item = next(it for it in unfiltered["items"] if it["thread_id"] == 12)
-    assert item["query_in_gold_title"] is True
+    assert item["query_prefix40_in_gold_title"] is True
     assert unfiltered["leak_filtered"] is False
 
 

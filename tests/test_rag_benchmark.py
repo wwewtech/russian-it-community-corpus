@@ -61,7 +61,8 @@ def test_benchmark_schema_and_construction_metadata() -> None:
         assert counts["technical_items"] == sum(1 for it in items if it["technical_marker"])
         assert counts["threads"] == len({it["thread_id"] for it in items})
         assert counts["items_with_multiple_gold_chunks"] == sum(1 for it in items if len(it["gold_chunk_ids"]) > 1)
-        assert counts["query_in_gold_title"] == sum(1 for it in items if it["query_in_gold_title"])
+        assert counts["query_prefix40_in_gold_title"] == sum(1 for it in items if it["query_prefix40_in_gold_title"])
+        assert counts["full_query_in_gold_title"] == sum(1 for it in items if it["full_query_in_gold_title"])
         assert counts["query_in_gold_content"] == sum(1 for it in items if it["query_in_gold_content"])
         # Every drop reason is explicit: selected pairs collapse into items or drops.
         assert (
@@ -85,16 +86,20 @@ def test_benchmark_core_invariants() -> None:
             assert len(item["gold_chunk_ids"]) == item["reply_chunks"]
             assert item["gold_chunk_ids"] == sorted(set(item["gold_chunk_ids"]))
             assert 20 <= len(item["query"]) <= 400 and "?" in item["query"]
-            assert item["query_in_gold_title"] is False or report["title_visible"]
-        # Strict construction filters all leaks: root is title-visible by design
-        # (the KB copies the root into every title), follow-up has none.
-        title_leaks = sum(1 for it in items if it["query_in_gold_title"])
+            assert item["query_prefix40_in_gold_title"] is False or report["title_visible"]
+            if not report["title_visible"]:
+                assert item["full_query_in_gold_title"] is False
+        # Strict construction filters all leaks: root is prefix-visible by design
+        # (the KB copies a 93-char-truncated root prefix into every title),
+        # follow-up has none.
+        prefix_leaks = sum(1 for it in items if it["query_prefix40_in_gold_title"])
         content_leaks = sum(1 for it in items if it["query_in_gold_content"])
         assert content_leaks == 0, "no item may have the query inside a gold chunk"
         if report["title_visible"]:
-            assert title_leaks == len(items)
+            assert prefix_leaks == len(items)
         else:
-            assert title_leaks == 0, "follow-up set must be fully non-leaky"
+            assert prefix_leaks == 0, "follow-up set must be fully non-leaky"
+            assert sum(1 for it in items if it["full_query_in_gold_title"]) == 0
 
 
 def test_benchmark_counts_and_leaks() -> None:
@@ -106,8 +111,10 @@ def test_benchmark_counts_and_leaks() -> None:
     assert root["counts"]["dropped_title_leak"] == 0
     assert follow["counts"]["dropped_content_leak"] == 8
     assert follow["counts"]["dropped_title_leak"] == 6
-    assert root["counts"]["query_in_gold_title"] == 424
-    assert follow["counts"]["query_in_gold_title"] == 0
+    assert root["counts"]["query_prefix40_in_gold_title"] == 424
+    assert root["counts"]["full_query_in_gold_title"] == 27
+    assert follow["counts"]["query_prefix40_in_gold_title"] == 0
+    assert follow["counts"]["full_query_in_gold_title"] == 0
 
 
 def test_reported_rates_match_per_item_hits() -> None:
