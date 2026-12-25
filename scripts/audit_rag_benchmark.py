@@ -259,6 +259,8 @@ def audit(
         cand["reproduced_by_builder"] = reproducible
         if not reproducible:
             problems["builder_drift"] += 1
+            # Re-copy after the drift check so the problem is not lost.
+            cand["problems"] = dict(problems)
         report["benchmarks"][label] = cand
 
     return report

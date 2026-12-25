@@ -12,7 +12,7 @@
 > сохранились** (см. §7 «Чувствительность к конструкции»). Baseline не перезапускался (это ~55 мин
 > на root): его сохранённые записи перепривязаны к новому бенчмарку **по тексту вопроса**, а
 > метрики пересчитаны против нового gold (`baseline.recomputed`). В v12.5.1 дополнительно
-> исправлены дефекты устойчивости ретривера (см. §3.6) и добавлено 106 тестов (см. §6).
+> исправлены дефекты устойчивости ретривера (см. §3.6) и добавлено 113 тестов (см. §6).
 
 ## Коротко
 
@@ -360,6 +360,12 @@ python -m pytest -q --no-cov tests/test_rag_bm25.py tests/test_rag_pipeline.py \
   подряд), adjacency совпадает с eval-контролем, привязка baseline совпадает,
   sha256 корпуса, **`reproduced_by_builder`** (билдер пересобирает бенчмарк без
   дрейфа).
+- `tests/test_rag_benchmark_audit_faults.py` (**7**): **инъекция дефектов** в
+  синтетический корпус — аудит обязан их поймать: question-чанк в gold, неверный
+  question-чанк, gold из чужого треда/отсутствующий, content-leak, изменения
+  baseline-привязки, несмежный layout тредов. Плюс чистый фикстур проходит с
+  `problems == {}` и `reproduced_by_builder == true`. Это доказывает, что аудит не
+  «всегда зелёный».
 - `tests/test_rag_baseline_rerun.py` (**7**): строгий перезапуск старого пайплайна
   на 424 root-вопросах и 60 follow-up запросах — те же id/query, побитово те же
   hit-списки и summary, что и пересчёт из сохранённых записей; ранги выводятся из
@@ -381,14 +387,14 @@ python -m pytest -q --no-cov tests/test_rag_bm25.py tests/test_rag_pipeline.py \
   layout тредов; adjacency; привязка baseline. Результат: **0 проблем** на обоих
   наборах.
 
-Итого по RAG-направлению: 23 + 30 + 15 + 14 + 10 + 5 + 7 + 29 + 26 = **159 тестов**
-(`tests/test_rag_pipeline.py` — 30 существовавших). В v12.5.1 добавлено **106**:
+Итого по RAG-направлению: 23 + 30 + 15 + 14 + 10 + 5 + 7 + 7 + 29 + 26 = **166 тестов**
+(`tests/test_rag_pipeline.py` — 30 существовавших). В v12.5.1 добавлено **113**:
 53 в первом проходе (9 benchmark + 8 build + 7 eval + 29 branches), 26 robustness
-(конкурентность/контракт/кэш) и 27 в строгом проходе (+6 strict-builder, +3
-eval-helper, +6 benchmark guard, +5 audit, +7 baseline-rerun). Полный сьют:
-**1,370 passed, 6 skipped, 144 subtests passed**, покрытие **91.72%**;
-`ricc/rag/rag_pipeline.py` — **98%**; `mypy --strict` чист (124 файла); ruff — 209
-файлов.
+(конкурентность/контракт/кэш) и 34 в строгом проходе (+6 strict-builder, +3
+eval-helper, +6 benchmark guard, +5 audit, +7 audit fault-injection, +7
+baseline-rerun). Полный сьют: **1,377 passed, 6 skipped, 144 subtests passed**,
+покрытие **91.72%**; `ricc/rag/rag_pipeline.py` — **98%**; `mypy --strict` чист
+(124 файла); ruff — 209 файлов.
 
 ## 7. Чувствительность к конструкции бенчмарка
 
