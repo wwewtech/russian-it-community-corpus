@@ -69,10 +69,10 @@ and caveats are in `reports/RAG_RETRIEVAL_UPGRADE.md`.
 
 | Set | Baseline answer@10 | New hybrid @10 | New + expansion @10 | Baseline median | New median |
 |---|---|---|---|---|---|
-| Root (424, title-visible) | 11.1% | 82.3% | 95.5% | 7.71 s | 17 ms |
-| Follow-up sample (60, non-leaky) | 5.0% | 3.3% | 66.7% | 7.48 s | 17 ms |
-| Follow-up (1,000, non-leaky) | — | 5.0% | 71.7% | — | 17 ms |
-| Follow-up (5,041, non-leaky) | — | 5.8% | 71.5% | — | 17 ms |
+| Root (424, title-visible) | 11.1% | 82.3% | 95.5% | 7.71 s | 17–21 ms |
+| Follow-up sample (60, non-leaky) | 5.0% | 3.3% | 66.7% | 7.48 s | 17–21 ms |
+| Follow-up (1,000, non-leaky) | — | 5.0% | 71.7% | — | 17–21 ms |
+| Follow-up (5,041, non-leaky) | — | 5.8% | 71.5% | — | 17–21 ms |
 
 The benchmark is rebuilt with a **strict** construction (schema version 2): the
 question and reply are located by their **full normalized text** (not an

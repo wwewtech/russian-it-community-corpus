@@ -162,44 +162,57 @@ def _evaluate(
     expand: bool,
     mode: str = "hybrid",
     top_k: int = _TOP_K,
-) -> tuple[dict[str, Any], list[bool]]:
-    """Return (summary, per-item answer hits)."""
+) -> tuple[dict[str, Any], dict[str, list[Any]]]:
+    """Return (summary, per-item evidence).
+
+    The evidence carries everything needed to recompute the summary without the
+    KB: ``hits`` (answer@10), ``ranks`` (first gold rank, None = miss),
+    ``thread_hits`` (thread_context_hit@10), ``top1_question`` (root set only)
+    and ``latency_ms`` (latency statistics).
+    """
     hits: list[bool] = []
     ranks: list[int | None] = []
     thread_hits: list[bool] = []
-    top1_question: int = 0
-    latencies: list[float] = []
+    top1_question: list[bool] = []
+    latencies_ms: list[float] = []
     for item in items:
         gold = set(item["gold_chunk_ids"])
         question_chunk = item.get("question_chunk_id") if root_set else None
         started = time.perf_counter()
         top = rag.search(item["query"], top_k=top_k, mode=mode, expand=expand)
-        latencies.append(time.perf_counter() - started)
+        latencies_ms.append((time.perf_counter() - started) * 1000)
         ids = [hit["chunk_id"] for hit in top]
         hits.append(any(chunk in gold for chunk in ids))
         if root_set:
-            if question_chunk and ids and ids[0] == question_chunk:
-                top1_question += 1
+            top1_question.append(bool(question_chunk and ids and ids[0] == question_chunk))
             ranked_ids = [chunk for chunk in ids if chunk != question_chunk]
         else:
             ranked_ids = ids
         ranks.append(next((index + 1 for index, chunk in enumerate(ranked_ids) if chunk in gold), None))
         thread_hits.append(any(_thread_of(chunk, tid_of) == int(item["thread_id"]) for chunk in ids))
-    sorted_lat = sorted(latencies)
+    sorted_lat = sorted(latencies_ms)
     n = len(items)
     summary: dict[str, Any] = {
         "n": n,
         "answer@10": round(sum(hits) / n * 100, 1),
         "mrr": round(sum(1.0 / rank for rank in ranks if rank) / n, 4),
         "thread_context_hit@10": round(sum(thread_hits) / n * 100, 1),
-        "median_ms": round(sorted_lat[len(sorted_lat) // 2] * 1000, 1),
-        "p90_ms": round(sorted_lat[int(len(sorted_lat) * 0.9)] * 1000, 1),
-        "total_sec": round(sum(latencies), 2),
-        "mean_ms": round(sum(latencies) / n * 1000, 1),
+        "median_ms": round(sorted_lat[len(sorted_lat) // 2], 1),
+        "p90_ms": round(sorted_lat[int(len(sorted_lat) * 0.9)], 1),
+        "total_sec": round(sum(latencies_ms) / 1000, 2),
+        "mean_ms": round(sum(latencies_ms) / n, 1),
     }
     if root_set:
-        summary["top1_question_chunk"] = top1_question
-    return summary, hits
+        summary["top1_question_chunk"] = sum(top1_question)
+    evidence: dict[str, list[Any]] = {
+        "hits": hits,
+        "ranks": ranks,
+        "thread_hits": thread_hits,
+        "latency_ms": [round(value, 3) for value in latencies_ms],
+    }
+    if root_set:
+        evidence["top1_question"] = top1_question
+    return summary, evidence
 
 
 def _baseline_answer_hits(
@@ -404,9 +417,12 @@ def main(argv: list[str] | None = None) -> int:
     def run(
         label: str, items: list[dict[str, Any]], *, root_set: bool, expand: bool, mode: str = "hybrid"
     ) -> dict[str, Any]:
-        summary, hits = _evaluate(rag, items, tid_of=tid_of, root_set=root_set, expand=expand, mode=mode)
-        results[label] = {**summary, "hits": hits}
-        all_hits[label] = hits
+        summary, evidence = _evaluate(rag, items, tid_of=tid_of, root_set=root_set, expand=expand, mode=mode)
+        # Per-item evidence: hits (answer@10), ranks (MRR), thread_hits,
+        # top1_question (root) and latency_ms, so every summary rate can be
+        # recomputed from the JSON alone (tests/test_rag_benchmark.py does it).
+        results[label] = {**summary, **evidence}
+        all_hits[label] = evidence["hits"]
         print(label, json.dumps(summary, ensure_ascii=False), flush=True)
         return results[label]
 
@@ -518,7 +534,8 @@ def main(argv: list[str] | None = None) -> int:
             ),
             "followup": (
                 f"{len(follow_items)} non-leaky follow-up questions (strict full-text construction, "
-                "leak-filtered); full set and two samples (60 positional, 1,000 seed 7)"
+                "leak-filtered); full set plus two samples (the 60 queries the saved baseline was measured "
+                "on, and 1,000 seed 7)"
             ),
             "top_k": _TOP_K,
             "construction": {

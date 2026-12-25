@@ -39,6 +39,11 @@ from typing import Any
 import pandas as pd
 
 _ROOT = Path(__file__).resolve().parent.parent
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
+from scripts.build_rag_benchmark import build  # noqa: E402
+
 _WS_RE = re.compile(r"\s+")
 _SUFFIX_RE = re.compile(r"(\d+)$")
 
@@ -240,6 +245,18 @@ def audit(
             "queries_with_gold_changed": gold_changed,
         }
         cand["problems"] = dict(problems)
+        # Reproducibility: rebuild the benchmark in memory with the builder and
+        # compare everything except the timestamp. If the committed file and
+        # the builder drift apart, the reported numbers are not reproducible.
+        rebuilt = build(messages_path, kb_path, followup=followup)
+        reproducible = (
+            rebuilt["items"] == items
+            and rebuilt["counts"] == bench["counts"]
+            and rebuilt["criteria"] == bench["criteria"]
+        )
+        cand["reproduced_by_builder"] = reproducible
+        if not reproducible:
+            problems["builder_drift"] += 1
         report["benchmarks"][label] = cand
 
     return report

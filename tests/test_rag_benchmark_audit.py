@@ -46,6 +46,9 @@ def test_audit_artifact_reports_no_construction_problems() -> None:
             assert entry["leaks"]["title"] == 0
         else:
             assert entry["leaks"]["title"] == entry["items"]
+        # The audit re-runs the builder in memory; the committed artifact must
+        # match what the builder produces today (no silent drift).
+        assert entry["reproduced_by_builder"] is True, f"{label}: builder does not reproduce the committed benchmark"
 
 
 def test_audit_artifact_layout_and_adjacency() -> None:

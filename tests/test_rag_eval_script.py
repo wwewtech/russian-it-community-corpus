@@ -85,13 +85,14 @@ def _tid_of() -> dict[str, int]:
 def test_root_set_removes_question_chunk_and_computes_mrr() -> None:
     # Baseline-style: question chunk is ranked first, answer chunk second.
     stub = _StubRetriever({"q1": ["t1_00", "t1_01"], "q2": ["t2_00", "t2_05"], "q3": ["t3_00"]})
-    summary, hits = _evaluate(
+    summary, evidence = _evaluate(
         stub,  # type: ignore[arg-type]
         _items(),
         tid_of=_tid_of(),
         root_set=True,
         expand=False,
     )
+    hits = evidence["hits"]
     assert hits == [True, True, False]
     assert summary["n"] == 3
     assert summary["answer@10"] == 66.7
@@ -100,6 +101,12 @@ def test_root_set_removes_question_chunk_and_computes_mrr() -> None:
     assert summary["top1_question_chunk"] == 3
     assert summary["thread_context_hit@10"] == 100.0
     assert stub.expand_flags == [False, False, False]
+    # The per-item evidence lets every summary rate be recomputed:
+    assert evidence["ranks"] == [1, 1, None]
+    assert evidence["thread_hits"] == [True, True, True]
+    assert evidence["top1_question"] == [True, True, True]
+    assert len(evidence["latency_ms"]) == 3
+    assert round(sum(evidence["latency_ms"]), 2) >= 0
 
 
 def test_followup_set_keeps_question_chunk_in_rank() -> None:
@@ -107,23 +114,26 @@ def test_followup_set_keeps_question_chunk_in_rank() -> None:
     # question chunk from the root benchmark; the baseline does not remove it
     # either).
     stub = _StubRetriever({"q1": ["t1_00", "t1_01"], "q2": ["t2_05"], "q3": ["t3_00"]})
-    summary, hits = _evaluate(
+    summary, evidence = _evaluate(
         stub,  # type: ignore[arg-type]
         _items(),
         tid_of=_tid_of(),
         root_set=False,
         expand=False,
     )
+    hits = evidence["hits"]
     assert hits == [True, True, False]
     assert "top1_question_chunk" not in summary
+    assert "top1_question" not in evidence
     # q1 gold at rank 2 (question chunk counts), q2 at rank 1, q3 none.
     assert summary["mrr"] == round((0.5 + 1.0 + 0.0) / 3, 4)
     assert summary["thread_context_hit@10"] == 100.0
+    assert evidence["ranks"] == [2, 1, None]
 
 
 def test_evaluate_with_expansion_interleaves_forward_neighbour() -> None:
     stub = _StubRetriever({"q1": ["t1_00"], "q2": ["t2_00"], "q3": ["t3_00"]})
-    summary_exp, hits_exp = _evaluate(
+    summary_exp, evidence_exp = _evaluate(
         stub,  # type: ignore[arg-type]
         _items(),
         tid_of=_tid_of(),
@@ -131,6 +141,7 @@ def test_evaluate_with_expansion_interleaves_forward_neighbour() -> None:
         expand=True,
         top_k=2,
     )
+    hits_exp = evidence_exp["hits"]
     # Expanded top-2: q1 -> t1_00, t1_01 (gold); q2 -> t2_00, t2_01 (no gold);
     # q3 -> t3_00, t3_01 (no gold).
     assert hits_exp == [True, False, False]

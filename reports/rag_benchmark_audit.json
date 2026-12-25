@@ -44,7 +44,8 @@
           "ragq_022235",
           "ragq_043153"
         ]
-      }
+      },
+      "reproduced_by_builder": true
     },
     "followup": {
       "schema_version": 2,
@@ -71,7 +72,8 @@
         "paired_records": 60,
         "queries_dropped_by_strict_rebuild": [],
         "queries_with_gold_changed": []
-      }
+      },
+      "reproduced_by_builder": true
     }
   }
 }

@@ -10,7 +10,7 @@ All notable changes to RICC are documented here.
 - **Strict benchmark construction** (`schema_version: 2`): question and reply are located by full normalized text (not an 80-char prefix), gold contains every chunk with the full reply, and leaky items are dropped (query inside a gold chunk; follow-up: 40-char query prefix in a gold title). Root 425 → **424**, follow-up 5,051 → **5,041**; every drop reason is counted and asserted by tests.
 - **Corpus audit** (`scripts/audit_rag_benchmark.py` → `reports/rag_benchmark_audit.json`): re-derives every item from the raw parquet; **0 construction problems**, 9,873 multi-chunk threads contiguous with `0..n-1` suffixes (max 36).
 - **Adjacency control** in `reports/rag_final_eval.json` (`schema_version: 3`): the expansion gain exists only where gold is the question chunk's `i+1` neighbour — root 414/424 (82.4% → 95.9%), follow-up 4,415/5,041 (5.9% → 81.1%); control groups do not improve (root 80.0% → 80.0%, n=10; follow-up 5.1% → 4.2%, n=626).
-- **94 new tests** (all CI-safe): benchmark guards (11), strict builder (14), eval helpers (9), audit guard (5), retriever robustness (26), branch paths (29). RAG test set: 147. Full suite: 1,358 passed, 6 skipped, coverage 91.72%; `rag_pipeline.py` 98%.
+- **95 new tests** (all CI-safe): benchmark guards (12), strict builder (14), eval helpers (9), audit guard (5), retriever robustness (26), branch paths (29). RAG test set: 148. Full suite: 1,359 passed, 6 skipped, coverage 91.72%; `rag_pipeline.py` 98%.
 
 ### Fixed
 - **Duplicate follow-up item ids** (2,753 of 5,051 items shared an id in the same thread); ids are now `ragq_<thread_id>_<k>` when a thread contributes several questions.

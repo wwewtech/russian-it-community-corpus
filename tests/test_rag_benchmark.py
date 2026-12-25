@@ -128,6 +128,34 @@ def test_reported_rates_match_per_item_hits() -> None:
         assert round(sum(base["hits"][key]) / len(base["hits"][key]) * 100, 1) == base["recomputed"][key]["answer@10"]
 
 
+def test_every_reported_rate_is_recomputable_from_per_item_evidence() -> None:
+    """MRR, thread-hit, top-1 and latency must be derivable from the JSON alone."""
+    report = _load("rag_final_eval.json")
+    for label, entry in report["new"].items():
+        n = entry["n"]
+        ranks = entry["ranks"]
+        thread_hits = entry["thread_hits"]
+        latency_ms = entry["latency_ms"]
+        assert len(ranks) == len(thread_hits) == len(latency_ms) == n, label
+        # ranks: None or a positive int; each None corresponds to a miss
+        assert all(rank is None or (isinstance(rank, int) and rank >= 1) for rank in ranks), label
+        assert sum(1 for rank in ranks if rank is not None) == sum(entry["hits"]), label
+        mrr = round(sum(1.0 / rank for rank in ranks if rank) / n, 4)
+        assert mrr == entry["mrr"], (label, mrr, entry["mrr"])
+        thread_pct = round(sum(thread_hits) / n * 100, 1)
+        assert thread_pct == entry["thread_context_hit@10"], label
+        sorted_lat = sorted(latency_ms)
+        assert round(sorted_lat[n // 2], 1) == entry["median_ms"], label
+        assert round(sorted_lat[int(n * 0.9)], 1) == entry["p90_ms"], label
+        assert round(sum(latency_ms) / 1000, 2) == entry["total_sec"], label
+        assert round(sum(latency_ms) / n, 1) == entry["mean_ms"], label
+        if label.startswith("root"):
+            assert len(entry["top1_question"]) == n
+            assert sum(entry["top1_question"]) == entry["top1_question_chunk"], label
+        else:
+            assert "top1_question" not in entry and "top1_question_chunk" not in entry
+
+
 def test_recomputed_baseline_matches_saved_summary() -> None:
     report = _load("rag_final_eval.json")
     root_saved = report["baseline"]["root"]
