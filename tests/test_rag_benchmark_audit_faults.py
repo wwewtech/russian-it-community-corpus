@@ -135,6 +135,32 @@ def test_audit_detects_gold_chunk_from_other_thread(tmp_path: Path) -> None:
     assert problems["builder_drift"] == 1
 
 
+def test_audit_detects_title_visibility_metadata_drift(tmp_path: Path) -> None:
+    """Mutating title_visibility alone must flip reproduced_by_builder to False."""
+    paths = _prepare(tmp_path)
+    root_path = paths[2]
+    bench = json.loads(root_path.read_text(encoding="utf-8"))
+    assert bench["title_visibility"]["items_total"] == 1  # clean baseline
+    bench["title_visibility"]["items_with_full_query_in_gold_title"] = 999
+    root_path.write_text(json.dumps(bench, ensure_ascii=False), encoding="utf-8")
+    report = _run_audit(paths)
+    root = report["benchmarks"]["root"]
+    assert root["reproduced_by_builder"] is False
+    assert root["problems"]["builder_drift"] == 1
+
+
+def test_audit_detects_leak_filtered_metadata_drift(tmp_path: Path) -> None:
+    paths = _prepare(tmp_path)
+    root_path = paths[2]
+    bench = json.loads(root_path.read_text(encoding="utf-8"))
+    bench["leak_filtered"] = False  # builder would emit True
+    root_path.write_text(json.dumps(bench, ensure_ascii=False), encoding="utf-8")
+    report = _run_audit(paths)
+    root = report["benchmarks"]["root"]
+    assert root["reproduced_by_builder"] is False
+    assert root["problems"]["builder_drift"] == 1
+
+
 def test_audit_detects_content_leak_and_title_leak(tmp_path: Path) -> None:
     msg, kb = _write_fixture(tmp_path)
     # Reply chunk quotes the full question -> content leak; follow-up title holds

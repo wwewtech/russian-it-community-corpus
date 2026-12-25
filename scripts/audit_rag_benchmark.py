@@ -292,6 +292,10 @@ def audit(
             rebuilt["items"] == items
             and rebuilt["counts"] == bench["counts"]
             and rebuilt["criteria"] == bench["criteria"]
+            and rebuilt["title_visibility"] == bench.get("title_visibility")
+            and rebuilt["title_visible"] == bench.get("title_visible")
+            and rebuilt["leak_filtered"] == bench.get("leak_filtered")
+            and rebuilt["description"] == bench.get("description")
         )
         cand["reproduced_by_builder"] = reproducible
         if not reproducible:
