@@ -174,6 +174,23 @@ def test_audit_detects_duplicate_item_ids(tmp_path: Path) -> None:
     assert root["reproduced_by_builder"] is False
 
 
+def test_audit_detects_duplicate_queries_across_threads(tmp_path: Path) -> None:
+    """Two different threads with the same query break evaluator pairing by query."""
+    paths = _prepare(tmp_path)
+    root_path = paths[2]
+    bench = json.loads(root_path.read_text(encoding="utf-8"))
+    clone = dict(bench["items"][0])
+    clone["id"] = "ragq_000009"  # fresh id, different thread, same query text
+    clone["thread_id"] = 9
+    bench["items"].append(clone)
+    root_path.write_text(json.dumps(bench, ensure_ascii=False), encoding="utf-8")
+    report = _run_audit(paths)
+    problems = report["benchmarks"]["root"]["problems"]
+    assert problems.get("duplicate_queries") == 1
+    assert problems.get("duplicate_ids", 0) == 0
+    assert problems.get("duplicate_thread_query", 0) == 0
+
+
 def test_audit_detects_counts_mismatch_and_funnel_break(tmp_path: Path) -> None:
     paths = _prepare(tmp_path)
     root_path = paths[2]

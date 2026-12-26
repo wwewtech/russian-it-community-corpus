@@ -193,6 +193,10 @@ def audit(
             problems["duplicate_ids"] += 1
         if len({(int(it["thread_id"]), _norm(it["query"])) for it in items}) != len(items):
             problems["duplicate_thread_query"] += 1
+        # The evaluator pairs baseline records to items by query text and refuses
+        # duplicate queries; the audit must flag them too.
+        if len({_norm(it["query"]) for it in items}) != len(items):
+            problems["duplicate_queries"] += 1
         counts = bench.get("counts") or {}
         # The counts funnel must close: every selected pair becomes an item or a
         # counted drop. A mismatch means a drop reason is silently uncounted.

@@ -12,7 +12,7 @@
 > сохранились** (см. §7 «Чувствительность к конструкции»). Baseline не перезапускался (это ~55 мин
 > на root): его сохранённые записи перепривязаны к новому бенчмарку **по тексту вопроса**, а
 > метрики пересчитаны против нового gold (`baseline.recomputed`). В v12.5.1 дополнительно
-> исправлены дефекты устойчивости ретривера (см. §3.6) и добавлено 129 тестов (см. §6).
+> исправлены дефекты устойчивости ретривера (см. §3.6) и добавлено 130 тестов (см. §6).
 
 ## Коротко
 
@@ -395,11 +395,12 @@ python -m pytest -q --no-cov tests/test_rag_bm25.py tests/test_rag_pipeline.py \
   232 650 заголовков ровно 93, 233 632 с `...`; полный вопрос в title 27/424,
   префикс 40 — 424/424, 394 вопроса длиннее 93 и 397 длиннее 90; граница
   `ragq_073370`: 91 сырой / 89 нормализованный → не полный матч).
-- `tests/test_rag_benchmark_audit_faults.py` (**11**): **инъекция дефектов** в
+- `tests/test_rag_benchmark_audit_faults.py` (**12**): **инъекция дефектов** в
   синтетический корпус — аудит обязан их поймать: question-чанк в gold, неверный
   question-чанк, gold из чужого треда/отсутствующий, content-leak, изменения
   baseline-привязки, несмежный layout тредов, **дрейф `title_visibility` и
-  `leak_filtered`**, **дубли id**, **несходящаяся воронка и `counts`**. Плюс чистый
+  `leak_filtered`**, **дубли id**, **дубли query между тредами** (ломают
+  привязку baseline по query), **несходящаяся воронка и `counts`**. Плюс чистый
   фикстур проходит с `problems == {}` и `reproduced_by_builder == true`. Это
   доказывает, что аудит не «всегда зелёный».
 - `tests/test_rag_baseline_rerun.py` (**7**): строгий перезапуск старого пайплайна
@@ -425,12 +426,12 @@ python -m pytest -q --no-cov tests/test_rag_bm25.py tests/test_rag_pipeline.py \
   dropped_*`), **дрейф метаданных** (сравниваются `title_visibility`, `title_visible`,
   `leak_filtered`, `description`). Результат: **0 проблем** на обоих наборах.
 
-Итого по RAG-направлению: 23 + 30 + 17 + 16 + 13 + 3 + 7 + 11 + 7 + 29 + 26 = **182 теста**
-(`tests/test_rag_pipeline.py` — 30 существовавших). В v12.5.1 добавлено **129**:
+Итого по RAG-направлению: 23 + 30 + 17 + 16 + 13 + 3 + 7 + 12 + 7 + 29 + 26 = **183 теста**
+(`tests/test_rag_pipeline.py` — 30 существовавших). В v12.5.1 добавлено **130**:
 53 в первом проходе (9 benchmark + 8 build + 7 eval + 29 branches), 26 robustness
 (конкурентность/контракт/кэш) и 50 в строгом проходе (+8 strict-builder, +6
-eval-helper, +8 benchmark guard, +7 audit, +11 audit fault-injection, +7
-baseline-rerun, +3 eval main). Полный сьют: **1,393 passed, 6 skipped, 144
+eval-helper, +8 benchmark guard, +7 audit, +12 audit fault-injection, +7
+baseline-rerun, +3 eval main). Полный сьют: **1,394 passed, 6 skipped, 144
 subtests passed**, покрытие **91.72%**; `ricc/rag/rag_pipeline.py` — **98%**;
 `mypy --strict` чист (124 файла); ruff — 211 файлов.
 
