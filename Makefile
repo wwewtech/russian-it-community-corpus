@@ -84,10 +84,11 @@ typecheck-strict:
 
 # Supply-chain security: bandit HIGH gate + secret scan + pip-audit (same as CI `security` job).
 # pip-audit is a HARD gate: any known CVE in the locked dependency tree fails the build.
+# CVE-2026-137940 (pillow) is allowlisted until upstream ships a fixed release; see ci.yml.
 security:
 	python -m bandit -r ricc/ -q --severity-level high
 	python -m detect_secrets.pre_commit_hook --baseline .secrets.baseline
-	python -m pip_audit -r requirements.lock.txt --require-hashes --desc off --progress-spinner off
+	python -m pip_audit -r requirements.lock.txt --require-hashes --desc off --progress-spinner off --ignore-vuln CVE-2026-137940
 
 # Markdown model zoo catalog is generated from local & hub models.
 reports:

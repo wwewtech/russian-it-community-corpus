@@ -50,8 +50,12 @@ Every required job must be green before merge or release.
 - **detect-secrets**: fails on findings not in `.secrets.baseline`
   (UTF-8, regenerated 2026-10-11); baseline guarded by
   `tests/test_secrets_baseline.py`.
-- **pip-audit**: hard gate since 12.2.0 — any known CVE in the
-  requirements tree fails; missing report fails closed.
+- **pip-audit**: hard gate since 12.2.0 - any known CVE in the
+  requirements tree fails; missing report fails closed. Explicitly
+  allowlisted: `CVE-2026-137940` (pillow ImageMath overflow) - no fixed
+  pillow release exists yet (13.0.0 is the latest), pillow is only a
+  transitive dependency and the vulnerable API is unused. Drop the
+  `--ignore-vuln` flag in `ci.yml` and `Makefile` once pillow ships a fix.
 
 ## Docs Gate
 

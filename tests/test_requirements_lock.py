@@ -66,7 +66,8 @@ class TestRequirementsLock(unittest.TestCase):
     def test_stale_direct_pin_is_rejected(self):
         from scripts.lock_requirements import validate_metadata
 
-        stale = self.lock_text.replace("torch==2.15.0", "torch==2.5.0")
+        stale, replaced = re.subn(r"torch==[^\s\\]+", "torch==2.5.0", self.lock_text, count=1)
+        self.assertEqual(replaced, 1, "torch pin not found in requirements.lock.txt")
         self.assertTrue(any("violates declared" in error for error in validate_metadata(stale)))
 
     def test_pins_have_hashes_and_hash_required_installs(self):

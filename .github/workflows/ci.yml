@@ -35,8 +35,8 @@ env:
   UV_VERSION: "0.13.9"
   # These MUST match the pins in pyproject.toml [project.optional-dependencies].dev
   # and the pre-commit hook revs. tests/test_requirements_lock.py asserts this.
-  RUFF_VERSION: "0.17.7"
-  MYPY_VERSION: "2.4.1"
+  RUFF_VERSION: "0.17.8"
+  MYPY_VERSION: "2.5.0"
 
 jobs:
   lint:
@@ -911,8 +911,15 @@ jobs:
         # showed 0 vulnerable packages, so enforcement cannot red-green an
         # already-clean tree. Any known CVE in the locked dependency tree now
         # fails the security job. JSON report is still uploaded for triage.
+        #
+        # CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9 (pillow ImageMath INT32
+        # overflow) is allowlisted until pillow publishes a fixed release:
+        # 13.0.0 is the latest on PyPI and OSV marks every pillow release
+        # affected (fix_versions is empty). Pillow is only a transitive
+        # dependency here; ricc does not call PIL ImageMath or open TIFFs.
+        # Remove the --ignore-vuln flag as soon as pillow releases a fix.
         run: |
-          python -m pip_audit -r requirements.lock.txt --require-hashes --desc off -f json -o pip_audit_report.json --progress-spinner off --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+          python -m pip_audit -r requirements.lock.txt --require-hashes --desc off -f json -o pip_audit_report.json --progress-spinner off --ignore-vuln CVE-2026-137940 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
           python - <<'PY'
           import json
           try:
@@ -920,7 +927,9 @@ jobs:
           except Exception as e:
               print(f"pip-audit produced no JSON report ({e}) — failing closed")
               raise SystemExit(1)
-          vulns = data.get("vulnerabilities", data if isinstance(data, list) else [])
+          vulns = data.get("vulnerabilities", [])
+          if not vulns and isinstance(data, dict):
+              vulns = [d for d in data.get("dependencies", []) if d.get("vulns")]
           print(f"pip-audit: {len(vulns)} vulnerable packages")
           for v in vulns[:20]:
               ids = [s.get("id") for s in v.get("vulns", [])][:3]
